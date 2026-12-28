@@ -20,7 +20,9 @@ import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 
 export default function AdminOverviewPage() {
-  const { adminToken, settings, onlineUsers, loginAdmin, logoutAdmin, refreshSettings } = useApp();
+  const { adminToken, adminRole, settings, onlineUsers, loginAdmin, logoutAdmin, refreshSettings } =
+    useApp();
+  const isSuperAdmin = adminRole === 'superadmin';
   const [passcode, setPasscode] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -89,7 +91,7 @@ export default function AdminOverviewPage() {
             <Shield className="mx-auto h-12 w-12 text-meekor-pink" />
             <h1 className="text-2xl font-bold text-meekor-ink">Admin Login</h1>
             <p className="text-xs text-meekor-ink/65">
-              กรอกรหัสผ่าน Admin (ค่าเริ่มต้นสำหรับเทส Local: <code className="text-meekor-pastel">meekor2026</code>)
+              กรอกรหัสผ่านสำหรับสตรีมเมอร์ / ทีมงานเพื่อเข้าสู่ระบบหลังบ้าน
             </p>
             <input
               type="password"
@@ -114,9 +116,20 @@ export default function AdminOverviewPage() {
                 <h1 className="text-2xl font-extrabold text-meekor-ink neon-text-pink">
                   🛠️ MeekorMeekor Admin Control Center
                 </h1>
-                <p className="text-xs text-meekor-ink/65">
-                  ควบคุมทุกฟีเจอร์แบบ Real-time สำหรับสตรีมเมอร์และ Mod
-                </p>
+                <div className="mt-1 flex items-center gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      isSuperAdmin
+                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                        : 'bg-pink-100 text-pink-700 border border-pink-200'
+                    }`}
+                  >
+                    {isSuperAdmin ? '👑 Super Admin' : '🛡️ Admin'}
+                  </span>
+                  <p className="text-xs text-meekor-ink/65">
+                    ควบคุมทุกฟีเจอร์แบบ Real-time สำหรับสตรีมเมอร์และ Mod
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2 rounded-xl border border-meekor-kick/50 bg-meekor-kick/10 px-4 py-2 text-xs font-bold text-meekor-kick">
@@ -133,7 +146,11 @@ export default function AdminOverviewPage() {
             </div>
 
             {/* Admin Navigation Cards */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div
+              className={`grid gap-4 sm:grid-cols-2 ${
+                isSuperAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+              }`}
+            >
               <Link
                 href="/admin/quiz"
                 className="glass-card neon-border rounded-2xl p-5 transition hover:-translate-y-0.5"
@@ -156,16 +173,18 @@ export default function AdminOverviewPage() {
                 </p>
               </Link>
 
-              <Link
-                href="/admin/relationship"
-                className="glass-card rounded-2xl border border-amber-400/40 p-5 transition hover:-translate-y-0.5 hover:border-amber-400"
-              >
-                <Sparkles className="h-7 w-7 text-amber-400" />
-                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Relationship & Timeline</h2>
-                <p className="mt-1 text-xs text-meekor-ink/70">
-                  ตั้งค่าวันเป็นคนคุย วันเป็นแฟนกัน อัปโหลดรูป และเพลง YouTube
-                </p>
-              </Link>
+              {isSuperAdmin && (
+                <Link
+                  href="/admin/relationship"
+                  className="glass-card rounded-2xl border border-amber-400/40 p-5 transition hover:-translate-y-0.5 hover:border-amber-400"
+                >
+                  <Sparkles className="h-7 w-7 text-amber-400" />
+                  <h2 className="mt-3 text-lg font-bold text-meekor-ink">Relationship & Timeline</h2>
+                  <p className="mt-1 text-xs text-meekor-ink/70">
+                    ตั้งค่าวันเป็นคนคุย วันเป็นแฟนกัน อัปโหลดรูป และเพลง YouTube
+                  </p>
+                </Link>
+              )}
 
               <Link
                 href="/admin/fun"
@@ -237,28 +256,37 @@ export default function AdminOverviewPage() {
                     ['galleryEnabled', 'เปิดเมนู แกลเลอรีมีม'],
                     ['wallAutoApprove', 'Wall: อนุมัติข้อความอัตโนมัติ']
                   ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={saving}
-                    onClick={() => updateSetting({ [key]: !settings[key] })}
-                    className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-xs font-semibold transition ${
-                      settings[key]
-                        ? 'border-meekor-kick/50 bg-meekor-kick/10 text-meekor-ink'
-                        : 'border-pink-200/80 bg-pink-50/70 text-meekor-ink/50'
-                    }`}
-                  >
-                    <span>{label}</span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        settings[key] ? 'bg-meekor-kick text-black' : 'bg-pink-100/70 text-meekor-ink/60'
+                ).map(([key, label]) => {
+                  const locked = key === 'recapEnabled' && !isSuperAdmin;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={saving || locked}
+                      title={locked ? 'แก้ไขได้เฉพาะ Super Admin เท่านั้น' : undefined}
+                      onClick={() => !locked && updateSetting({ [key]: !settings[key] })}
+                      className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-xs font-semibold transition ${
+                        locked
+                          ? 'cursor-not-allowed border-pink-200/80 bg-pink-50/50 text-meekor-ink/50 opacity-75'
+                          : settings[key]
+                            ? 'border-meekor-kick/50 bg-meekor-kick/10 text-meekor-ink'
+                            : 'border-pink-200/80 bg-pink-50/70 text-meekor-ink/50'
                       }`}
                     >
-                      {settings[key] ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-                ))}
+                      <span>
+                        {locked ? '🔒 ' : ''}
+                        {label}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          settings[key] ? 'bg-meekor-kick text-white' : 'bg-pink-100/70 text-meekor-ink/60'
+                        }`}
+                      >
+                        {settings[key] ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
 

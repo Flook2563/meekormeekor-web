@@ -6,7 +6,14 @@ import cookie from '@fastify/cookie';
 import { Server as SocketIOServer } from 'socket.io';
 import { z } from 'zod';
 import { config } from './config.js';
-import { requireAdmin, signAdminToken, verifyAdminToken } from './auth.js';
+import {
+  getAdminRole,
+  requireAdmin,
+  requireSuperAdmin,
+  signAdminToken,
+  verifyAdminToken,
+  type AdminRole
+} from './auth.js';
 import { containsProfanity, maskProfanity, sanitizeText } from './moderation.js';
 import { AppStore } from './store.js';
 import { QuizEngine } from './quizEngine.js';
@@ -184,29 +191,65 @@ app.get('/api/guest/me', async (req, reply) => {
   return { guest, latestQuiz };
 });
 
+const SUPER_ADMIN_ONLY_SETTING_KEYS = new Set([
+  'recapEnabled',
+  'coupleGirlName',
+  'coupleGirlNickname',
+  'coupleBoyName',
+  'coupleBoyNickname',
+  'talkingStartDate',
+  'datingStartDate',
+  'coupleQuote',
+  'coupleImageUrl',
+  'coupleSongYoutubeUrl',
+  'coupleSongTitle',
+  'coupleSongAutoplay'
+]);
+
 // ---- Admin Auth ----
 app.post('/api/admin/login', async (req, reply) => {
   const body = req.body as { passcode?: string };
-  if (!body?.passcode || body.passcode !== config.adminPasscode) {
+  let role: AdminRole | null = null;
+  if (body?.passcode && body.passcode === config.superAdminPasscode) {
+    role = 'superadmin';
+  } else if (body?.passcode && body.passcode === config.adminPasscode) {
+    role = 'admin';
+  }
+  if (!role) {
     return reply.code(401).send({ error: 'รหัสผ่าน Admin ไม่ถูกต้อง' });
   }
-  const token = signAdminToken();
+  const token = signAdminToken(role);
   reply.setCookie('meekor_admin', token, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24
   });
-  return { ok: true, token };
+  return { ok: true, token, role };
 });
 
-app.get('/api/admin/me', { preHandler: requireAdmin }, async () => ({
-  authenticated: true,
-  onlineUsers
-}));
+app.get('/api/admin/me', { preHandler: requireAdmin }, async (req) => {
+  const role = (req as typeof req & { adminRole?: AdminRole }).adminRole ?? 'admin';
+  return {
+    authenticated: true,
+    role,
+    onlineUsers
+  };
+});
 
-app.patch('/api/admin/settings', { preHandler: requireAdmin }, async (req) => {
-  const patch = req.body as Record<string, unknown>;
+app.patch('/api/admin/settings', { preHandler: requireAdmin }, async (req, reply) => {
+  const role = (req as typeof req & { adminRole?: AdminRole }).adminRole ?? 'admin';
+  const patch = { ...(req.body as Record<string, unknown>) };
+
+  if (role !== 'superadmin') {
+    const attemptedProtected = Object.keys(patch).some((k) => SUPER_ADMIN_ONLY_SETTING_KEYS.has(k));
+    if (attemptedProtected) {
+      return reply
+        .code(403)
+        .send({ error: 'สิทธิ์ Admin ปกติไม่สามารถแก้ไขการตั้งค่า Relationship ได้' });
+    }
+  }
+
   const updated = store.updateSettings(patch);
   io.emit('site:settings', updated);
   return updated;
@@ -536,7 +579,7 @@ app.post('/api/recap/:id/like', async (req, reply) => {
   return item;
 });
 
-app.post('/api/admin/recap', { preHandler: requireAdmin }, async (req, reply) => {
+app.post('/api/admin/recap', { preHandler: requireSuperAdmin }, async (req, reply) => {
   const schema = z.object({
     section: z.enum(['WRAPPED', 'TIMELINE']),
     title: z.string().min(1).max(120),
@@ -550,7 +593,7 @@ app.post('/api/admin/recap', { preHandler: requireAdmin }, async (req, reply) =>
   return store.createRecapItem(parsed.data);
 });
 
-app.delete('/api/admin/recap/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.delete('/api/admin/recap/:id', { preHandler: requireSuperAdmin }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteRecapItem(id)) return reply.code(404).send({ error: 'Item not found' });
   return { ok: true };

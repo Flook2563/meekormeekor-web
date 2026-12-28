@@ -19,6 +19,7 @@ interface AppContextValue {
   guest: GuestProfile | null;
   guestHydrated: boolean;
   adminToken: string | null;
+  adminRole: 'admin' | 'superadmin' | null;
   settings: SiteSettings;
   onlineUsers: number;
   socket: Socket | null;
@@ -35,11 +36,13 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const GUEST_STORAGE_KEY = 'meekor_guest_profile';
 const ADMIN_STORAGE_KEY = 'meekor_admin_token';
+const ADMIN_ROLE_STORAGE_KEY = 'meekor_admin_role';
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [guest, setGuest] = useState<GuestProfile | null>(null);
   const [guestHydrated, setGuestHydrated] = useState(false);
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [adminRole, setAdminRole] = useState<'admin' | 'superadmin' | null>(null);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [onlineUsers, setOnlineUsers] = useState<number>(1);
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -50,7 +53,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const savedGuest = localStorage.getItem(GUEST_STORAGE_KEY);
       if (savedGuest) setGuest(JSON.parse(savedGuest) as GuestProfile);
       const savedAdmin = localStorage.getItem(ADMIN_STORAGE_KEY);
-      if (savedAdmin) setAdminToken(savedAdmin);
+      if (savedAdmin) {
+        setAdminToken(savedAdmin);
+        const savedRole = localStorage.getItem(ADMIN_ROLE_STORAGE_KEY);
+        if (savedRole === 'admin' || savedRole === 'superadmin') {
+          setAdminRole(savedRole);
+        }
+        apiFetch<{ authenticated: boolean; role: 'admin' | 'superadmin' }>('/api/admin/me', {
+          adminToken: savedAdmin
+        })
+          .then((res) => {
+            setAdminRole(res.role);
+            try {
+              localStorage.setItem(ADMIN_ROLE_STORAGE_KEY, res.role);
+            } catch {
+              // ignore
+            }
+          })
+          .catch(() => {
+            setAdminToken(null);
+            setAdminRole(null);
+            try {
+              localStorage.removeItem(ADMIN_STORAGE_KEY);
+              localStorage.removeItem(ADMIN_ROLE_STORAGE_KEY);
+            } catch {
+              // ignore
+            }
+          });
+      }
     } catch {
       // ignore storage errors
     } finally {
@@ -150,13 +180,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loginAdmin = useCallback(async (passcode: string) => {
-    const res = await apiFetch<{ ok: boolean; token: string }>('/api/admin/login', {
-      method: 'POST',
-      body: JSON.stringify({ passcode })
-    });
+    const res = await apiFetch<{ ok: boolean; token: string; role: 'admin' | 'superadmin' }>(
+      '/api/admin/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({ passcode })
+      }
+    );
     setAdminToken(res.token);
+    setAdminRole(res.role);
     try {
       localStorage.setItem(ADMIN_STORAGE_KEY, res.token);
+      localStorage.setItem(ADMIN_ROLE_STORAGE_KEY, res.role);
     } catch {
       // ignore
     }
@@ -164,8 +199,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logoutAdmin = useCallback(() => {
     setAdminToken(null);
+    setAdminRole(null);
     try {
       localStorage.removeItem(ADMIN_STORAGE_KEY);
+      localStorage.removeItem(ADMIN_ROLE_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -184,6 +221,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         guest,
         guestHydrated,
         adminToken,
+        adminRole,
         settings,
         onlineUsers,
         socket,

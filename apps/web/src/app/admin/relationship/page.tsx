@@ -15,7 +15,7 @@ function resolveMediaUrl(url: string) {
 }
 
 export default function AdminRelationshipPage() {
-  const { adminToken, settings, refreshSettings } = useApp();
+  const { adminToken, adminRole, settings, refreshSettings } = useApp();
   const [timeline, setTimeline] = useState<RecapItem[]>([]);
 
   // Couple settings state
@@ -176,17 +176,26 @@ export default function AdminRelationshipPage() {
     await loadTimeline();
   }
 
-  if (!adminToken) {
+  if (!adminToken || adminRole !== 'superadmin') {
     return (
       <div className="min-h-screen">
         <Navbar />
-        <div className="p-16 text-center">
-          <Link
-            href="/admin"
-            className="rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-sm font-bold text-white"
-          >
-            ไปหน้า Admin Login
-          </Link>
+        <div className="mx-auto max-w-md px-4 pt-16 text-center">
+          <div className="glass-card neon-border rounded-3xl p-8 space-y-4">
+            <p className="text-4xl">🔒</p>
+            <h1 className="text-xl font-extrabold text-pink-700">
+              {adminToken ? 'สิทธิ์ไม่เพียงพอ (Super Admin เท่านั้น)' : 'กรุณาล็อกอิน Super Admin'}
+            </h1>
+            <p className="text-xs text-meekor-ink/70">
+              หน้าตั้งค่า Relationship สามารถเข้าถึงและแก้ไขได้เฉพาะรหัส Super Admin เท่านั้น
+            </p>
+            <Link
+              href="/admin"
+              className="inline-block rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-sm font-bold text-white"
+            >
+              กลับไปหน้า Admin
+            </Link>
+          </div>
         </div>
       </div>
     );

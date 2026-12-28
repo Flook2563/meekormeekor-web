@@ -2,26 +2,35 @@ import jwt from 'jsonwebtoken';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { config } from './config.js';
 
+export type AdminRole = 'admin' | 'superadmin';
+
 export interface AdminJwtPayload {
-  role: 'admin';
+  role: AdminRole;
   iat?: number;
   exp?: number;
 }
 
-export function signAdminToken(): string {
-  return jwt.sign({ role: 'admin' } satisfies AdminJwtPayload, config.jwtSecret, {
+export function signAdminToken(role: AdminRole = 'admin'): string {
+  return jwt.sign({ role } satisfies AdminJwtPayload, config.jwtSecret, {
     expiresIn: '24h'
   });
 }
 
-export function verifyAdminToken(token?: string | null): boolean {
-  if (!token) return false;
+export function getAdminRole(token?: string | null): AdminRole | null {
+  if (!token) return null;
   try {
     const decoded = jwt.verify(token, config.jwtSecret) as AdminJwtPayload;
-    return decoded.role === 'admin';
+    if (decoded.role === 'superadmin' || decoded.role === 'admin') {
+      return decoded.role;
+    }
+    return null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function verifyAdminToken(token?: string | null): boolean {
+  return getAdminRole(token) !== null;
 }
 
 export function extractAdminToken(req: FastifyRequest): string | null {
@@ -38,8 +47,26 @@ export async function requireAdmin(
   req: FastifyRequest,
   reply: FastifyReply
 ): Promise<void> {
-  const token = extractAdminToken(req);
-  if (!verifyAdminToken(token)) {
+  const role = getAdminRole(extractAdminToken(req));
+  if (!role) {
     reply.code(401).send({ error: 'Unauthorized: Admin access required' });
+    return;
   }
+  (req as FastifyRequest & { adminRole?: AdminRole }).adminRole = role;
+}
+
+export async function requireSuperAdmin(
+  req: FastifyRequest,
+  reply: FastifyReply
+): Promise<void> {
+  const role = getAdminRole(extractAdminToken(req));
+  if (!role) {
+    reply.code(401).send({ error: 'Unauthorized: Admin access required' });
+    return;
+  }
+  if (role !== 'superadmin') {
+    reply.code(403).send({ error: 'Forbidden: Super Admin permission required' });
+    return;
+  }
+  (req as FastifyRequest & { adminRole?: AdminRole }).adminRole = role;
 }

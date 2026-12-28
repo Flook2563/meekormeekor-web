@@ -19,7 +19,7 @@ npm run dev
 - **OBS Stage — Quiz (16:9):** http://localhost:3000/stage/quiz
 - **OBS Stage — Message Wall:** http://localhost:3000/stage/wall
 - **OBS Stage — Q&A & Polls:** http://localhost:3000/stage/qa
-- **Admin Dashboard:** http://localhost:3000/admin (รหัสผ่านเริ่มต้น: `meekor2026`)
+- **Admin Dashboard:** http://localhost:3000/admin (ตั้งรหัสผ่านใน `.env`)
 
 ## ทดสอบรับคนพร้อมกัน (Load Test)
 เปิดห้อง Quiz จาก `/admin/quiz` (ปิด Room PIN ชั่วคราว) แล้วรัน:

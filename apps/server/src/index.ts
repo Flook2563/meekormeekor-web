@@ -210,9 +210,9 @@ const SUPER_ADMIN_ONLY_SETTING_KEYS = new Set([
 app.post('/api/admin/login', async (req, reply) => {
   const body = req.body as { passcode?: string };
   let role: AdminRole | null = null;
-  if (body?.passcode && body.passcode === config.superAdminPasscode) {
+  if (config.superAdminPasscode && body?.passcode === config.superAdminPasscode) {
     role = 'superadmin';
-  } else if (body?.passcode && body.passcode === config.adminPasscode) {
+  } else if (config.adminPasscode && body?.passcode === config.adminPasscode) {
     role = 'admin';
   }
   if (!role) {

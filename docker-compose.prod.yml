@@ -46,9 +46,9 @@ services:
       NODE_ENV: production
       PORT: 4000
       CORS_ORIGIN: ${CORS_ORIGIN:-https://localhost}
-      ADMIN_PASSCODE: ${ADMIN_PASSCODE:-meekor2026}
-      SUPER_ADMIN_PASSCODE: ${SUPER_ADMIN_PASSCODE:-pedlovemhee2026}
-      JWT_SECRET: ${JWT_SECRET:-change-this-secret}
+      ADMIN_PASSCODE: ${ADMIN_PASSCODE}
+      SUPER_ADMIN_PASSCODE: ${SUPER_ADMIN_PASSCODE}
+      JWT_SECRET: ${JWT_SECRET}
       STORAGE_MODE: postgres
       DATABASE_URL: postgresql://meekor:${POSTGRES_PASSWORD:-meekor_secret}@postgres:5432/meekor_recap?schema=public
       REDIS_URL: redis://redis:6379

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { getPrisma, initPrisma, isPostgresActive } from './db.js';
 import {
   DEFAULT_SITE_SETTINGS,
   type DoodleItem,
@@ -286,6 +287,54 @@ export class AppStore {
     this.data = this.load();
   }
 
+  async init(): Promise<void> {
+    const prisma = await initPrisma();
+    if (!prisma) return;
+
+    try {
+      const snapshotRow = await prisma.siteSetting.findUnique({
+        where: { key: 'meekor_state_v1' }
+      });
+      if (snapshotRow?.valueJson && typeof snapshotRow.valueJson === 'object') {
+        const parsed = snapshotRow.valueJson as Partial<PersistedData>;
+        const seed = createSeedData();
+        this.data = {
+          guests: parsed.guests ?? seed.guests,
+          quizzes: parsed.quizzes ?? seed.quizzes,
+          wallMessages: parsed.wallMessages ?? seed.wallMessages,
+          qaPrompts: parsed.qaPrompts ?? seed.qaPrompts,
+          qaResponses: parsed.qaResponses ?? seed.qaResponses,
+          recapItems: parsed.recapItems ?? seed.recapItems,
+          doodles: parsed.doodles ?? seed.doodles,
+          gachaFortunes: parsed.gachaFortunes ?? seed.gachaFortunes,
+          galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
+          siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
+          quizFinalResults: parsed.quizFinalResults ?? {}
+        };
+        console.log('🐘 [PostgreSQL] Hydrated state from database');
+      } else {
+        await this.persistToPostgres(this.data);
+        console.log('🐘 [PostgreSQL] Seeded initial state into database');
+      }
+    } catch (err) {
+      console.error('[PostgreSQL] Failed to hydrate state:', err);
+    }
+  }
+
+  private async persistToPostgres(snapshot: PersistedData): Promise<void> {
+    const prisma = getPrisma();
+    if (!prisma) return;
+    try {
+      await prisma.siteSetting.upsert({
+        where: { key: 'meekor_state_v1' },
+        update: { valueJson: JSON.parse(JSON.stringify(snapshot)) },
+        create: { key: 'meekor_state_v1', valueJson: JSON.parse(JSON.stringify(snapshot)) }
+      });
+    } catch (err) {
+      console.error('[PostgreSQL] Write-through failed:', err);
+    }
+  }
+
   private load(): PersistedData {
     try {
       if (fs.existsSync(DATA_FILE)) {
@@ -319,6 +368,10 @@ export class AppStore {
     if (this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
+      if (isPostgresActive()) {
+        this.persistToPostgres(snapshot).catch(() => {});
+        return;
+      }
       try {
         fs.mkdirSync(DATA_DIR, { recursive: true });
         fs.writeFileSync(DATA_FILE, JSON.stringify(snapshot, null, 2), 'utf-8');

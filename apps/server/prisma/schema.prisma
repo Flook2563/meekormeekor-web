@@ -131,3 +131,33 @@ model SiteSetting {
 
   @@map("site_settings")
 }
+
+model Doodle {
+  id         String   @id @default(uuid())
+  guestId    String   @map("guest_id")
+  authorName String   @map("author_name")
+  imageUrl   String   @map("image_url")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("doodles")
+}
+
+model GachaFortune {
+  id      String @id @default(uuid())
+  rarity  String
+  title   String
+  message String
+
+  @@map("gacha_fortunes")
+}
+
+model GalleryPhoto {
+  id         String   @id @default(uuid())
+  title      String
+  caption    String   @default("")
+  imageUrl   String   @map("image_url")
+  likesCount Int      @default(0) @map("likes_count")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("gallery_photos")
+}

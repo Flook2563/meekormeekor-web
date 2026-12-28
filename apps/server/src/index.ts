@@ -10,6 +10,8 @@ import { requireAdmin, signAdminToken, verifyAdminToken } from './auth.js';
 import { containsProfanity, maskProfanity, sanitizeText } from './moderation.js';
 import { AppStore } from './store.js';
 import { QuizEngine } from './quizEngine.js';
+import { rateLimiter } from './redis.js';
+import { isPostgresActive } from './db.js';
 
 const app = Fastify({ logger: false, bodyLimit: 10 * 1024 * 1024 });
 const store = new AppStore();
@@ -143,6 +145,8 @@ io.on('connection', (socket) => {
 // ==========================================
 app.get('/api/health', async () => ({
   status: 'ok',
+  storage: isPostgresActive() ? 'postgresql' : 'local-json',
+  redis: rateLimiter.isConnected ? 'connected' : 'memory-fallback',
   onlineUsers,
   quizPhase: quizEngine.getPublicState().phase,
   timestamp: new Date().toISOString()
@@ -378,7 +382,7 @@ app.post('/api/wall', async (req, reply) => {
   if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนส่งข้อความ' });
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
 
-  const rl = store.checkRateLimit(`wall:${guest.id}`, 15000);
+  const rl = await rateLimiter.checkRateLimit(`wall:${guest.id}`, 15000);
   if (!rl.allowed) {
     return reply
       .code(429)
@@ -570,7 +574,7 @@ app.post('/api/doodles', async (req, reply) => {
   if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนส่งภาพวาด' });
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
 
-  const rl = store.checkRateLimit(`doodle:${guest.id}`, 20000);
+  const rl = await rateLimiter.checkRateLimit(`doodle:${guest.id}`, 20000);
   if (!rl.allowed) {
     return reply
       .code(429)
@@ -672,6 +676,7 @@ app.delete('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, r
 // ==========================================
 // Start Server
 // ==========================================
+await store.init();
 app.listen({ port: config.port, host: '0.0.0.0' }).then(() => {
   console.log(`🐻 MeekorMeekor Realtime Server listening on http://localhost:${config.port}`);
 });

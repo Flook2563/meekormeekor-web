@@ -18,6 +18,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { GuestNameModal } from '@/components/GuestNameModal';
 
 const PRIMARY_NAV = [
   { href: '/', label: 'หน้าแรก', icon: Home, settingKey: null },
@@ -73,7 +74,9 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-pink-200/80 bg-white/85 backdrop-blur-md">
+    <>
+      <GuestNameModal />
+      <header className="sticky top-0 z-40 border-b border-pink-200/80 bg-white/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
         {/* Brand */}
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
@@ -200,6 +203,7 @@ export function Navbar() {
           );
         })}
       </div>
-    </header>
+      </header>
+    </>
   );
 }

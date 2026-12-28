@@ -17,6 +17,7 @@ interface FloatingReaction {
 
 interface AppContextValue {
   guest: GuestProfile | null;
+  guestHydrated: boolean;
   adminToken: string | null;
   settings: SiteSettings;
   onlineUsers: number;
@@ -37,6 +38,7 @@ const ADMIN_STORAGE_KEY = 'meekor_admin_token';
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [guest, setGuest] = useState<GuestProfile | null>(null);
+  const [guestHydrated, setGuestHydrated] = useState(false);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [onlineUsers, setOnlineUsers] = useState<number>(1);
@@ -51,6 +53,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (savedAdmin) setAdminToken(savedAdmin);
     } catch {
       // ignore storage errors
+    } finally {
+      setGuestHydrated(true);
     }
   }, []);
 
@@ -178,6 +182,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         guest,
+        guestHydrated,
         adminToken,
         settings,
         onlineUsers,

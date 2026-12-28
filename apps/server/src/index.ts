@@ -622,6 +622,10 @@ app.get('/api/gacha/fortunes', async () => store.listGachaFortunes());
 app.post('/api/gacha/draw', async (req, reply) => {
   const settings = store.getSettings();
   if (!settings.gachaEnabled) return reply.code(403).send({ error: 'ตู้กาชาปิดชั่วคราว' });
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนสุ่มกาชา' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
   return store.drawGachaFortune();
 });
 
@@ -646,6 +650,10 @@ app.delete('/api/admin/gacha/fortunes/:id', { preHandler: requireAdmin }, async 
 app.get('/api/gallery', async () => store.listGalleryPhotos());
 
 app.post('/api/gallery/:id/like', async (req, reply) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนกดโหวต' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
   const { id } = req.params as { id: string };
   const updated = store.likeGalleryPhoto(id);
   if (!updated) return reply.code(404).send({ error: 'Photo not found' });

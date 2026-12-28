@@ -5,6 +5,7 @@ import confetti from 'canvas-confetti';
 import { Sparkles, Dices, Crown } from 'lucide-react';
 import type { GachaFortune, GachaRarity } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
+import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 
 const RARITY_STYLES: Record<
@@ -34,18 +35,22 @@ const RARITY_STYLES: Record<
 };
 
 export default function LuckyGachaPage() {
+  const { guest } = useApp();
   const [drawing, setDrawing] = useState(false);
   const [result, setResult] = useState<GachaFortune | null>(null);
   const [history, setHistory] = useState<GachaFortune[]>([]);
   const [error, setError] = useState('');
 
   async function handleDraw() {
-    if (drawing) return;
+    if (drawing || !guest) return;
     setDrawing(true);
     setError('');
     try {
       const [fortune] = await Promise.all([
-        apiFetch<GachaFortune>('/api/gacha/draw', { method: 'POST' }),
+        apiFetch<GachaFortune>('/api/gacha/draw', {
+          method: 'POST',
+          guestToken: guest.sessionToken
+        }),
         new Promise((r) => setTimeout(r, 1100))
       ]);
       setResult(fortune);

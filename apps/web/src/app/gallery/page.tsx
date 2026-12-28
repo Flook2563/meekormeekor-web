@@ -12,7 +12,7 @@ function resolveImg(url: string) {
 }
 
 export default function MemeGalleryPage() {
-  const { socket } = useApp();
+  const { guest, socket } = useApp();
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [zoomPhoto, setZoomPhoto] = useState<GalleryPhoto | null>(null);
@@ -31,9 +31,13 @@ export default function MemeGalleryPage() {
   }, [socket]);
 
   async function handleLike(id: string) {
+    if (!guest) return;
     setLikedIds((prev) => ({ ...prev, [id]: true }));
     try {
-      await apiFetch<GalleryPhoto>(`/api/gallery/${id}/like`, { method: 'POST' });
+      await apiFetch<GalleryPhoto>(`/api/gallery/${id}/like`, {
+        method: 'POST',
+        guestToken: guest.sessionToken
+      });
     } catch {
       // ignore
     }

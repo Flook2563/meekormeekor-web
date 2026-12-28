@@ -16,6 +16,8 @@ services:
       nofile:
         soft: 65535
         hard: 65535
+    volumes:
+      - uploads_data:/app/apps/server/.uploads
     depends_on:
       - web
       - server
@@ -55,6 +57,8 @@ services:
       nofile:
         soft: 65535
         hard: 65535
+    volumes:
+      - uploads_data:/app/apps/server/.uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -95,3 +99,4 @@ volumes:
   caddy_config:
   postgres_prod_data:
   redis_prod_data:
+  uploads_data:

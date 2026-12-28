@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: #fff4f8;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(251, 207, 232, 0.75), transparent 42%),
+    radial-gradient(circle at 88% 15%, rgba(233, 213, 255, 0.65), transparent 42%),
+    radial-gradient(circle at 50% 95%, rgba(254, 215, 226, 0.65), transparent 45%);
+  background-attachment: fixed;
+  color: #3d2335;
+  min-height: 100vh;
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(244, 114, 182, 0.25);
+  box-shadow: 0 10px 30px rgba(244, 114, 182, 0.1);
+}
+
+.neon-text-pink {
+  color: #be185d;
+  text-shadow: 0 2px 12px rgba(244, 114, 182, 0.22);
+}
+
+.neon-text-purple {
+  color: #7e22ce;
+  text-shadow: 0 2px 12px rgba(192, 132, 252, 0.22);
+}
+
+.neon-border {
+  border: 1.5px solid rgba(244, 114, 182, 0.45);
+  box-shadow:
+    0 12px 32px rgba(244, 114, 182, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+@keyframes floatUp {
+  0% {
+    transform: translateY(0) scale(0.8);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-220px) scale(1.25);
+    opacity: 0;
+  }
+}
+
+.animate-float-up {
+  animation: floatUp 2.2s ease-out forwards;
+}
+
+@keyframes envelopeFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1deg);
+  }
+}
+
+@keyframes cardShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-4deg) scale(1.04); }
+  40% { transform: rotate(4deg) scale(1.06); }
+  60% { transform: rotate(-3deg) scale(1.08); }
+  80% { transform: rotate(3deg) scale(1.05); }
+}
+
+@keyframes cardReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.75) rotateY(70deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.03) rotateY(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotateY(0deg);
+  }
+}
+
+.animate-envelope-float {
+  animation: envelopeFloat 3.2s ease-in-out infinite;
+}
+
+.animate-card-shake {
+  animation: cardShake 0.65s ease-in-out infinite;
+}
+
+.animate-card-reveal {
+  animation: cardReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

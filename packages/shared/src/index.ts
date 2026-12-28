@@ -1,0 +1,233 @@
+export type QuizPhase =
+  | 'IDLE'
+  | 'LOBBY'
+  | 'QUESTION'
+  | 'REVEAL'
+  | 'LEADERBOARD'
+  | 'FINISHED';
+
+export type ModerationStatus = 'PENDING' | 'APPROVED' | 'HIDDEN';
+
+export type QAPromptType = 'OPEN_TEXT' | 'POLL';
+
+export type RecapSection = 'WRAPPED' | 'TIMELINE';
+
+export interface GuestProfile {
+  id: string;
+  displayName: string;
+  sessionToken: string;
+  isBanned: boolean;
+  createdAt: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  quizId: string;
+  orderIndex: number;
+  questionText: string;
+  imageUrl?: string | null;
+  options: string[];
+  correctIndex: number;
+  timeLimitSec: number;
+  basePoints: number;
+}
+
+export interface QuizQuestionPublic {
+  id: string;
+  orderIndex: number;
+  totalQuestions: number;
+  questionText: string;
+  imageUrl?: string | null;
+  options: string[];
+  timeLimitSec: number;
+  basePoints: number;
+}
+
+export interface Quiz {
+  id: string;
+  title: string;
+  description: string;
+  status: 'DRAFT' | 'ACTIVE' | 'FINISHED';
+  questions: QuizQuestion[];
+  createdAt: string;
+}
+
+export interface LeaderboardEntry {
+  guestId: string;
+  displayName: string;
+  score: number;
+  rank: number;
+  streak: number;
+  delta?: number;
+}
+
+export interface LiveQuizStatePublic {
+  quizId: string | null;
+  quizTitle: string;
+  phase: QuizPhase;
+  pinEnabled: boolean;
+  roomPin: string | null;
+  playerCount: number;
+  questionIndex: number;
+  totalQuestions: number;
+  currentQuestion: QuizQuestionPublic | null;
+  questionStartedAt: number | null;
+  questionEndsAt: number | null;
+  answeredCount: number;
+  optionCounts: number[];
+  correctIndex: number | null;
+  leaderboard: LeaderboardEntry[];
+  serverTime: number;
+}
+
+export interface PlayerQuizStatus {
+  joined: boolean;
+  hasAnswered: boolean;
+  selectedOption: number | null;
+  lastScoreDelta: number;
+  lastCorrect: boolean | null;
+  totalScore: number;
+  rank: number | null;
+  streak: number;
+  totalPlayers: number;
+}
+
+export interface WallMessage {
+  id: string;
+  guestId: string;
+  authorName: string;
+  content: string;
+  cardTheme: 'pink' | 'purple' | 'midnight' | 'gold' | 'mint';
+  status: ModerationStatus;
+  isPinned: boolean;
+  createdAt: string;
+}
+
+export interface QAPrompt {
+  id: string;
+  questionText: string;
+  promptType: QAPromptType;
+  options: string[];
+  isActive: boolean;
+  createdAt: string;
+  pollCounts?: number[];
+  totalResponses?: number;
+}
+
+export interface QAResponse {
+  id: string;
+  promptId: string;
+  guestId: string;
+  authorName: string;
+  answerText: string | null;
+  optionIndex: number | null;
+  status: ModerationStatus;
+  createdAt: string;
+}
+
+export interface RecapItem {
+  id: string;
+  section: RecapSection;
+  title: string;
+  subtitle: string;
+  statValue: string;
+  mediaUrl?: string | null;
+  orderIndex: number;
+  likesCount: number;
+}
+
+export type GachaRarity = 'NORMAL' | 'RARE' | 'SSR' | 'SECRET';
+
+export interface DoodleItem {
+  id: string;
+  guestId: string;
+  authorName: string;
+  imageUrl: string;
+  createdAt: string;
+}
+
+export interface GachaFortune {
+  id: string;
+  rarity: GachaRarity;
+  title: string;
+  message: string;
+}
+
+export interface GalleryPhoto {
+  id: string;
+  title: string;
+  caption: string;
+  imageUrl: string;
+  likesCount: number;
+  createdAt: string;
+}
+
+export interface SiteSettings {
+  quizEnabled: boolean;
+  wallEnabled: boolean;
+  qaEnabled: boolean;
+  recapEnabled: boolean;
+  cardEnabled: boolean;
+  doodleEnabled: boolean;
+  gachaEnabled: boolean;
+  galleryEnabled: boolean;
+  wallAutoApprove: boolean;
+  qaAutoApprove: boolean;
+  eventTitle: string;
+  eventDescription: string;
+  streamerThankYouNote: string;
+  streamerThankYouNotes: string[];
+  coupleGirlName: string;
+  coupleGirlNickname: string;
+  coupleBoyName: string;
+  coupleBoyNickname: string;
+  talkingStartDate: string;
+  datingStartDate: string;
+  coupleQuote: string;
+  coupleImageUrl: string;
+  coupleSongYoutubeUrl: string;
+  coupleSongTitle: string;
+  coupleSongAutoplay: boolean;
+}
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  quizEnabled: true,
+  wallEnabled: true,
+  qaEnabled: true,
+  recapEnabled: true,
+  cardEnabled: true,
+  doodleEnabled: true,
+  gachaEnabled: true,
+  galleryEnabled: true,
+  wallAutoApprove: false,
+  qaAutoApprove: true,
+  eventTitle: 'MeekorMeekor Year-End Recap 2026',
+  eventDescription:
+    'ส่งท้ายปีเก่าไปด้วยกันกับพี่ไมเนอร์และชาวลูกหมี! แค่ตั้งชื่อเล่นก็ร่วมเล่น Live Quiz, ฝากความในใจ, โหวตโมเมนต์แห่งปี และรับการ์ดที่ระลึกได้ทันที',
+  streamerThankYouNote:
+    'ขอบคุณลูกหมีทุกคนที่อยู่ด้วยกันมาตลอดทั้งปีนะ! ปีหน้ามาสนุกด้วยกันอีกนะ 🐻💖',
+  streamerThankYouNotes: [
+    'ขอบคุณลูกหมีทุกคนที่อยู่ด้วยกันมาตลอดทั้งปีนะ! ปีหน้ามาสนุกด้วยกันอีกนะ 🐻💖',
+    'ขอให้ปีหน้าเป็นปีที่ใจดีกับลูกหมีคนนี้มากๆ นะ เหงาเมื่อไหร่ก็แวะมาหาไมเนอร์ได้เสมอ ✨',
+    'เก่งมากเลยที่ผ่านปี 2026 มาได้! ปีหน้าขอให้มีแต่รอยยิ้มและดวงเฮงๆ น้า 💖🐾',
+    'ขอบคุณที่เป็นกำลังใจให้กันทุกไลฟ์เลยนะ อยู่เป็นครอบครัวลูกหมีด้วยกันไปนานๆ น้า 🎉'
+  ],
+  coupleGirlName: 'Minor Ekchaweng',
+  coupleGirlNickname: 'ลูกหมี 🐻',
+  coupleBoyName: 'Lee Sawada',
+  coupleBoyNickname: 'เป็ด 🐥',
+  talkingStartDate: '2025-06-15',
+  datingStartDate: '2025-10-20',
+  coupleQuote: 'ขอบคุณที่เข้ามาเป็นเรื่องราวดีๆ ในทุกวันของกันและกันนะ 🐻💖🐥',
+  coupleImageUrl: '/images/relationship/couple-illustration.jpg',
+  coupleSongYoutubeUrl: '',
+  coupleSongTitle: 'Our Special Song 🎵',
+  coupleSongAutoplay: true
+};
+
+export const QUIZ_OPTION_STYLES = [
+  { label: 'A', color: '#FF4D79', name: 'Pink' },
+  { label: 'B', color: '#38BDF8', name: 'Cyan' },
+  { label: 'C', color: '#FACC15', name: 'Gold' },
+  { label: 'D', color: '#4ADE80', name: 'Green' }
+] as const;

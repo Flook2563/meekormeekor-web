@@ -1,0 +1,677 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import cookie from '@fastify/cookie';
+import { Server as SocketIOServer } from 'socket.io';
+import { z } from 'zod';
+import { config } from './config.js';
+import { requireAdmin, signAdminToken, verifyAdminToken } from './auth.js';
+import { containsProfanity, maskProfanity, sanitizeText } from './moderation.js';
+import { AppStore } from './store.js';
+import { QuizEngine } from './quizEngine.js';
+
+const app = Fastify({ logger: false, bodyLimit: 10 * 1024 * 1024 });
+const store = new AppStore();
+const UPLOAD_DIR = path.resolve(process.cwd(), '.uploads');
+
+await app.register(cors, {
+  origin: config.corsOrigin === '*' ? true : [config.corsOrigin, 'http://localhost:3000'],
+  credentials: true
+});
+await app.register(cookie);
+
+const io = new SocketIOServer(app.server, {
+  cors: {
+    origin: config.corsOrigin === '*' ? true : [config.corsOrigin, 'http://localhost:3000'],
+    credentials: true
+  },
+  transports: ['websocket', 'polling'],
+  pingInterval: 25000,
+  pingTimeout: 20000
+});
+
+const quizEngine = new QuizEngine(io, store);
+
+let onlineUsers = 0;
+let onlineBroadcastDirty = false;
+setInterval(() => {
+  if (!onlineBroadcastDirty) return;
+  onlineBroadcastDirty = false;
+  io.emit('site:onlineCount', { count: onlineUsers });
+}, 1000);
+
+// ==========================================
+// Socket.IO Realtime Handlers
+// ==========================================
+io.on('connection', (socket) => {
+  onlineUsers += 1;
+  onlineBroadcastDirty = true;
+
+  const guestToken = socket.handshake.auth?.guestToken as string | undefined;
+  const adminToken = socket.handshake.auth?.adminToken as string | undefined;
+
+  let guest = guestToken ? store.getGuestByToken(guestToken) : undefined;
+  const isAdmin = verifyAdminToken(adminToken);
+
+  if (guest) {
+    socket.join(`guest:${guest.id}`);
+  }
+  if (isAdmin) {
+    socket.join('admin:room');
+  }
+
+  socket.emit('site:onlineCount', { count: onlineUsers });
+  socket.emit('site:settings', store.getSettings());
+
+  socket.on('guest:identify', (token: string) => {
+    const found = store.getGuestByToken(token);
+    if (found) {
+      guest = found;
+      socket.join(`guest:${found.id}`);
+      socket.emit('quiz:playerStatus', quizEngine.getPlayerStatus(found.id));
+    }
+  });
+
+  socket.on('quiz:subscribe', () => {
+    socket.join('quiz:room');
+    socket.emit('quiz:state', quizEngine.getPublicState());
+    if (guest) {
+      socket.emit('quiz:playerStatus', quizEngine.getPlayerStatus(guest.id));
+    }
+  });
+
+  socket.on(
+    'quiz:join',
+    (
+      payload: { pin?: string; guestToken?: string },
+      ack?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      if (!guest && payload?.guestToken) {
+        guest = store.getGuestByToken(payload.guestToken);
+        if (guest) socket.join(`guest:${guest.id}`);
+      }
+      if (!guest) {
+        ack?.({ ok: false, error: 'กรุณาตั้งชื่อเล่นก่อนเข้าห้อง Quiz' });
+        return;
+      }
+      if (guest.isBanned) {
+        ack?.({ ok: false, error: 'บัญชีของคุณถูกระงับการใช้งานชั่วคราว' });
+        return;
+      }
+      socket.join('quiz:room');
+      const result = quizEngine.joinPlayer(guest.id, guest.displayName, payload?.pin);
+      if (result.ok && result.status) {
+        socket.emit('quiz:playerStatus', result.status);
+      }
+      ack?.({ ok: result.ok, error: result.error });
+    }
+  );
+
+  socket.on(
+    'quiz:answer',
+    (
+      payload: { optionIndex: number },
+      ack?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      if (!guest) {
+        ack?.({ ok: false, error: 'ไม่พบข้อมูลผู้เล่น' });
+        return;
+      }
+      const result = quizEngine.submitAnswer(guest.id, payload.optionIndex);
+      if (result.ok && result.status) {
+        socket.emit('quiz:playerStatus', result.status);
+      }
+      ack?.({ ok: result.ok, error: result.error });
+    }
+  );
+
+  socket.on('reaction:send', (payload: { emoji: string }) => {
+    const allowed = ['💖', '🐻', '🔥', '😂', '✨', '👑', '🎉'];
+    if (!allowed.includes(payload?.emoji)) return;
+    io.emit('reaction:burst', { emoji: payload.emoji, ts: Date.now() });
+  });
+
+  socket.on('disconnect', () => {
+    onlineUsers = Math.max(0, onlineUsers - 1);
+    onlineBroadcastDirty = true;
+  });
+});
+
+// ==========================================
+// Health & Public Endpoints
+// ==========================================
+app.get('/api/health', async () => ({
+  status: 'ok',
+  onlineUsers,
+  quizPhase: quizEngine.getPublicState().phase,
+  timestamp: new Date().toISOString()
+}));
+
+app.get('/api/settings', async () => store.getSettings());
+
+// ---- Guest Session ----
+const guestSchema = z.object({
+  displayName: z.string().min(1).max(24),
+  sessionToken: z.string().optional()
+});
+
+app.post('/api/guest/session', async (req, reply) => {
+  const parsed = guestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: 'ชื่อเล่นต้องมีความยาว 1–24 ตัวอักษร' });
+  }
+  const cleanName = maskProfanity(sanitizeText(parsed.data.displayName));
+  if (!cleanName) {
+    return reply.code(400).send({ error: 'กรุณากรอกชื่อเล่น' });
+  }
+  const guest = store.upsertGuest(cleanName, parsed.data.sessionToken);
+  if (guest.isBanned) {
+    return reply.code(403).send({ error: 'บัญชีนี้ถูกระงับการใช้งาน' });
+  }
+  return guest;
+});
+
+app.get('/api/guest/me', async (req, reply) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(404).send({ error: 'Not found' });
+  const latestQuiz = store.getLatestGuestQuizResult(guest.id);
+  return { guest, latestQuiz };
+});
+
+// ---- Admin Auth ----
+app.post('/api/admin/login', async (req, reply) => {
+  const body = req.body as { passcode?: string };
+  if (!body?.passcode || body.passcode !== config.adminPasscode) {
+    return reply.code(401).send({ error: 'รหัสผ่าน Admin ไม่ถูกต้อง' });
+  }
+  const token = signAdminToken();
+  reply.setCookie('meekor_admin', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24
+  });
+  return { ok: true, token };
+});
+
+app.get('/api/admin/me', { preHandler: requireAdmin }, async () => ({
+  authenticated: true,
+  onlineUsers
+}));
+
+app.patch('/api/admin/settings', { preHandler: requireAdmin }, async (req) => {
+  const patch = req.body as Record<string, unknown>;
+  const updated = store.updateSettings(patch);
+  io.emit('site:settings', updated);
+  return updated;
+});
+
+// ---- Image Upload (Relationship / Custom Assets) ----
+app.post('/api/admin/upload/image', { preHandler: requireAdmin }, async (req, reply) => {
+  const body = req.body as { dataUrl?: string };
+  if (!body?.dataUrl || typeof body.dataUrl !== 'string') {
+    return reply.code(400).send({ error: 'ไม่พบข้อมูลรูปภาพ' });
+  }
+  const match = body.dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/);
+  if (!match) {
+    return reply.code(400).send({ error: 'รองรับเฉพาะไฟล์ PNG, JPG, WebP หรือ GIF เท่านั้น' });
+  }
+  const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length > 8 * 1024 * 1024) {
+    return reply.code(400).send({ error: 'ขนาดไฟล์ต้องไม่เกิน 8 MB' });
+  }
+
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const filename = `couple-${Date.now()}.${ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
+
+  const url = `/api/uploads/${filename}`;
+  return { ok: true, url };
+});
+
+app.get('/api/uploads/:filename', async (req, reply) => {
+  const { filename } = req.params as { filename: string };
+  const safeName = path.basename(filename);
+  const fullPath = path.join(UPLOAD_DIR, safeName);
+  if (!fs.existsSync(fullPath)) {
+    return reply.code(404).send({ error: 'Image not found' });
+  }
+  const ext = path.extname(safeName).toLowerCase();
+  const mime =
+    ext === '.png'
+      ? 'image/png'
+      : ext === '.webp'
+        ? 'image/webp'
+        : ext === '.gif'
+          ? 'image/gif'
+          : 'image/jpeg';
+  reply.header('Content-Type', mime);
+  reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+  return fs.createReadStream(fullPath);
+});
+
+app.post('/api/admin/guests/:guestId/ban', { preHandler: requireAdmin }, async (req, reply) => {
+  const { guestId } = req.params as { guestId: string };
+  const { isBanned } = req.body as { isBanned: boolean };
+  const guest = store.banGuest(guestId, Boolean(isBanned));
+  if (!guest) return reply.code(404).send({ error: 'Guest not found' });
+  return guest;
+});
+
+// ---- Quiz CRUD & Live Controls ----
+app.get('/api/quiz/live', async () => quizEngine.getPublicState());
+
+app.get('/api/admin/quizzes', { preHandler: requireAdmin }, async () => store.listQuizzes());
+
+const quizCreateSchema = z.object({
+  title: z.string().min(1).max(120),
+  description: z.string().max(300).default(''),
+  questions: z
+    .array(
+      z.object({
+        questionText: z.string().min(1).max(300),
+        imageUrl: z.string().optional().nullable(),
+        options: z.array(z.string().min(1).max(120)).min(2).max(4),
+        correctIndex: z.number().int().min(0).max(3),
+        timeLimitSec: z.number().int().min(5).max(120).default(15),
+        basePoints: z.number().int().min(100).max(2000).default(500)
+      })
+    )
+    .min(1)
+});
+
+app.post('/api/admin/quizzes', { preHandler: requireAdmin }, async (req, reply) => {
+  const parsed = quizCreateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: 'ข้อมูลชุดคำถามไม่ครบถ้วน', details: parsed.error.flatten() });
+  }
+  return store.createQuiz(parsed.data);
+});
+
+app.put('/api/admin/quizzes/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const parsed = quizCreateSchema.partial().safeParse(req.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: 'ข้อมูลไม่ถูกต้อง' });
+  }
+  const updated = store.updateQuiz(id, parsed.data);
+  if (!updated) return reply.code(404).send({ error: 'Quiz not found' });
+  return updated;
+});
+
+app.delete('/api/admin/quizzes/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  if (!store.deleteQuiz(id)) return reply.code(404).send({ error: 'Quiz not found' });
+  return { ok: true };
+});
+
+app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, reply) => {
+  const body = req.body as {
+    action:
+      | 'OPEN_LOBBY'
+      | 'TOGGLE_PIN'
+      | 'NEXT'
+      | 'REVEAL'
+      | 'EXTEND_TIME'
+      | 'LEADERBOARD'
+      | 'FINISH'
+      | 'RESET';
+    quizId?: string;
+    pinEnabled?: boolean;
+    extraSec?: number;
+  };
+
+  let res: { ok: boolean; error?: string } = { ok: true };
+  switch (body.action) {
+    case 'OPEN_LOBBY':
+      res = quizEngine.openLobby(body.quizId ?? '', Boolean(body.pinEnabled));
+      break;
+    case 'TOGGLE_PIN':
+      quizEngine.togglePin(Boolean(body.pinEnabled));
+      break;
+    case 'NEXT':
+      res = quizEngine.nextQuestion();
+      break;
+    case 'REVEAL':
+      res = quizEngine.revealAnswer();
+      break;
+    case 'EXTEND_TIME':
+      res = quizEngine.extendTime(body.extraSec ?? 10);
+      break;
+    case 'LEADERBOARD':
+      res = quizEngine.showLeaderboard();
+      break;
+    case 'FINISH':
+      res = quizEngine.finishQuiz();
+      break;
+    case 'RESET':
+      quizEngine.resetQuiz();
+      break;
+    default:
+      return reply.code(400).send({ error: 'Invalid action' });
+  }
+
+  if (!res.ok) return reply.code(400).send({ error: res.error });
+  return quizEngine.getPublicState();
+});
+
+// ---- Message Wall ----
+app.get('/api/wall', async () => store.listWallMessages(false));
+
+app.get('/api/admin/wall', { preHandler: requireAdmin }, async () => store.listWallMessages(true));
+
+const wallSchema = z.object({
+  content: z.string().min(1).max(320),
+  cardTheme: z.enum(['pink', 'purple', 'midnight', 'gold', 'mint']).default('pink')
+});
+
+app.post('/api/wall', async (req, reply) => {
+  const settings = store.getSettings();
+  if (!settings.wallEnabled) {
+    return reply.code(403).send({ error: 'ระบบ Message Wall ปิดชั่วคราว' });
+  }
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนส่งข้อความ' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const rl = store.checkRateLimit(`wall:${guest.id}`, 15000);
+  if (!rl.allowed) {
+    return reply
+      .code(429)
+      .send({ error: `ส่งข้อความถี่เกินไป รออีก ${Math.ceil(rl.retryAfterMs / 1000)} วินาทีนะ` });
+  }
+
+  const parsed = wallSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: 'ข้อความต้องมีความยาว 1–320 ตัวอักษร' });
+  }
+
+  const rawText = sanitizeText(parsed.data.content);
+  const flagged = containsProfanity(rawText);
+  const status = !flagged && settings.wallAutoApprove ? 'APPROVED' : 'PENDING';
+
+  const msg = store.addWallMessage({
+    guestId: guest.id,
+    authorName: guest.displayName,
+    content: flagged ? maskProfanity(rawText) : rawText,
+    cardTheme: parsed.data.cardTheme,
+    status
+  });
+
+  if (status === 'APPROVED') {
+    io.emit('wall:new', msg);
+  } else {
+    io.to('admin:room').emit('wall:pending', msg);
+  }
+
+  return msg;
+});
+
+app.patch('/api/admin/wall/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const body = req.body as { status?: 'PENDING' | 'APPROVED' | 'HIDDEN'; isPinned?: boolean };
+  const updated = store.updateWallMessage(id, body);
+  if (!updated) return reply.code(404).send({ error: 'Message not found' });
+  io.emit('wall:updated', store.listWallMessages(false));
+  return updated;
+});
+
+app.delete('/api/admin/wall/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  if (!store.deleteWallMessage(id)) return reply.code(404).send({ error: 'Message not found' });
+  io.emit('wall:updated', store.listWallMessages(false));
+  return { ok: true };
+});
+
+app.delete('/api/admin/wall', { preHandler: requireAdmin }, async () => {
+  store.clearWallMessages();
+  io.emit('wall:updated', []);
+  return { ok: true };
+});
+
+// ---- Q&A & Community Awards Polls ----
+app.get('/api/qa/prompts', async () => store.listQAPrompts(false));
+app.get('/api/qa/responses', async (req) => {
+  const { promptId } = req.query as { promptId?: string };
+  return store.listQAResponses(promptId, false);
+});
+
+app.get('/api/admin/qa/prompts', { preHandler: requireAdmin }, async () => store.listQAPrompts(true));
+app.get('/api/admin/qa/responses', { preHandler: requireAdmin }, async () =>
+  store.listQAResponses(undefined, true)
+);
+
+app.post('/api/admin/qa/prompts', { preHandler: requireAdmin }, async (req, reply) => {
+  const schema = z.object({
+    questionText: z.string().min(1).max(240),
+    promptType: z.enum(['OPEN_TEXT', 'POLL']),
+    options: z.array(z.string().min(1).max(120)).default([])
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'ข้อมูลคำถามไม่ถูกต้อง' });
+  const created = store.createQAPrompt(parsed.data);
+  io.emit('qa:updated', store.listQAPrompts(false));
+  return created;
+});
+
+app.patch('/api/admin/qa/prompts/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const body = req.body as { isActive?: boolean; questionText?: string };
+  const updated = store.updateQAPrompt(id, body);
+  if (!updated) return reply.code(404).send({ error: 'Prompt not found' });
+  io.emit('qa:updated', store.listQAPrompts(false));
+  return updated;
+});
+
+app.delete('/api/admin/qa/prompts/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  if (!store.deleteQAPrompt(id)) return reply.code(404).send({ error: 'Prompt not found' });
+  io.emit('qa:updated', store.listQAPrompts(false));
+  return { ok: true };
+});
+
+app.post('/api/qa/respond', async (req, reply) => {
+  const settings = store.getSettings();
+  if (!settings.qaEnabled) return reply.code(403).send({ error: 'ระบบ Q&A ปิดชั่วคราว' });
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนส่งคำตอบ' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const schema = z.object({
+    promptId: z.string().min(1),
+    answerText: z.string().max(200).nullable().optional(),
+    optionIndex: z.number().int().min(0).max(10).nullable().optional()
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'ข้อมูลคำตอบไม่ถูกต้อง' });
+
+  const cleanAnswer = parsed.data.answerText ? maskProfanity(sanitizeText(parsed.data.answerText)) : null;
+  const status = 'APPROVED' as const;
+
+  const result = store.submitQAResponse({
+    promptId: parsed.data.promptId,
+    guestId: guest.id,
+    authorName: guest.displayName,
+    answerText: cleanAnswer,
+    optionIndex: parsed.data.optionIndex ?? null,
+    status
+  });
+  if (result.error) return reply.code(400).send({ error: result.error });
+
+  io.emit('qa:updated', store.listQAPrompts(false));
+  if (status === 'APPROVED') {
+    io.emit('qa:responseNew', result.response);
+  }
+  return result.response;
+});
+
+app.patch('/api/admin/qa/responses/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const { status } = req.body as { status: 'PENDING' | 'APPROVED' | 'HIDDEN' };
+  const updated = store.updateQAResponseStatus(id, status);
+  if (!updated) return reply.code(404).send({ error: 'Response not found' });
+  io.emit('qa:updated', store.listQAPrompts(false));
+  return updated;
+});
+
+// ---- Recap (Wrapped & Timeline) ----
+app.get('/api/recap', async () => ({
+  wrapped: store.listRecapItems('WRAPPED'),
+  timeline: store.listRecapItems('TIMELINE')
+}));
+
+app.post('/api/recap/:id/like', async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const item = store.likeRecapItem(id);
+  if (!item) return reply.code(404).send({ error: 'Item not found' });
+  return item;
+});
+
+app.post('/api/admin/recap', { preHandler: requireAdmin }, async (req, reply) => {
+  const schema = z.object({
+    section: z.enum(['WRAPPED', 'TIMELINE']),
+    title: z.string().min(1).max(120),
+    subtitle: z.string().max(240).default(''),
+    statValue: z.string().max(60).default(''),
+    mediaUrl: z.string().optional().nullable(),
+    orderIndex: z.number().int().default(0)
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'ข้อมูลไม่ถูกต้อง' });
+  return store.createRecapItem(parsed.data);
+});
+
+app.delete('/api/admin/recap/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  if (!store.deleteRecapItem(id)) return reply.code(404).send({ error: 'Item not found' });
+  return { ok: true };
+});
+
+// ---- Giveaway Lucky Wheel Pool ----
+app.get('/api/admin/giveaway/pool', { preHandler: requireAdmin }, async (req) => {
+  const { source } = req.query as { source?: string };
+  const validSource = source === 'wall' || source === 'quiz' ? source : 'all';
+  return store.getGiveawayPool(validSource);
+});
+
+// ---- Mini Doodle Board ----
+app.get('/api/doodles', async () => store.listDoodles());
+
+app.post('/api/doodles', async (req, reply) => {
+  const settings = store.getSettings();
+  if (!settings.doodleEnabled) return reply.code(403).send({ error: 'กระดานวาดรูปปิดชั่วคราว' });
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนส่งภาพวาด' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const rl = store.checkRateLimit(`doodle:${guest.id}`, 20000);
+  if (!rl.allowed) {
+    return reply
+      .code(429)
+      .send({ error: `ส่งภาพวาดถี่เกินไป รออีก ${Math.ceil(rl.retryAfterMs / 1000)} วินาทีนะ` });
+  }
+
+  const body = req.body as { dataUrl?: string };
+  const match = body?.dataUrl?.match(/^data:image\/(png|jpeg|webp);base64,(.+)$/);
+  if (!match) return reply.code(400).send({ error: 'รูปแบบภาพวาดไม่ถูกต้อง' });
+
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length > 2 * 1024 * 1024) {
+    return reply.code(400).send({ error: 'ขนาดภาพวาดใหญ่เกิน 2 MB' });
+  }
+
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const filename = `doodle-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${match[1] === 'jpeg' ? 'jpg' : match[1]}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
+
+  const item = store.addDoodle({
+    guestId: guest.id,
+    authorName: guest.displayName,
+    imageUrl: `/api/uploads/${filename}`
+  });
+  io.emit('doodle:new', item);
+  return item;
+});
+
+app.delete('/api/admin/doodles/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  if (!store.deleteDoodle(id)) return reply.code(404).send({ error: 'Doodle not found' });
+  io.emit('doodle:updated', store.listDoodles());
+  return { ok: true };
+});
+
+app.delete('/api/admin/doodles', { preHandler: requireAdmin }, async () => {
+  store.clearDoodles();
+  io.emit('doodle:updated', []);
+  return { ok: true };
+});
+
+// ---- Lucky Gacha Fortunes ----
+app.get('/api/gacha/fortunes', async () => store.listGachaFortunes());
+
+app.post('/api/gacha/draw', async (req, reply) => {
+  const settings = store.getSettings();
+  if (!settings.gachaEnabled) return reply.code(403).send({ error: 'ตู้กาชาปิดชั่วคราว' });
+  return store.drawGachaFortune();
+});
+
+app.post('/api/admin/gacha/fortunes', { preHandler: requireAdmin }, async (req, reply) => {
+  const schema = z.object({
+    rarity: z.enum(['NORMAL', 'RARE', 'SSR', 'SECRET']),
+    title: z.string().min(1).max(80),
+    message: z.string().min(1).max(240)
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'ข้อมูลคำทำนายไม่ถูกต้อง' });
+  return store.addGachaFortune(parsed.data);
+});
+
+app.delete('/api/admin/gacha/fortunes/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  if (!store.deleteGachaFortune(id)) return reply.code(404).send({ error: 'Fortune not found' });
+  return { ok: true };
+});
+
+// ---- Memory & Meme Gallery ----
+app.get('/api/gallery', async () => store.listGalleryPhotos());
+
+app.post('/api/gallery/:id/like', async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const updated = store.likeGalleryPhoto(id);
+  if (!updated) return reply.code(404).send({ error: 'Photo not found' });
+  io.emit('gallery:updated', store.listGalleryPhotos());
+  return updated;
+});
+
+app.post('/api/admin/gallery', { preHandler: requireAdmin }, async (req, reply) => {
+  const schema = z.object({
+    title: z.string().min(1).max(120),
+    caption: z.string().max(240).default(''),
+    imageUrl: z.string().min(1)
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'ข้อมูลรูปภาพไม่ถูกต้อง' });
+  const created = store.addGalleryPhoto(parsed.data);
+  io.emit('gallery:updated', store.listGalleryPhotos());
+  return created;
+});
+
+app.delete('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  if (!store.deleteGalleryPhoto(id)) return reply.code(404).send({ error: 'Photo not found' });
+  io.emit('gallery:updated', store.listGalleryPhotos());
+  return { ok: true };
+});
+
+// ==========================================
+// Start Server
+// ==========================================
+app.listen({ port: config.port, host: '0.0.0.0' }).then(() => {
+  console.log(`🐻 MeekorMeekor Realtime Server listening on http://localhost:${config.port}`);
+});

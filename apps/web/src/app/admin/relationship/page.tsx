@@ -1,0 +1,456 @@
+﻿'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Plus, Trash2, Save, Heart, Upload, Music, RotateCcw } from 'lucide-react';
+import type { RecapItem } from '@meekor/shared';
+import { Navbar } from '@/components/Navbar';
+import { useApp } from '@/context/AppContext';
+import { API_URL, apiFetch } from '@/lib/api';
+
+function resolveMediaUrl(url: string) {
+  if (!url) return '/images/relationship/couple-illustration.jpg';
+  if (url.startsWith('/api/')) return `${API_URL}${url}`;
+  return url;
+}
+
+export default function AdminRelationshipPage() {
+  const { adminToken, settings, refreshSettings } = useApp();
+  const [timeline, setTimeline] = useState<RecapItem[]>([]);
+
+  // Couple settings state
+  const [girlName, setGirlName] = useState(settings.coupleGirlName);
+  const [girlNick, setGirlNick] = useState(settings.coupleGirlNickname);
+  const [boyName, setBoyName] = useState(settings.coupleBoyName);
+  const [boyNick, setBoyNick] = useState(settings.coupleBoyNickname);
+  const [talkingDate, setTalkingDate] = useState(settings.talkingStartDate);
+  const [datingDate, setDatingDate] = useState(settings.datingStartDate);
+  const [quote, setQuote] = useState(settings.coupleQuote);
+  const [coupleImageUrl, setCoupleImageUrl] = useState(
+    settings.coupleImageUrl || '/images/relationship/couple-illustration.jpg'
+  );
+  const [songYoutubeUrl, setSongYoutubeUrl] = useState(settings.coupleSongYoutubeUrl || '');
+  const [songTitle, setSongTitle] = useState(settings.coupleSongTitle || 'Our Special Song 🎵');
+  const [songAutoplay, setSongAutoplay] = useState(settings.coupleSongAutoplay ?? true);
+
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [savingCouple, setSavingCouple] = useState(false);
+  const [savedMsg, setSavedMsg] = useState('');
+
+  // New Timeline item
+  const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [statValue, setStatValue] = useState('');
+
+  useEffect(() => {
+    setGirlName(settings.coupleGirlName);
+    setGirlNick(settings.coupleGirlNickname);
+    setBoyName(settings.coupleBoyName);
+    setBoyNick(settings.coupleBoyNickname);
+    setTalkingDate(settings.talkingStartDate);
+    setDatingDate(settings.datingStartDate);
+    setQuote(settings.coupleQuote);
+    setCoupleImageUrl(settings.coupleImageUrl || '/images/relationship/couple-illustration.jpg');
+    setSongYoutubeUrl(settings.coupleSongYoutubeUrl || '');
+    setSongTitle(settings.coupleSongTitle || 'Our Special Song 🎵');
+    setSongAutoplay(settings.coupleSongAutoplay ?? true);
+  }, [settings]);
+
+  async function loadTimeline() {
+    const data = await apiFetch<{ wrapped: RecapItem[]; timeline: RecapItem[] }>('/api/recap');
+    setTimeline(data.timeline);
+  }
+
+  useEffect(() => {
+    loadTimeline().catch(() => {});
+  }, []);
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !adminToken) return;
+    setUploadError('');
+
+    if (file.size > 8 * 1024 * 1024) {
+      setUploadError('ไฟล์ใหญ่เกิน 8 MB กรุณาเลือกรูปที่เล็กลง');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('อ่านไฟล์ไม่สำเร็จ'));
+        reader.readAsDataURL(file);
+      });
+
+      const res = await apiFetch<{ ok: boolean; url: string }>('/api/admin/upload/image', {
+        method: 'POST',
+        adminToken,
+        body: JSON.stringify({ dataUrl })
+      });
+
+      setCoupleImageUrl(res.url);
+      await apiFetch('/api/admin/settings', {
+        method: 'PATCH',
+        adminToken,
+        body: JSON.stringify({ coupleImageUrl: res.url })
+      });
+      await refreshSettings();
+      setSavedMsg('อัปโหลดและเปลี่ยนรูปคู่รักเรียบร้อยแล้ว! 💖');
+    } catch (err) {
+      setUploadError((err as Error).message);
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  }
+
+  async function handleResetImage() {
+    if (!adminToken) return;
+    const def = '/images/relationship/couple-illustration.jpg';
+    setCoupleImageUrl(def);
+    await apiFetch('/api/admin/settings', {
+      method: 'PATCH',
+      adminToken,
+      body: JSON.stringify({ coupleImageUrl: def })
+    });
+    await refreshSettings();
+    setSavedMsg('กลับไปใช้รูปตัวละครเริ่มต้นแล้ว');
+  }
+
+  async function handleSaveCouple(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adminToken) return;
+    setSavingCouple(true);
+    setSavedMsg('');
+    try {
+      await apiFetch('/api/admin/settings', {
+        method: 'PATCH',
+        adminToken,
+        body: JSON.stringify({
+          coupleGirlName: girlName,
+          coupleGirlNickname: girlNick,
+          coupleBoyName: boyName,
+          coupleBoyNickname: boyNick,
+          talkingStartDate: talkingDate,
+          datingStartDate: datingDate,
+          coupleQuote: quote,
+          coupleImageUrl,
+          coupleSongYoutubeUrl: songYoutubeUrl.trim(),
+          coupleSongTitle: songTitle.trim() || 'Our Special Song 🎵',
+          coupleSongAutoplay: songAutoplay
+        })
+      });
+      await refreshSettings();
+      setSavedMsg('บันทึกข้อมูล Relationship & เพลงประกอบเรียบร้อยแล้ว! 💕');
+    } finally {
+      setSavingCouple(false);
+    }
+  }
+
+  async function handleAddTimeline(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adminToken) return;
+    await apiFetch('/api/admin/recap', {
+      method: 'POST',
+      adminToken,
+      body: JSON.stringify({
+        section: 'TIMELINE',
+        title,
+        subtitle,
+        statValue,
+        orderIndex: timeline.length
+      })
+    });
+    setTitle('');
+    setSubtitle('');
+    setStatValue('');
+    await loadTimeline();
+  }
+
+  async function handleDelete(id: string) {
+    if (!adminToken) return;
+    await apiFetch(`/api/admin/recap/${id}`, { method: 'DELETE', adminToken });
+    await loadTimeline();
+  }
+
+  if (!adminToken) {
+    return (
+      <div className="min-h-screen">
+        <Navbar />
+        <div className="p-16 text-center">
+          <Link
+            href="/admin"
+            className="rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-sm font-bold text-white"
+          >
+            ไปหน้า Admin Login
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen pb-16">
+      <Navbar />
+      <main className="mx-auto max-w-4xl px-4 pt-6 space-y-8">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/admin"
+            className="rounded-xl border border-pink-200 bg-white p-2 text-pink-600 hover:bg-pink-50"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div>
+            <h1 className="text-2xl font-bold text-pink-700">
+              💕 Relationship & Memory Timeline CMS
+            </h1>
+            <p className="text-xs text-meekor-ink/60">
+              ตั้งค่าชื่อคู่รัก วันที่สำคัญ อัปโหลดรูปภาพ ลิงก์เพลง YouTube และไทม์ไลน์ความทรงจำ
+            </p>
+          </div>
+        </div>
+
+        {/* Couple Image Upload Card */}
+        <section className="glass-card neon-border rounded-3xl p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
+              <Upload className="h-4 w-4" /> รูปภาพคู่รัก (อัปโหลดรูปเองได้)
+            </h2>
+            <button
+              type="button"
+              onClick={handleResetImage}
+              className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-3 py-1.5 text-xs font-semibold text-pink-600 hover:bg-pink-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> ใช้รูปการ์ตูนเริ่มต้น
+            </button>
+          </div>
+
+          <div className="flex flex-col items-center gap-4 sm:flex-row">
+            <img
+              src={resolveMediaUrl(coupleImageUrl)}
+              alt="Couple Preview"
+              className="h-36 w-64 rounded-2xl border-2 border-pink-200 object-cover shadow-sm"
+            />
+            <div className="space-y-2.5">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink transition hover:brightness-105">
+                <Upload className="h-4 w-4" />
+                {uploading ? 'กำลังอัปโหลด...' : 'เลือกไฟล์รูปภาพ (JPG / PNG / WebP)'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleFileUpload}
+                  disabled={uploading}
+                  className="hidden"
+                />
+              </label>
+              <p className="text-xs text-meekor-ink/60">
+                แนะนำรูปแนวนอน (16:9) ขนาดไม่เกิน 8 MB — อัปโหลดแล้วแสดงผลทันทีบนหน้า `/relationship`
+              </p>
+              {uploadError && <p className="text-xs font-semibold text-rose-500">{uploadError}</p>}
+            </div>
+          </div>
+        </section>
+
+        {/* Couple Profile, Dates & YouTube Music Form */}
+        <form onSubmit={handleSaveCouple} className="glass-card neon-border rounded-3xl p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
+              <Heart className="h-4 w-4 fill-pink-500 text-pink-500" /> ข้อมูลคู่รัก, วันที่สำคัญ & เพลงประกอบ
+            </h2>
+            {savedMsg && <span className="text-xs font-bold text-emerald-600">{savedMsg}</span>}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-pink-600">ชื่อฝ่ายหญิง</label>
+              <input
+                type="text"
+                value={girlName}
+                onChange={(e) => setGirlName(e.target.value)}
+                className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-pink-600">ชื่อเล่น / ฉายาฝ่ายหญิง</label>
+              <input
+                type="text"
+                value={girlNick}
+                onChange={(e) => setGirlNick(e.target.value)}
+                className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-pink-600">ชื่อฝ่ายชาย</label>
+              <input
+                type="text"
+                value={boyName}
+                onChange={(e) => setBoyName(e.target.value)}
+                className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-pink-600">ชื่อเล่น / ฉายาฝ่ายชาย</label>
+              <input
+                type="text"
+                value={boyNick}
+                onChange={(e) => setBoyNick(e.target.value)}
+                className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-purple-600">
+                วันที่เริ่มเป็นคนคุย (เจอกันครั้งแรก)
+              </label>
+              <input
+                type="date"
+                value={talkingDate}
+                onChange={(e) => setTalkingDate(e.target.value)}
+                className="w-full rounded-xl border border-purple-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-pink-600">
+                วันที่เป็นแฟนกัน (Anniversary)
+              </label>
+              <input
+                type="date"
+                value={datingDate}
+                onChange={(e) => setDatingDate(e.target.value)}
+                className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-pink-600">ข้อความหวานๆ ประจำหน้า</label>
+            <input
+              type="text"
+              value={quote}
+              onChange={(e) => setQuote(e.target.value)}
+              className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+            />
+          </div>
+
+          {/* YouTube Song Settings */}
+          <div className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4 space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-pink-700">
+              <Music className="h-4 w-4" /> เพลงประกอบหน้า Relationship (YouTube)
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-pink-600">
+                  ลิงก์เพลง YouTube (เว้นว่างถ้าไม่ใช้)
+                </label>
+                <input
+                  type="text"
+                  value={songYoutubeUrl}
+                  onChange={(e) => setSongYoutubeUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=... หรือ https://youtu.be/..."
+                  className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-pink-600">
+                  ชื่อเพลงที่แสดงบนกล่องเครื่องเล่น
+                </label>
+                <input
+                  type="text"
+                  value={songTitle}
+                  onChange={(e) => setSongTitle(e.target.value)}
+                  placeholder="เช่น เพลงของเราสองคน 🎵"
+                  className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                />
+              </div>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-meekor-ink">
+              <input
+                type="checkbox"
+                checked={songAutoplay}
+                onChange={(e) => setSongAutoplay(e.target.checked)}
+                className="h-4 w-4 accent-pink-500"
+              />
+              เล่นเพลงอัตโนมัติเมื่อเปิดหน้า Relationship (วนลูป)
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingCouple}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink disabled:opacity-50"
+          >
+            <Save className="h-4 w-4" />
+            {savingCouple ? 'กำลังบันทึก...' : 'บันทึกข้อมูล Relationship'}
+          </button>
+        </form>
+
+        {/* Add Timeline Milestone */}
+        <form onSubmit={handleAddTimeline} className="glass-card rounded-3xl p-6 space-y-3">
+          <h2 className="text-base font-bold text-pink-700">เพิ่มเหตุการณ์ใน Memory Timeline</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <input
+              type="text"
+              value={statValue}
+              onChange={(e) => setStatValue(e.target.value)}
+              placeholder="วันที่ / ช่วงเวลา เช่น 15 มิ.ย."
+              className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+              required
+            />
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="ชื่อเหตุการณ์..."
+              className="sm:col-span-2 rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+              required
+            />
+          </div>
+          <input
+            type="text"
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value)}
+            placeholder="รายละเอียดความทรงจำ..."
+            className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-pink-500 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-pink-600"
+          >
+            <Plus className="h-4 w-4" /> เพิ่มเหตุการณ์
+          </button>
+        </form>
+
+        {/* Existing Timeline List */}
+        <section className="space-y-2.5">
+          <h2 className="text-base font-bold text-pink-700">Memory Timeline ({timeline.length})</h2>
+          {timeline.map((item) => (
+            <div key={item.id} className="glass-card flex items-center justify-between rounded-2xl p-4">
+              <div>
+                <span className="rounded-full bg-pink-100 px-2.5 py-0.5 text-xs font-bold text-pink-700">
+                  {item.statValue}
+                </span>
+                <p className="mt-1 text-sm font-bold text-meekor-ink">{item.title}</p>
+                <p className="text-xs text-meekor-ink/60">{item.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDelete(item.id)}
+                className="rounded-lg bg-rose-100 p-2 text-rose-600 hover:bg-rose-200"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </section>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,379 @@
+﻿'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Shield,
+  Gamepad2,
+  MessageSquareWarning,
+  Sparkles,
+  LogOut,
+  Users,
+  Save,
+  Tv,
+  Plus,
+  Trash2
+} from 'lucide-react';
+import type { SiteSettings } from '@meekor/shared';
+import { Navbar } from '@/components/Navbar';
+import { useApp } from '@/context/AppContext';
+import { apiFetch } from '@/lib/api';
+
+export default function AdminOverviewPage() {
+  const { adminToken, settings, onlineUsers, loginAdmin, logoutAdmin, refreshSettings } = useApp();
+  const [passcode, setPasscode] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [savedToast, setSavedToast] = useState('');
+  const [draftTitle, setDraftTitle] = useState(settings.eventTitle);
+  const [draftDescription, setDraftDescription] = useState(settings.eventDescription);
+  const [draftNotes, setDraftNotes] = useState<string[]>(
+    settings.streamerThankYouNotes?.length
+      ? settings.streamerThankYouNotes
+      : [settings.streamerThankYouNote]
+  );
+  const [newNoteInput, setNewNoteInput] = useState('');
+
+  useEffect(() => {
+    setDraftTitle(settings.eventTitle);
+    setDraftDescription(settings.eventDescription);
+    setDraftNotes(
+      settings.streamerThankYouNotes?.length
+        ? settings.streamerThankYouNotes
+        : [settings.streamerThankYouNote]
+    );
+  }, [
+    settings.eventTitle,
+    settings.eventDescription,
+    settings.streamerThankYouNote,
+    settings.streamerThankYouNotes
+  ]);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    try {
+      await loginAdmin(passcode);
+      setPasscode('');
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function updateSetting(patch: Partial<SiteSettings>) {
+    if (!adminToken) return;
+    setSaving(true);
+    setSavedToast('');
+    try {
+      await apiFetch('/api/admin/settings', {
+        method: 'PATCH',
+        adminToken,
+        body: JSON.stringify(patch)
+      });
+      await refreshSettings();
+      setSavedToast('บันทึกการตั้งค่าแล้ว!');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen pb-16">
+      <Navbar />
+      <main className="mx-auto max-w-5xl px-4 pt-8 space-y-6">
+        {!adminToken ? (
+          <form
+            onSubmit={handleLogin}
+            className="glass-card neon-border mx-auto max-w-md rounded-3xl p-8 text-center space-y-4"
+          >
+            <Shield className="mx-auto h-12 w-12 text-meekor-pink" />
+            <h1 className="text-2xl font-bold text-meekor-ink">Admin Login</h1>
+            <p className="text-xs text-meekor-ink/65">
+              กรอกรหัสผ่าน Admin (ค่าเริ่มต้นสำหรับเทส Local: <code className="text-meekor-pastel">meekor2026</code>)
+            </p>
+            <input
+              type="password"
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              placeholder="Admin Passcode..."
+              className="w-full rounded-xl border border-meekor-pink/40 bg-meekor-bg px-4 py-3 text-center text-meekor-ink focus:border-meekor-pink focus:outline-none"
+              required
+            />
+            {error && <p className="text-xs text-rose-400">{error}</p>}
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-gradient-to-r from-meekor-pink to-meekor-purple py-3 text-sm font-bold text-white shadow-neon-pink"
+            >
+              เข้าสู่ระบบหลังบ้าน
+            </button>
+          </form>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-extrabold text-meekor-ink neon-text-pink">
+                  🛠️ MeekorMeekor Admin Control Center
+                </h1>
+                <p className="text-xs text-meekor-ink/65">
+                  ควบคุมทุกฟีเจอร์แบบ Real-time สำหรับสตรีมเมอร์และ Mod
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 rounded-xl border border-meekor-kick/50 bg-meekor-kick/10 px-4 py-2 text-xs font-bold text-meekor-kick">
+                  <Users className="h-4 w-4" /> ออนไลน์สด: {onlineUsers.toLocaleString()} คน
+                </div>
+                <button
+                  type="button"
+                  onClick={logoutAdmin}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50/80 px-3.5 py-2 text-xs font-semibold text-meekor-ink/75 hover:bg-rose-500/20 hover:text-rose-600"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> ออกจากระบบ
+                </button>
+              </div>
+            </div>
+
+            {/* Admin Navigation Cards */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Link
+                href="/admin/quiz"
+                className="glass-card neon-border rounded-2xl p-5 transition hover:-translate-y-0.5"
+              >
+                <Gamepad2 className="h-7 w-7 text-meekor-pink" />
+                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Quiz Manager & Live</h2>
+                <p className="mt-1 text-xs text-meekor-ink/70">
+                  สร้างชุดคำถาม เปิดห้อง Lobby สลับ PIN และควบคุมเกมสด
+                </p>
+              </Link>
+
+              <Link
+                href="/admin/moderation"
+                className="glass-card rounded-2xl border border-meekor-purple/40 p-5 transition hover:-translate-y-0.5 hover:border-meekor-purple"
+              >
+                <MessageSquareWarning className="h-7 w-7 text-meekor-purple" />
+                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Moderation & Q&A</h2>
+                <p className="mt-1 text-xs text-meekor-ink/70">
+                  อนุมัติ/ปักหมุด/ซ่อนข้อความ Wall, สร้างโหวต และแบนคนป่วน
+                </p>
+              </Link>
+
+              <Link
+                href="/admin/relationship"
+                className="glass-card rounded-2xl border border-amber-400/40 p-5 transition hover:-translate-y-0.5 hover:border-amber-400"
+              >
+                <Sparkles className="h-7 w-7 text-amber-400" />
+                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Relationship & Timeline</h2>
+                <p className="mt-1 text-xs text-meekor-ink/70">
+                  ตั้งค่าวันเป็นคนคุย วันเป็นแฟนกัน อัปโหลดรูป และเพลง YouTube
+                </p>
+              </Link>
+
+              <Link
+                href="/admin/fun"
+                className="glass-card rounded-2xl border border-pink-300 p-5 transition hover:-translate-y-0.5 hover:border-pink-400"
+              >
+                <Sparkles className="h-7 w-7 text-pink-500" />
+                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Fun CMS (กาชา/วาดรูป)</h2>
+                <p className="mt-1 text-xs text-meekor-ink/70">
+                  จัดการตู้กาชา อัปโหลดแกลเลอรี และกระดานวาดรูป
+                </p>
+              </Link>
+            </div>
+
+            {/* OBS Stage Quick Links */}
+            <section className="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-meekor-ink">📺 หน้าจอ OBS Stage (16:9)</h2>
+                <p className="text-xs text-meekor-ink/60">เปิดในแท็บใหม่หรือใส่เป็น Browser Source ใน OBS</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/stage/quiz"
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-meekor-pink/40 bg-meekor-pink/15 px-3 py-2 text-xs font-semibold text-meekor-pastel hover:bg-meekor-pink/25"
+                >
+                  <Tv className="h-3.5 w-3.5" /> OBS: Quiz Stage
+                </Link>
+                <Link
+                  href="/stage/wall"
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-meekor-purple/40 bg-meekor-purple/15 px-3 py-2 text-xs font-semibold text-meekor-pastel hover:bg-meekor-purple/25"
+                >
+                  <Tv className="h-3.5 w-3.5" /> OBS: Message Wall
+                </Link>
+                <Link
+                  href="/stage/qa"
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-400/15 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-400/25"
+                >
+                  <Tv className="h-3.5 w-3.5" /> OBS: Q&A & Polls
+                </Link>
+                <Link
+                  href="/stage/wheel"
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100"
+                >
+                  <Tv className="h-3.5 w-3.5" /> OBS: วงล้อสุ่ม
+                </Link>
+              </div>
+            </section>
+
+            {/* Feature Switches */}
+            <section className="glass-card rounded-3xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-meekor-ink">สวิตช์เปิด/ปิดฟีเจอร์ (Real-time)</h2>
+                {savedToast && <span className="text-xs font-bold text-meekor-kick">{savedToast}</span>}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {(
+                  [
+                    ['quizEnabled', 'เปิดเมนู Live Quiz'],
+                    ['wallEnabled', 'เปิดเมนู Message Wall'],
+                    ['qaEnabled', 'เปิดเมนู Q&A & Polls'],
+                    ['recapEnabled', 'เปิดเมนู Relationship'],
+                    ['cardEnabled', 'เปิดเมนู Souvenir Card'],
+                    ['doodleEnabled', 'เปิดเมนู กระดานวาดรูป'],
+                    ['gachaEnabled', 'เปิดเมนู ตู้กาชาเซียมซี'],
+                    ['galleryEnabled', 'เปิดเมนู แกลเลอรีมีม'],
+                    ['wallAutoApprove', 'Wall: อนุมัติข้อความอัตโนมัติ']
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => updateSetting({ [key]: !settings[key] })}
+                    className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-xs font-semibold transition ${
+                      settings[key]
+                        ? 'border-meekor-kick/50 bg-meekor-kick/10 text-meekor-ink'
+                        : 'border-pink-200/80 bg-pink-50/70 text-meekor-ink/50'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        settings[key] ? 'bg-meekor-kick text-black' : 'bg-pink-100/70 text-meekor-ink/60'
+                      }`}
+                    >
+                      {settings[key] ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Event Title & Thank You Note */}
+            <section className="glass-card rounded-3xl p-6 space-y-4">
+              <h2 className="text-base font-bold text-meekor-ink">ข้อความหน้าหลัก & การ์ดที่ระลึก</h2>
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs text-meekor-pastel">
+                    ชื่อหัวข้องาน (แสดงทั้งหน้าแรกและบนการ์ดที่ระลึก)
+                  </label>
+                  <input
+                    type="text"
+                    value={draftTitle}
+                    onChange={(e) => setDraftTitle(e.target.value)}
+                    className="w-full rounded-xl border border-pink-200 bg-meekor-bg px-4 py-2.5 text-sm text-meekor-ink"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-meekor-pastel">
+                    คำอธิบายหน้าแรก (ใต้หัวข้องาน)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={draftDescription}
+                    onChange={(e) => setDraftDescription(e.target.value)}
+                    className="w-full rounded-xl border border-pink-200 bg-meekor-bg px-4 py-2.5 text-sm text-meekor-ink"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs text-meekor-pastel">
+                    รายการข้อความสุ่มบนการ์ดที่ระลึก (Souvenir Card) — ระบบจะสุ่มจากรายการนี้ ({draftNotes.length} ข้อความ)
+                  </label>
+                  <div className="space-y-2">
+                    {draftNotes.map((note, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="w-6 text-center text-xs font-bold text-meekor-pastel/70">
+                          #{idx + 1}
+                        </span>
+                        <input
+                          type="text"
+                          value={note}
+                          onChange={(e) => {
+                            const next = [...draftNotes];
+                            next[idx] = e.target.value;
+                            setDraftNotes(next);
+                          }}
+                          className="flex-1 rounded-xl border border-pink-200 bg-meekor-bg px-3.5 py-2 text-sm text-meekor-ink"
+                        />
+                        {draftNotes.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraftNotes((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="rounded-xl bg-rose-500/15 p-2 text-rose-600 hover:bg-rose-500/30"
+                            title="ลบข้อความนี้"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      type="text"
+                      value={newNoteInput}
+                      onChange={(e) => setNewNoteInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newNoteInput.trim()) {
+                          e.preventDefault();
+                          setDraftNotes((prev) => [...prev, newNoteInput.trim()]);
+                          setNewNoteInput('');
+                        }
+                      }}
+                      placeholder="พิมพ์ข้อความใหม่เพื่อเพิ่มเข้าลิสต์สุ่ม..."
+                      className="flex-1 rounded-xl border border-meekor-purple/40 bg-meekor-bg px-3.5 py-2 text-sm text-meekor-ink placeholder:text-pink-400/70"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newNoteInput.trim()) return;
+                        setDraftNotes((prev) => [...prev, newNoteInput.trim()]);
+                        setNewNoteInput('');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-meekor-purple/50 bg-meekor-purple/20 px-4 py-2 text-xs font-bold text-meekor-pastel hover:bg-meekor-purple/30"
+                    >
+                      <Plus className="h-4 w-4" /> เพิ่มข้อความ
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    const cleaned = draftNotes.map((n) => n.trim()).filter(Boolean);
+                    const finalList = cleaned.length ? cleaned : [settings.streamerThankYouNote];
+                    updateSetting({
+                      eventTitle: draftTitle,
+                      eventDescription: draftDescription,
+                      streamerThankYouNote: finalList[0],
+                      streamerThankYouNotes: finalList
+                    });
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-meekor-pink px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink"
+                >
+                  <Save className="h-4 w-4" /> บันทึกข้อความทั้งหมด
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,829 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  DEFAULT_SITE_SETTINGS,
+  type DoodleItem,
+  type GachaFortune,
+  type GachaRarity,
+  type GalleryPhoto,
+  type GuestProfile,
+  type ModerationStatus,
+  type QAPrompt,
+  type QAPromptType,
+  type QAResponse,
+  type Quiz,
+  type QuizQuestion,
+  type RecapItem,
+  type RecapSection,
+  type SiteSettings,
+  type WallMessage
+} from '@meekor/shared';
+
+interface PersistedData {
+  guests: GuestProfile[];
+  quizzes: Quiz[];
+  wallMessages: WallMessage[];
+  qaPrompts: QAPrompt[];
+  qaResponses: QAResponse[];
+  recapItems: RecapItem[];
+  doodles: DoodleItem[];
+  gachaFortunes: GachaFortune[];
+  galleryPhotos: GalleryPhoto[];
+  siteSettings: SiteSettings;
+  quizFinalResults: Record<
+    string,
+    Record<string, { score: number; rank: number; correctCount: number; maxStreak: number; quizTitle: string }>
+  >;
+}
+
+const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_FILE = path.join(DATA_DIR, 'meekor-store.json');
+
+function createSeedData(): PersistedData {
+  const now = new Date().toISOString();
+  const sampleQuizId = 'quiz-meekor-2026';
+
+  return {
+    guests: [],
+    quizzes: [
+      {
+        id: sampleQuizId,
+        title: 'MeekorMeekor Fan Quiz 2026 🐻💖',
+        description: 'ทดสอบความเป็นลูกหมีตัวจริง! ตอบไวได้คะแนนเยอะกว่านะ',
+        status: 'ACTIVE',
+        createdAt: now,
+        questions: [
+          {
+            id: 'q-1',
+            quizId: sampleQuizId,
+            orderIndex: 0,
+            questionText: 'ชื่อด้อม (ชื่อเรียกคนดู) ของช่อง MeekorMeekor คืออะไร?',
+            options: ['ลูกแมว', 'ลูกหมี', 'ลูกเจี๊ยบ', 'ลูกเป็ด'],
+            correctIndex: 1,
+            timeLimitSec: 15,
+            basePoints: 500
+          },
+          {
+            id: 'q-2',
+            quizId: sampleQuizId,
+            orderIndex: 1,
+            questionText: 'สตรีมเมอร์ MeekorMeekor มีชื่อเล่นว่าอะไร?',
+            options: ['เมเจอร์', 'ไมเนอร์', 'มินนี่', 'มายด์'],
+            correctIndex: 1,
+            timeLimitSec: 15,
+            basePoints: 500
+          },
+          {
+            id: 'q-3',
+            quizId: sampleQuizId,
+            orderIndex: 2,
+            questionText: 'แพลตฟอร์มหลักที่ MeekorMeekor ไลฟ์สตรีมอยู่ตอนนี้คือช่องทางไหน?',
+            options: ['Kick', 'Facebook Gaming', 'NimoTV', 'Bigo Live'],
+            correctIndex: 0,
+            timeLimitSec: 15,
+            basePoints: 500
+          },
+          {
+            id: 'q-4',
+            quizId: sampleQuizId,
+            orderIndex: 3,
+            questionText: 'โทนสีประจำแบนเนอร์ช่อง MeekorMeekor คือสีอะไร?',
+            options: [
+              'เขียว-เหลืองนีออน',
+              'น้ำเงิน-ส้มเมทัลลิก',
+              'ชมพู-ม่วงนีออนคาวาอี้',
+              'ขาว-ดำมินิมอล'
+            ],
+            correctIndex: 2,
+            timeLimitSec: 15,
+            basePoints: 500
+          },
+          {
+            id: 'q-5',
+            quizId: sampleQuizId,
+            orderIndex: 4,
+            questionText: 'เวลาเหงาๆ คำโปรยหน้าช่องบอกให้ลูกหมีไปไหน?',
+            options: ['ไปนอน', 'จิ้มดิสจิ (เข้า Discord)', 'ไปกินหมูกระทะ', 'ไปวิ่งรอบบ้าน'],
+            correctIndex: 1,
+            timeLimitSec: 15,
+            basePoints: 600
+          }
+        ]
+      }
+    ],
+    wallMessages: [],
+    qaPrompts: [
+      {
+        id: 'qa-award-1',
+        questionText: '🏆 โมเมนต์ไหนของช่อง MeekorMeekor ในปีนี้ที่คุณชอบที่สุด?',
+        promptType: 'POLL',
+        options: [
+          'ซีนฮาหลุดขำทั้งแชท',
+          'ช่วงคุยเล่นดึกๆ อบอุ่นใจ',
+          'เกมตึงๆ ลุ้นจนลืมหายใจ',
+          'กิจกรรมเล่นกับลูกหมีในดิส'
+        ],
+        isActive: true,
+        createdAt: now
+      },
+      {
+        id: 'qa-open-1',
+        questionText: '💬 ปีหน้าอยากเห็นพี่ไมเนอร์เล่นเกมอะไร หรือทำคอนเทนต์แบบไหน?',
+        promptType: 'OPEN_TEXT',
+        options: [],
+        isActive: true,
+        createdAt: now
+      }
+    ],
+    qaResponses: [
+      {
+        id: 'qar-1',
+        promptId: 'qa-open-1',
+        guestId: 'seed-guest-1',
+        authorName: 'ลูกหมีเบอร์ 1',
+        answerText: 'อยากเห็นเล่นเกมผีกับแชทตอนเที่ยงคืนครับ!',
+        optionIndex: null,
+        status: 'APPROVED',
+        createdAt: now
+      },
+      {
+        id: 'qar-2',
+        promptId: 'qa-award-1',
+        guestId: 'seed-guest-1',
+        authorName: 'ลูกหมีเบอร์ 1',
+        answerText: null,
+        optionIndex: 0,
+        status: 'APPROVED',
+        createdAt: now
+      }
+    ],
+    recapItems: [
+      {
+        id: 'wrap-1',
+        section: 'WRAPPED',
+        title: 'ครอบครัวลูกหมีเติบโตขึ้น!',
+        subtitle: 'ยอดผู้ติดตามบน Kick ทะลุเป้าหมายใหม่ของปี',
+        statValue: '34.7K+',
+        orderIndex: 0,
+        likesCount: 128
+      },
+      {
+        id: 'wrap-2',
+        section: 'WRAPPED',
+        title: 'ชั่วโมงแห่งความสุขด้วยกัน',
+        subtitle: 'รวมเวลาไลฟ์สตรีมพูดคุยและเล่นเกมตลอดทั้งปี',
+        statValue: '850+ ชม.',
+        orderIndex: 1,
+        likesCount: 94
+      },
+      {
+        id: 'wrap-3',
+        section: 'WRAPPED',
+        title: 'มีมและเสียงหัวเราะนับไม่ถ้วน',
+        subtitle: 'ข้อความในแชทที่ส่งกำลังใจและปั่นกันทุกค่ำคืน',
+        statValue: '1.2M+ แชท',
+        orderIndex: 2,
+        likesCount: 156
+      },
+      {
+        id: 'tl-1',
+        section: 'TIMELINE',
+        title: 'ม.ค. – มี.ค. : เริ่มต้นปีใหม่กับบ้านลูกหมี',
+        subtitle: 'เปิดซีซันใหม่พร้อมสตรีมมาราธอนและห้องดิสคอร์ดสุดคึกคัก',
+        statValue: 'Q1',
+        orderIndex: 0,
+        likesCount: 62
+      },
+      {
+        id: 'tl-2',
+        section: 'TIMELINE',
+        title: 'เม.ย. – มิ.ย. : ทะลุ 20K Followers!',
+        subtitle: 'ฉลองยอดฟอลพร้อมกิจกรรมแจกของและเล่นเกมกับคนดูทั้งคืน',
+        statValue: 'Q2',
+        orderIndex: 1,
+        likesCount: 89
+      },
+      {
+        id: 'tl-3',
+        section: 'TIMELINE',
+        title: 'ก.ค. – ก.ย. : โฉมใหม่ Neon Kawaii',
+        subtitle: 'อัปเกรดแบนเนอร์และธีมช่องชมพู-ม่วงนีออนสุดน่ารักพร้อมน้องแมว',
+        statValue: 'Q3',
+        orderIndex: 2,
+        likesCount: 112
+      },
+      {
+        id: 'tl-4',
+        section: 'TIMELINE',
+        title: 'ต.ค. – ธ.ค. : ทะยานสู่ 34.7K & งาน Year-End 2026',
+        subtitle: 'รวมตัวลูกหมีนับพันส่งท้ายปีเก่าต้อนรับปีใหม่ไปด้วยกัน!',
+        statValue: 'Q4',
+        orderIndex: 3,
+        likesCount: 204
+      }
+    ],
+    doodles: [],
+    gachaFortunes: [
+      {
+        id: 'gf-1',
+        rarity: 'NORMAL',
+        title: 'ลูกหมีสายชิล 🐻',
+        message: 'ปีหน้าจะมีแต่เรื่องสบายใจ นอนอิ่ม กินอร่อย ดูไลฟ์พี่ไมเนอร์เพลินๆ ทุกคืน!'
+      },
+      {
+        id: 'gf-2',
+        rarity: 'NORMAL',
+        title: 'ลูกหมีสายปั่น 💬',
+        message: 'แชทไว มือไว พิมพ์อะไรพี่ไมเนอร์ก็อ่านทัน ปีหน้ามุกตลกเข้าเป้าทุกดอก!'
+      },
+      {
+        id: 'gf-3',
+        rarity: 'RARE',
+        title: 'ลูกหมีดวงเฮง 🍀',
+        message: 'ดวงการเงินพุ่งแรง! กดสุ่มกาชาเกมไหนก็ออกตัวหน้าตู้แบบไม่หลุดเรท!'
+      },
+      {
+        id: 'gf-4',
+        rarity: 'RARE',
+        title: 'ลูกหมีขวัญใจดิสคอร์ด ✨',
+        message: 'ปีหน้าจะมีแต่คนน่ารักเข้ามาในชีวิต เจอแต่เพื่อนดีๆ พลังบวกเต็มเปี่ยม!'
+      },
+      {
+        id: 'gf-5',
+        rarity: 'SSR',
+        title: 'SSR ลูกหมีมหาเศรษฐี 💎',
+        message: 'ปังทั้งการงาน การเรียน ความรัก! ทำอะไรก็สำเร็จราบรื่นแบบติดบัฟ x10!'
+      },
+      {
+        id: 'gf-6',
+        rarity: 'SECRET',
+        title: 'SECRET ลูกหมีทองคำ 🐻👑',
+        message: 'แจ็คพอตแตก (โอกาสแค่ 3%)!! คุณคือผู้ถูกเลือกแห่งปี 2027 แคปจอไปอวดในแชทเลย!'
+      }
+    ],
+    galleryPhotos: [
+      {
+        id: 'gal-1',
+        title: 'รูปคู่สุดน่ารัก Minor & Lee 💕',
+        caption: 'ความทรงจำอบอุ่นของลูกหมีและเป็ด',
+        imageUrl: '/images/relationship/couple-illustration.jpg',
+        likesCount: 24,
+        createdAt: now
+      }
+    ],
+    siteSettings: { ...DEFAULT_SITE_SETTINGS },
+    quizFinalResults: {}
+  };
+}
+
+export class AppStore {
+  private data: PersistedData;
+  private rateLimits = new Map<string, number>();
+  private saveTimer: NodeJS.Timeout | null = null;
+
+  constructor() {
+    this.data = this.load();
+  }
+
+  private load(): PersistedData {
+    try {
+      if (fs.existsSync(DATA_FILE)) {
+        const raw = fs.readFileSync(DATA_FILE, 'utf-8');
+        const parsed = JSON.parse(raw) as Partial<PersistedData>;
+        const seed = createSeedData();
+        return {
+          guests: parsed.guests ?? seed.guests,
+          quizzes: parsed.quizzes ?? seed.quizzes,
+          wallMessages: parsed.wallMessages ?? seed.wallMessages,
+          qaPrompts: parsed.qaPrompts ?? seed.qaPrompts,
+          qaResponses: parsed.qaResponses ?? seed.qaResponses,
+          recapItems: parsed.recapItems ?? seed.recapItems,
+          doodles: parsed.doodles ?? seed.doodles,
+          gachaFortunes: parsed.gachaFortunes ?? seed.gachaFortunes,
+          galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
+          siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
+          quizFinalResults: parsed.quizFinalResults ?? {}
+        };
+      }
+    } catch (err) {
+      console.warn('[Store] Failed to load persisted JSON, using seed data:', err);
+    }
+    const seed = createSeedData();
+    this.scheduleSave(seed);
+    return seed;
+  }
+
+  private scheduleSave(target?: PersistedData): void {
+    const snapshot = target ?? this.data;
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      try {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.writeFileSync(DATA_FILE, JSON.stringify(snapshot, null, 2), 'utf-8');
+      } catch (err) {
+        console.error('[Store] Failed to persist JSON:', err);
+      }
+    }, 500);
+  }
+
+  // ---- Rate Limit ----
+  checkRateLimit(key: string, cooldownMs: number): { allowed: boolean; retryAfterMs: number } {
+    const now = Date.now();
+    const expiresAt = this.rateLimits.get(key) ?? 0;
+    if (expiresAt > now) {
+      return { allowed: false, retryAfterMs: expiresAt - now };
+    }
+    this.rateLimits.set(key, now + cooldownMs);
+    return { allowed: true, retryAfterMs: 0 };
+  }
+
+  // ---- Guests ----
+  upsertGuest(displayName: string, sessionToken?: string): GuestProfile {
+    if (sessionToken) {
+      const existing = this.data.guests.find((g) => g.sessionToken === sessionToken);
+      if (existing) {
+        existing.displayName = displayName;
+        this.scheduleSave();
+        return existing;
+      }
+    }
+    const guest: GuestProfile = {
+      id: crypto.randomUUID(),
+      displayName,
+      sessionToken: sessionToken || crypto.randomBytes(24).toString('hex'),
+      isBanned: false,
+      createdAt: new Date().toISOString()
+    };
+    this.data.guests.push(guest);
+    this.scheduleSave();
+    return guest;
+  }
+
+  getGuestByToken(sessionToken: string): GuestProfile | undefined {
+    return this.data.guests.find((g) => g.sessionToken === sessionToken);
+  }
+
+  getGuestById(guestId: string): GuestProfile | undefined {
+    return this.data.guests.find((g) => g.id === guestId);
+  }
+
+  banGuest(guestId: string, isBanned: boolean): GuestProfile | undefined {
+    const guest = this.data.guests.find((g) => g.id === guestId);
+    if (!guest) return undefined;
+    guest.isBanned = isBanned;
+    this.scheduleSave();
+    return guest;
+  }
+
+  // ---- Site Settings ----
+  getSettings(): SiteSettings {
+    return this.data.siteSettings;
+  }
+
+  updateSettings(patch: Partial<SiteSettings>): SiteSettings {
+    this.data.siteSettings = { ...this.data.siteSettings, ...patch };
+    this.scheduleSave();
+    return this.data.siteSettings;
+  }
+
+  // ---- Quizzes ----
+  listQuizzes(): Quiz[] {
+    return this.data.quizzes;
+  }
+
+  getQuiz(quizId: string): Quiz | undefined {
+    return this.data.quizzes.find((q) => q.id === quizId);
+  }
+
+  createQuiz(input: {
+    title: string;
+    description: string;
+    questions: Omit<QuizQuestion, 'id' | 'quizId' | 'orderIndex'>[];
+  }): Quiz {
+    const quizId = crypto.randomUUID();
+    const quiz: Quiz = {
+      id: quizId,
+      title: input.title,
+      description: input.description,
+      status: 'DRAFT',
+      createdAt: new Date().toISOString(),
+      questions: input.questions.map((q, idx) => ({
+        ...q,
+        id: crypto.randomUUID(),
+        quizId,
+        orderIndex: idx
+      }))
+    };
+    this.data.quizzes.unshift(quiz);
+    this.scheduleSave();
+    return quiz;
+  }
+
+  updateQuiz(
+    quizId: string,
+    input: {
+      title?: string;
+      description?: string;
+      status?: Quiz['status'];
+      questions?: Omit<QuizQuestion, 'id' | 'quizId' | 'orderIndex'>[];
+    }
+  ): Quiz | undefined {
+    const quiz = this.data.quizzes.find((q) => q.id === quizId);
+    if (!quiz) return undefined;
+    if (input.title !== undefined) quiz.title = input.title;
+    if (input.description !== undefined) quiz.description = input.description;
+    if (input.status !== undefined) quiz.status = input.status;
+    if (input.questions !== undefined) {
+      quiz.questions = input.questions.map((q, idx) => ({
+        ...q,
+        id: crypto.randomUUID(),
+        quizId,
+        orderIndex: idx
+      }));
+    }
+    this.scheduleSave();
+    return quiz;
+  }
+
+  deleteQuiz(quizId: string): boolean {
+    const idx = this.data.quizzes.findIndex((q) => q.id === quizId);
+    if (idx === -1) return false;
+    this.data.quizzes.splice(idx, 1);
+    this.scheduleSave();
+    return true;
+  }
+
+  saveQuizFinalResults(
+    quizId: string,
+    quizTitle: string,
+    results: Array<{
+      guestId: string;
+      score: number;
+      rank: number;
+      correctCount: number;
+      maxStreak: number;
+    }>
+  ): void {
+    this.data.quizFinalResults[quizId] = {};
+    for (const r of results) {
+      this.data.quizFinalResults[quizId][r.guestId] = {
+        score: r.score,
+        rank: r.rank,
+        correctCount: r.correctCount,
+        maxStreak: r.maxStreak,
+        quizTitle
+      };
+    }
+    this.scheduleSave();
+  }
+
+  getLatestGuestQuizResult(guestId: string) {
+    const quizIds = Object.keys(this.data.quizFinalResults).reverse();
+    for (const qId of quizIds) {
+      const entry = this.data.quizFinalResults[qId]?.[guestId];
+      if (entry) {
+        return { quizId: qId, ...entry, totalPlayers: Object.keys(this.data.quizFinalResults[qId]).length };
+      }
+    }
+    return null;
+  }
+
+  // ---- Message Wall ----
+  listWallMessages(includeAll = false): WallMessage[] {
+    const items = includeAll
+      ? this.data.wallMessages
+      : this.data.wallMessages.filter((m) => m.status === 'APPROVED');
+    return [...items].sort((a, b) => {
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }
+
+  addWallMessage(input: {
+    guestId: string;
+    authorName: string;
+    content: string;
+    cardTheme: WallMessage['cardTheme'];
+    status: ModerationStatus;
+  }): WallMessage {
+    const msg: WallMessage = {
+      id: crypto.randomUUID(),
+      guestId: input.guestId,
+      authorName: input.authorName,
+      content: input.content,
+      cardTheme: input.cardTheme,
+      status: input.status,
+      isPinned: false,
+      createdAt: new Date().toISOString()
+    };
+    this.data.wallMessages.unshift(msg);
+    this.scheduleSave();
+    return msg;
+  }
+
+  updateWallMessage(
+    id: string,
+    patch: { status?: ModerationStatus; isPinned?: boolean }
+  ): WallMessage | undefined {
+    const msg = this.data.wallMessages.find((m) => m.id === id);
+    if (!msg) return undefined;
+    if (patch.status !== undefined) msg.status = patch.status;
+    if (patch.isPinned !== undefined) msg.isPinned = patch.isPinned;
+    this.scheduleSave();
+    return msg;
+  }
+
+  deleteWallMessage(id: string): boolean {
+    const idx = this.data.wallMessages.findIndex((m) => m.id === id);
+    if (idx === -1) return false;
+    this.data.wallMessages.splice(idx, 1);
+    this.scheduleSave();
+    return true;
+  }
+
+  clearWallMessages(): void {
+    this.data.wallMessages = [];
+    this.scheduleSave();
+  }
+
+  // ---- Q&A & Polls ----
+  listQAPrompts(includeInactive = false): QAPrompt[] {
+    const prompts = includeInactive
+      ? this.data.qaPrompts
+      : this.data.qaPrompts.filter((p) => p.isActive);
+
+    return prompts.map((p) => {
+      const responses = this.data.qaResponses.filter(
+        (r) => r.promptId === p.id && r.status === 'APPROVED'
+      );
+      const pollCounts =
+        p.promptType === 'POLL'
+          ? p.options.map((_, idx) => responses.filter((r) => r.optionIndex === idx).length)
+          : undefined;
+      return {
+        ...p,
+        pollCounts,
+        totalResponses: responses.length
+      };
+    });
+  }
+
+  createQAPrompt(input: {
+    questionText: string;
+    promptType: QAPromptType;
+    options: string[];
+  }): QAPrompt {
+    const prompt: QAPrompt = {
+      id: crypto.randomUUID(),
+      questionText: input.questionText,
+      promptType: input.promptType,
+      options: input.promptType === 'POLL' ? input.options : [],
+      isActive: true,
+      createdAt: new Date().toISOString()
+    };
+    this.data.qaPrompts.unshift(prompt);
+    this.scheduleSave();
+    return prompt;
+  }
+
+  updateQAPrompt(id: string, patch: { isActive?: boolean; questionText?: string }): QAPrompt | undefined {
+    const prompt = this.data.qaPrompts.find((p) => p.id === id);
+    if (!prompt) return undefined;
+    if (patch.isActive !== undefined) prompt.isActive = patch.isActive;
+    if (patch.questionText !== undefined) prompt.questionText = patch.questionText;
+    this.scheduleSave();
+    return prompt;
+  }
+
+  deleteQAPrompt(id: string): boolean {
+    const idx = this.data.qaPrompts.findIndex((p) => p.id === id);
+    if (idx === -1) return false;
+    this.data.qaPrompts.splice(idx, 1);
+    this.data.qaResponses = this.data.qaResponses.filter((r) => r.promptId !== id);
+    this.scheduleSave();
+    return true;
+  }
+
+  listQAResponses(promptId?: string, includeAll = false): QAResponse[] {
+    return this.data.qaResponses.filter((r) => {
+      if (promptId && r.promptId !== promptId) return false;
+      if (!includeAll && r.status !== 'APPROVED') return false;
+      return true;
+    });
+  }
+
+  submitQAResponse(input: {
+    promptId: string;
+    guestId: string;
+    authorName: string;
+    answerText: string | null;
+    optionIndex: number | null;
+    status: ModerationStatus;
+  }): { response?: QAResponse; error?: string } {
+    const prompt = this.data.qaPrompts.find((p) => p.id === input.promptId && p.isActive);
+    if (!prompt) return { error: 'ไม่พบคำถามนี้ หรือปิดรับคำตอบแล้ว' };
+
+    if (prompt.promptType === 'POLL') {
+      const alreadyVoted = this.data.qaResponses.find(
+        (r) => r.promptId === input.promptId && r.guestId === input.guestId
+      );
+      if (alreadyVoted) {
+        alreadyVoted.optionIndex = input.optionIndex;
+        this.scheduleSave();
+        return { response: alreadyVoted };
+      }
+    }
+
+    const res: QAResponse = {
+      id: crypto.randomUUID(),
+      promptId: input.promptId,
+      guestId: input.guestId,
+      authorName: input.authorName,
+      answerText: input.answerText,
+      optionIndex: input.optionIndex,
+      status: input.status,
+      createdAt: new Date().toISOString()
+    };
+    this.data.qaResponses.unshift(res);
+    this.scheduleSave();
+    return { response: res };
+  }
+
+  updateQAResponseStatus(id: string, status: ModerationStatus): QAResponse | undefined {
+    const res = this.data.qaResponses.find((r) => r.id === id);
+    if (!res) return undefined;
+    res.status = status;
+    this.scheduleSave();
+    return res;
+  }
+
+  // ---- Recap Items ----
+  listRecapItems(section?: RecapSection): RecapItem[] {
+    const items = section
+      ? this.data.recapItems.filter((i) => i.section === section)
+      : this.data.recapItems;
+    return [...items].sort((a, b) => a.orderIndex - b.orderIndex);
+  }
+
+  createRecapItem(input: Omit<RecapItem, 'id' | 'likesCount'>): RecapItem {
+    const item: RecapItem = {
+      ...input,
+      id: crypto.randomUUID(),
+      likesCount: 0
+    };
+    this.data.recapItems.push(item);
+    this.scheduleSave();
+    return item;
+  }
+
+  deleteRecapItem(id: string): boolean {
+    const idx = this.data.recapItems.findIndex((i) => i.id === id);
+    if (idx === -1) return false;
+    this.data.recapItems.splice(idx, 1);
+    this.scheduleSave();
+    return true;
+  }
+
+  likeRecapItem(id: string): RecapItem | undefined {
+    const item = this.data.recapItems.find((i) => i.id === id);
+    if (!item) return undefined;
+    item.likesCount += 1;
+    this.scheduleSave();
+    return item;
+  }
+
+  // ---- Giveaway Pool ----
+  getGiveawayPool(source: 'all' | 'wall' | 'quiz'): Array<{ guestId: string; displayName: string }> {
+    const map = new Map<string, string>();
+    if (source === 'wall') {
+      for (const m of this.data.wallMessages) {
+        if (m.status !== 'HIDDEN') map.set(m.guestId, m.authorName);
+      }
+    } else if (source === 'quiz') {
+      const quizIds = Object.keys(this.data.quizFinalResults).reverse();
+      if (quizIds.length > 0) {
+        const latest = this.data.quizFinalResults[quizIds[0]];
+        for (const guestId of Object.keys(latest)) {
+          const g = this.data.guests.find((x) => x.id === guestId);
+          map.set(guestId, g?.displayName ?? 'ลูกหมี');
+        }
+      }
+    } else {
+      for (const g of this.data.guests) {
+        if (!g.isBanned) map.set(g.id, g.displayName);
+      }
+    }
+    return Array.from(map.entries()).map(([guestId, displayName]) => ({ guestId, displayName }));
+  }
+
+  // ---- Doodles ----
+  listDoodles(): DoodleItem[] {
+    return [...this.data.doodles].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  addDoodle(input: { guestId: string; authorName: string; imageUrl: string }): DoodleItem {
+    const item: DoodleItem = {
+      id: crypto.randomUUID(),
+      guestId: input.guestId,
+      authorName: input.authorName,
+      imageUrl: input.imageUrl,
+      createdAt: new Date().toISOString()
+    };
+    this.data.doodles.unshift(item);
+    this.scheduleSave();
+    return item;
+  }
+
+  deleteDoodle(id: string): boolean {
+    const idx = this.data.doodles.findIndex((d) => d.id === id);
+    if (idx === -1) return false;
+    this.data.doodles.splice(idx, 1);
+    this.scheduleSave();
+    return true;
+  }
+
+  clearDoodles(): void {
+    this.data.doodles = [];
+    this.scheduleSave();
+  }
+
+  // ---- Lucky Gacha Fortunes ----
+  listGachaFortunes(): GachaFortune[] {
+    return this.data.gachaFortunes;
+  }
+
+  addGachaFortune(input: { rarity: GachaRarity; title: string; message: string }): GachaFortune {
+    const item: GachaFortune = {
+      id: crypto.randomUUID(),
+      rarity: input.rarity,
+      title: input.title,
+      message: input.message
+    };
+    this.data.gachaFortunes.push(item);
+    this.scheduleSave();
+    return item;
+  }
+
+  deleteGachaFortune(id: string): boolean {
+    const idx = this.data.gachaFortunes.findIndex((f) => f.id === id);
+    if (idx === -1) return false;
+    this.data.gachaFortunes.splice(idx, 1);
+    this.scheduleSave();
+    return true;
+  }
+
+  drawGachaFortune(): GachaFortune {
+    const pool = this.data.gachaFortunes;
+    if (pool.length === 0) {
+      return {
+        id: 'fallback',
+        rarity: 'NORMAL',
+        title: 'ลูกหมีโชคดี 🐻',
+        message: 'ขอให้ปีใหม่นี้เต็มไปด้วยความสุขนะ!'
+      };
+    }
+    const roll = Math.random() * 100;
+    const targetRarity: GachaRarity =
+      roll < 3 ? 'SECRET' : roll < 15 ? 'SSR' : roll < 45 ? 'RARE' : 'NORMAL';
+    const matching = pool.filter((f) => f.rarity === targetRarity);
+    const candidates = matching.length > 0 ? matching : pool;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  // ---- Memory & Meme Gallery ----
+  listGalleryPhotos(): GalleryPhoto[] {
+    return [...this.data.galleryPhotos].sort((a, b) => b.likesCount - a.likesCount);
+  }
+
+  addGalleryPhoto(input: { title: string; caption: string; imageUrl: string }): GalleryPhoto {
+    const item: GalleryPhoto = {
+      id: crypto.randomUUID(),
+      title: input.title,
+      caption: input.caption,
+      imageUrl: input.imageUrl,
+      likesCount: 0,
+      createdAt: new Date().toISOString()
+    };
+    this.data.galleryPhotos.unshift(item);
+    this.scheduleSave();
+    return item;
+  }
+
+  likeGalleryPhoto(id: string): GalleryPhoto | undefined {
+    const item = this.data.galleryPhotos.find((p) => p.id === id);
+    if (!item) return undefined;
+    item.likesCount += 1;
+    this.scheduleSave();
+    return item;
+  }
+
+  deleteGalleryPhoto(id: string): boolean {
+    const idx = this.data.galleryPhotos.findIndex((p) => p.id === id);
+    if (idx === -1) return false;
+    this.data.galleryPhotos.splice(idx, 1);
+    this.scheduleSave();
+    return true;
+  }
+}

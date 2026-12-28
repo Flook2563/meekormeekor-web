@@ -1,0 +1,616 @@
+﻿'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Play,
+  SkipForward,
+  Eye,
+  Trophy,
+  Flag,
+  RotateCcw,
+  Plus,
+  Trash2,
+  Tv,
+  Lock,
+  Unlock,
+  ArrowLeft,
+  Pencil,
+  ImagePlus,
+  Clock,
+  X
+} from 'lucide-react';
+import type { LiveQuizStatePublic, Quiz } from '@meekor/shared';
+import { Navbar } from '@/components/Navbar';
+import { useApp } from '@/context/AppContext';
+import { API_URL, apiFetch } from '@/lib/api';
+
+interface DraftQuestion {
+  questionText: string;
+  imageUrl?: string | null;
+  options: [string, string, string, string];
+  correctIndex: number;
+  timeLimitSec: number;
+  basePoints: number;
+}
+
+function emptyQuestion(): DraftQuestion {
+  return {
+    questionText: '',
+    imageUrl: null,
+    options: ['', '', '', ''],
+    correctIndex: 0,
+    timeLimitSec: 20,
+    basePoints: 500
+  };
+}
+
+function resolveImg(url?: string | null) {
+  if (!url) return '';
+  return url.startsWith('/api/') ? `${API_URL}${url}` : url;
+}
+
+export default function AdminQuizPage() {
+  const { adminToken, socket } = useApp();
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [liveState, setLiveState] = useState<LiveQuizStatePublic | null>(null);
+  const [pinEnabled, setPinEnabled] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  // Quiz Builder / Editor state
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [questions, setQuestions] = useState<DraftQuestion[]>([emptyQuestion()]);
+  const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
+
+  async function loadQuizzes() {
+    if (!adminToken) return;
+    const data = await apiFetch<Quiz[]>('/api/admin/quizzes', { adminToken });
+    setQuizzes(data);
+  }
+
+  useEffect(() => {
+    loadQuizzes().catch(() => {});
+  }, [adminToken]);
+
+  useEffect(() => {
+    if (!socket) return;
+    socket.emit('quiz:subscribe');
+    const onState = (s: LiveQuizStatePublic) => {
+      setLiveState(s);
+      setPinEnabled(s.pinEnabled);
+    };
+    const onStats = (stats: { playerCount: number; answeredCount: number }) => {
+      setLiveState((prev) =>
+        prev ? { ...prev, playerCount: stats.playerCount, answeredCount: stats.answeredCount } : prev
+      );
+    };
+    socket.on('quiz:state', onState);
+    socket.on('quiz:stats', onStats);
+    return () => {
+      socket.off('quiz:state', onState);
+      socket.off('quiz:stats', onStats);
+    };
+  }, [socket]);
+
+  async function sendControl(
+    action:
+      | 'OPEN_LOBBY'
+      | 'TOGGLE_PIN'
+      | 'NEXT'
+      | 'REVEAL'
+      | 'EXTEND_TIME'
+      | 'LEADERBOARD'
+      | 'FINISH'
+      | 'RESET',
+    extra: { quizId?: string; pinEnabled?: boolean; extraSec?: number } = {}
+  ) {
+    if (!adminToken) return;
+    setStatusMsg('');
+    try {
+      const next = await apiFetch<LiveQuizStatePublic>('/api/admin/quiz/control', {
+        method: 'POST',
+        adminToken,
+        body: JSON.stringify({ action, ...extra })
+      });
+      setLiveState(next);
+    } catch (err) {
+      setStatusMsg((err as Error).message);
+    }
+  }
+
+  function openNewBuilder() {
+    setEditingQuizId(null);
+    setTitle('');
+    setDescription('');
+    setQuestions([emptyQuestion()]);
+    setShowBuilder(true);
+  }
+
+  function openEditBuilder(quiz: Quiz) {
+    setEditingQuizId(quiz.id);
+    setTitle(quiz.title);
+    setDescription(quiz.description);
+    setQuestions(
+      quiz.questions.map((q) => ({
+        questionText: q.questionText,
+        imageUrl: q.imageUrl ?? null,
+        options: [
+          q.options[0] ?? '',
+          q.options[1] ?? '',
+          q.options[2] ?? '',
+          q.options[3] ?? ''
+        ],
+        correctIndex: q.correctIndex,
+        timeLimitSec: q.timeLimitSec,
+        basePoints: q.basePoints
+      }))
+    );
+    setShowBuilder(true);
+    window.scrollTo({ top: 320, behavior: 'smooth' });
+  }
+
+  async function handleQuestionImageUpload(qIdx: number, e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !adminToken) return;
+    if (file.size > 8 * 1024 * 1024) {
+      setStatusMsg('ขนาดรูปต้องไม่เกิน 8 MB');
+      return;
+    }
+    setUploadingIdx(qIdx);
+    setStatusMsg('');
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('อ่านไฟล์ไม่สำเร็จ'));
+        reader.readAsDataURL(file);
+      });
+      const res = await apiFetch<{ ok: boolean; url: string }>('/api/admin/upload/image', {
+        method: 'POST',
+        adminToken,
+        body: JSON.stringify({ dataUrl })
+      });
+      setQuestions((prev) =>
+        prev.map((item, idx) => (idx === qIdx ? { ...item, imageUrl: res.url } : item))
+      );
+    } catch (err) {
+      setStatusMsg((err as Error).message);
+    } finally {
+      setUploadingIdx(null);
+      e.target.value = '';
+    }
+  }
+
+  async function handleSaveQuiz(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adminToken) return;
+    setStatusMsg('');
+    try {
+      if (editingQuizId) {
+        await apiFetch(`/api/admin/quizzes/${editingQuizId}`, {
+          method: 'PUT',
+          adminToken,
+          body: JSON.stringify({ title, description, questions })
+        });
+      } else {
+        await apiFetch('/api/admin/quizzes', {
+          method: 'POST',
+          adminToken,
+          body: JSON.stringify({ title, description, questions })
+        });
+      }
+      setEditingQuizId(null);
+      setTitle('');
+      setDescription('');
+      setQuestions([emptyQuestion()]);
+      setShowBuilder(false);
+      await loadQuizzes();
+    } catch (err) {
+      setStatusMsg((err as Error).message);
+    }
+  }
+
+  async function handleDeleteQuiz(id: string) {
+    if (!adminToken || !confirm('ยืนยันลบชุดคำถามนี้?')) return;
+    await apiFetch(`/api/admin/quizzes/${id}`, { method: 'DELETE', adminToken });
+    await loadQuizzes();
+  }
+
+  if (!adminToken) {
+    return (
+      <div className="min-h-screen">
+        <Navbar />
+        <div className="mx-auto max-w-md px-4 pt-16 text-center">
+          <p className="text-meekor-ink/80">กรุณาล็อกอิน Admin ก่อนใช้งานหน้านี้</p>
+          <Link
+            href="/admin"
+            className="mt-4 inline-block rounded-xl bg-meekor-pink px-5 py-2.5 text-sm font-bold text-white"
+          >
+            ไปหน้า Admin Login
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen pb-16">
+      <Navbar />
+      <main className="mx-auto max-w-5xl px-4 pt-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin"
+              className="rounded-xl border border-pink-200 bg-white p-2 text-pink-600 hover:bg-pink-50"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div>
+              <h1 className="text-2xl font-bold text-pink-700">
+                🎮 Quiz Manager & Live Controller
+              </h1>
+              <p className="text-xs text-meekor-ink/60">
+                ควบคุมเกมสด + สร้าง/แก้ไขชุดคำถาม + อัปโหลดรูปประกอบคำถาม
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/stage/quiz"
+            target="_blank"
+            className="inline-flex items-center gap-2 rounded-xl border border-pink-300 bg-pink-50 px-4 py-2 text-xs font-bold text-pink-700 hover:bg-pink-100"
+          >
+            <Tv className="h-4 w-4" /> เปิดหน้า OBS Stage (แท็บใหม่)
+          </Link>
+        </div>
+
+        {/* Live Remote Controller */}
+        <section className="glass-card neon-border rounded-3xl p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span className="rounded-full bg-purple-100 px-3 py-1 text-xs font-bold text-purple-700">
+                Phase: {liveState?.phase ?? 'IDLE'}
+              </span>
+              <h2 className="mt-2 text-xl font-bold text-meekor-ink">
+                {liveState?.quizTitle || 'ยังไม่ได้เปิดห้อง Quiz'}
+              </h2>
+              <p className="text-xs text-meekor-ink/70">
+                ผู้เล่นในห้อง: <strong>{(liveState?.playerCount ?? 0).toLocaleString()}</strong> • ตอบแล้ว:{' '}
+                <strong>{(liveState?.answeredCount ?? 0).toLocaleString()}</strong>
+                {liveState?.pinEnabled && liveState.roomPin && (
+                  <>
+                    {' '}
+                    • PIN: <strong className="text-emerald-600">{liveState.roomPin}</strong>
+                  </>
+                )}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const next = !pinEnabled;
+                setPinEnabled(next);
+                if (liveState && liveState.phase !== 'IDLE') {
+                  sendControl('TOGGLE_PIN', { pinEnabled: next });
+                }
+              }}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                pinEnabled
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                  : 'border-pink-200 bg-white text-meekor-ink/70'
+              }`}
+            >
+              {pinEnabled ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+              Room PIN: {pinEnabled ? 'เปิดใช้งาน' : 'ปิด (1-Click Join)'}
+            </button>
+          </div>
+
+          {statusMsg && <p className="text-xs font-semibold text-rose-500">{statusMsg}</p>}
+
+          <div className="flex flex-wrap gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => sendControl('NEXT')}
+              disabled={!liveState || liveState.phase === 'IDLE' || liveState.phase === 'FINISHED'}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2.5 text-sm font-bold text-white shadow-neon-pink disabled:opacity-40"
+            >
+              <SkipForward className="h-4 w-4" />
+              {liveState?.phase === 'LOBBY' ? 'เริ่มข้อที่ 1' : 'ข้อถัดไป'}
+            </button>
+            <button
+              type="button"
+              onClick={() => sendControl('EXTEND_TIME', { extraSec: 10 })}
+              disabled={liveState?.phase !== 'QUESTION'}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-300 bg-purple-50 px-4 py-2.5 text-sm font-bold text-purple-700 hover:bg-purple-100 disabled:opacity-40"
+            >
+              <Clock className="h-4 w-4" /> +10 วิ
+            </button>
+            <button
+              type="button"
+              onClick={() => sendControl('REVEAL')}
+              disabled={liveState?.phase !== 'QUESTION'}
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700 disabled:opacity-40"
+            >
+              <Eye className="h-4 w-4" /> เฉลยทันที
+            </button>
+            <button
+              type="button"
+              onClick={() => sendControl('LEADERBOARD')}
+              disabled={!liveState || liveState.phase === 'IDLE' || liveState.phase === 'LOBBY'}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-700 disabled:opacity-40"
+            >
+              <Trophy className="h-4 w-4" /> โชว์ Leaderboard
+            </button>
+            <button
+              type="button"
+              onClick={() => sendControl('FINISH')}
+              disabled={!liveState || liveState.phase === 'IDLE'}
+              className="inline-flex items-center gap-2 rounded-xl border border-sky-300 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 disabled:opacity-40"
+            >
+              <Flag className="h-4 w-4" /> จบเกม (Podium)
+            </button>
+            <button
+              type="button"
+              onClick={() => sendControl('RESET')}
+              className="inline-flex items-center gap-2 rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm font-semibold text-meekor-ink/70 hover:bg-rose-50 hover:text-rose-600"
+            >
+              <RotateCcw className="h-4 w-4" /> ปิดห้อง / รีเซ็ต
+            </button>
+          </div>
+        </section>
+
+        {/* Quiz Library */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-meekor-ink">ชุดคำถามทั้งหมด ({quizzes.length})</h2>
+            <button
+              type="button"
+              onClick={() => (showBuilder ? setShowBuilder(false) : openNewBuilder())}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-bold text-white shadow-neon-pink"
+            >
+              <Plus className="h-4 w-4" /> {showBuilder ? 'ปิดฟอร์ม' : 'สร้างชุดคำถามใหม่'}
+            </button>
+          </div>
+
+          {showBuilder && (
+            <form onSubmit={handleSaveQuiz} className="glass-card neon-border rounded-3xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-pink-700">
+                  {editingQuizId ? '✏️ แก้ไขชุดคำถาม' : '✨ สร้างชุดคำถามใหม่'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowBuilder(false);
+                    setEditingQuizId(null);
+                  }}
+                  className="text-xs font-semibold text-meekor-ink/60 hover:text-pink-600"
+                >
+                  ยกเลิก
+                </button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="ชื่อชุดคำถาม..."
+                  className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                  required
+                />
+                <input
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="คำอธิบายสั้นๆ..."
+                  className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                />
+              </div>
+
+              <div className="space-y-4">
+                {questions.map((q, qIdx) => (
+                  <div
+                    key={qIdx}
+                    className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-pink-600">ข้อที่ {qIdx + 1}</span>
+                      {questions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== qIdx))}
+                          className="text-xs font-semibold text-rose-500 hover:underline"
+                        >
+                          ลบข้อนี้
+                        </button>
+                      )}
+                    </div>
+
+                    <input
+                      type="text"
+                      value={q.questionText}
+                      onChange={(e) => {
+                        const copy = [...questions];
+                        copy[qIdx] = { ...copy[qIdx], questionText: e.target.value };
+                        setQuestions(copy);
+                      }}
+                      placeholder="พิมพ์คำถาม..."
+                      className="w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2 text-sm text-meekor-ink"
+                      required
+                    />
+
+                    {/* Optional Question Image Upload */}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-pink-300 bg-white px-3 py-1.5 text-xs font-semibold text-pink-600 hover:bg-pink-50">
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        {uploadingIdx === qIdx
+                          ? 'กำลังอัปโหลด...'
+                          : q.imageUrl
+                            ? 'เปลี่ยนรูปประกอบ'
+                            : 'แนบรูปประกอบคำถาม (ถ้ามี)'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          onChange={(e) => handleQuestionImageUpload(qIdx, e)}
+                          disabled={uploadingIdx === qIdx}
+                          className="hidden"
+                        />
+                      </label>
+                      {q.imageUrl && (
+                        <div className="flex items-center gap-2">
+                          <img
+                            src={resolveImg(q.imageUrl)}
+                            alt="preview"
+                            className="h-12 w-20 rounded-lg border border-pink-200 object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQuestions((prev) =>
+                                prev.map((item, i) => (i === qIdx ? { ...item, imageUrl: null } : item))
+                              )
+                            }
+                            className="rounded-full bg-rose-100 p-1 text-rose-600 hover:bg-rose-200"
+                            title="ลบรูป"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {q.options.map((opt, optIdx) => (
+                        <div key={optIdx} className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`correct-${qIdx}`}
+                            checked={q.correctIndex === optIdx}
+                            onChange={() => {
+                              const copy = [...questions];
+                              copy[qIdx] = { ...copy[qIdx], correctIndex: optIdx };
+                              setQuestions(copy);
+                            }}
+                            className="accent-pink-500"
+                          />
+                          <input
+                            type="text"
+                            value={opt}
+                            onChange={(e) => {
+                              const copy = [...questions];
+                              const nextOpts = [...copy[qIdx].options] as [string, string, string, string];
+                              nextOpts[optIdx] = e.target.value;
+                              copy[qIdx] = { ...copy[qIdx], options: nextOpts };
+                              setQuestions(copy);
+                            }}
+                            placeholder={`ตัวเลือก ${['A', 'B', 'C', 'D'][optIdx]}`}
+                            className="flex-1 rounded-lg border border-pink-200 bg-white px-3 py-1.5 text-xs text-meekor-ink"
+                            required
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap gap-4 text-xs">
+                      <label className="flex items-center gap-1.5 text-meekor-ink/75">
+                        เวลา (วินาที):
+                        <input
+                          type="number"
+                          min={5}
+                          max={120}
+                          value={q.timeLimitSec}
+                          onChange={(e) => {
+                            const copy = [...questions];
+                            copy[qIdx] = { ...copy[qIdx], timeLimitSec: Number(e.target.value) };
+                            setQuestions(copy);
+                          }}
+                          className="w-16 rounded-lg border border-pink-200 bg-white px-2 py-1 text-meekor-ink"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5 text-meekor-ink/75">
+                        คะแนนฐาน:
+                        <input
+                          type="number"
+                          min={100}
+                          max={2000}
+                          step={100}
+                          value={q.basePoints}
+                          onChange={(e) => {
+                            const copy = [...questions];
+                            copy[qIdx] = { ...copy[qIdx], basePoints: Number(e.target.value) };
+                            setQuestions(copy);
+                          }}
+                          className="w-20 rounded-lg border border-pink-200 bg-white px-2 py-1 text-meekor-ink"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => setQuestions((prev) => [...prev, emptyQuestion()])}
+                  className="rounded-xl border border-purple-300 bg-purple-50 px-4 py-2 text-xs font-bold text-purple-700 hover:bg-purple-100"
+                >
+                  + เพิ่มข้อคำถาม
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-6 py-2 text-xs font-bold text-white shadow-neon-pink"
+                >
+                  {editingQuizId ? 'บันทึกการแก้ไข' : 'บันทึกชุดคำถาม'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {quizzes.map((quiz) => (
+              <div key={quiz.id} className="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-lg font-bold text-meekor-ink">{quiz.title}</h3>
+                  <p className="mt-1 text-xs text-meekor-ink/65">{quiz.description}</p>
+                  <p className="mt-2 text-xs font-semibold text-pink-600">
+                    จำนวนคำถาม: {quiz.questions.length} ข้อ
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => sendControl('OPEN_LOBBY', { quizId: quiz.id, pinEnabled })}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-600"
+                  >
+                    <Play className="h-3.5 w-3.5" /> เปิดห้อง Lobby
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditBuilder(quiz)}
+                    title="แก้ไขชุดคำถาม"
+                    className="rounded-xl border border-pink-200 bg-white p-2 text-pink-600 hover:border-pink-400 hover:bg-pink-50"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteQuiz(quiz.id)}
+                    title="ลบชุดคำถาม"
+                    className="rounded-xl border border-pink-200 bg-white p-2 text-rose-500 hover:border-rose-400 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

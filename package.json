@@ -1,0 +1,21 @@
+{
+  "name": "meekormeekor-web",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "apps/server",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n SERVER,WEB -c magenta,cyan \"npm run dev -w @meekor/server\" \"npm run dev -w @meekor/web\"",
+    "dev:server": "npm run dev -w @meekor/server",
+    "dev:web": "npm run dev -w @meekor/web",
+    "build": "npm run build -w @meekor/shared && npm run build -w @meekor/server && npm run build -w @meekor/web",
+    "typecheck": "npm run typecheck -w @meekor/shared && npm run typecheck -w @meekor/server && npm run typecheck -w @meekor/web",
+    "loadtest": "node scripts/loadtest-quiz.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

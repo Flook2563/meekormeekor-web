@@ -20,6 +20,8 @@ pnpm-debug.log*
 
 # Docker / Local data
 .docker/
+.data/
+.uploads/
 postgres-data/
 redis-data/
 

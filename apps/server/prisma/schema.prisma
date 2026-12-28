@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Guest {
+  id           String       @id @default(uuid())
+  displayName  String       @map("display_name")
+  sessionToken String       @unique @map("session_token")
+  isBanned     Boolean      @default(false) @map("is_banned")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  quizScores   QuizScore[]
+  wallMessages WallMessage[]
+  qaResponses  QAResponse[]
+
+  @@map("guests")
+}
+
+model Quiz {
+  id          String         @id @default(uuid())
+  title       String
+  description String         @default("")
+  status      String         @default("DRAFT")
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  questions   QuizQuestion[]
+  scores      QuizScore[]
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id           String  @id @default(uuid())
+  quizId       String  @map("quiz_id")
+  orderIndex   Int     @map("order_index")
+  questionText String  @map("question_text")
+  imageUrl     String? @map("image_url")
+  optionsJson  Json    @map("options_json")
+  correctIndex Int     @map("correct_index")
+  timeLimitSec Int     @default(20) @map("time_limit_sec")
+  basePoints   Int     @default(500) @map("base_points")
+
+  quiz         Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_questions")
+}
+
+model QuizScore {
+  id           String   @id @default(uuid())
+  quizId       String   @map("quiz_id")
+  guestId      String   @map("guest_id")
+  totalScore   Int      @default(0) @map("total_score")
+  correctCount Int      @default(0) @map("correct_count")
+  maxStreak    Int      @default(0) @map("max_streak")
+  finalRank    Int?     @map("final_rank")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  quiz         Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  guest        Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, guestId])
+  @@map("quiz_scores")
+}
+
+model WallMessage {
+  id         String   @id @default(uuid())
+  guestId    String   @map("guest_id")
+  authorName String   @map("author_name")
+  content    String
+  cardTheme  String   @default("pink") @map("card_theme")
+  status     String   @default("PENDING")
+  isPinned   Boolean  @default(false) @map("is_pinned")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  guest      Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@map("wall_messages")
+}
+
+model QAPrompt {
+  id           String       @id @default(uuid())
+  questionText String       @map("question_text")
+  promptType   String       @default("OPEN_TEXT") @map("prompt_type")
+  optionsJson  Json?        @map("options_json")
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  responses    QAResponse[]
+
+  @@map("qa_prompts")
+}
+
+model QAResponse {
+  id          String   @id @default(uuid())
+  promptId    String   @map("prompt_id")
+  guestId     String   @map("guest_id")
+  authorName  String   @map("author_name")
+  answerText  String?  @map("answer_text")
+  optionIndex Int?     @map("option_index")
+  status      String   @default("APPROVED")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  prompt      QAPrompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  guest       Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@map("qa_responses")
+}
+
+model RecapItem {
+  id         String  @id @default(uuid())
+  section    String
+  title      String
+  subtitle   String  @default("")
+  statValue  String  @default("") @map("stat_value")
+  mediaUrl   String? @map("media_url")
+  orderIndex Int     @default(0) @map("order_index")
+  likesCount Int     @default(0) @map("likes_count")
+
+  @@map("recap_items")
+}
+
+model SiteSetting {
+  key       String   @id
+  valueJson Json     @map("value_json")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}

@@ -15,10 +15,13 @@ import {
   Heart,
   Palette,
   Camera,
-  ChevronDown
+  ChevronDown,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { GuestNameModal } from '@/components/GuestNameModal';
+import { isSfxMuted, playClick, setSfxMuted } from '@/lib/sfx';
 
 const PRIMARY_NAV = [
   { href: '/', label: 'หน้าแรก', icon: Home, settingKey: null },
@@ -51,7 +54,19 @@ export function Navbar() {
   const pathname = usePathname();
   const { guest, onlineUsers, settings } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMuted(isSfxMuted());
+  }, []);
+
+  function handleToggleSfx() {
+    const next = !muted;
+    setMuted(next);
+    setSfxMuted(next);
+    if (!next) playClick();
+  }
 
   const visiblePrimary = PRIMARY_NAV.filter((i) => !i.settingKey || settings[i.settingKey] !== false);
   const visibleMore = MORE_NAV.filter((i) => settings[i.settingKey] !== false);
@@ -157,6 +172,19 @@ export function Navbar() {
 
         {/* Right Controls */}
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggleSfx}
+            title={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition ${
+              muted
+                ? 'border-pink-200 bg-pink-50/50 text-meekor-ink/40'
+                : 'border-pink-200 bg-white text-pink-500 hover:border-pink-400 hover:bg-pink-50'
+            }`}
+          >
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
+
           <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
             <Users className="h-3.5 w-3.5" />

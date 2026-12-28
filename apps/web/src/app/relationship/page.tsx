@@ -6,6 +6,7 @@ import type { RecapItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
+import { playLike } from '@/lib/sfx';
 
 function extractYoutubeId(input?: string): string | null {
   if (!input) return null;
@@ -157,6 +158,7 @@ export default function RelationshipPage() {
 
   async function handleLike(id: string) {
     if (likedIds[id]) return;
+    playLike();
     setLikedIds((prev) => ({ ...prev, [id]: true }));
     try {
       const updated = await apiFetch<RecapItem>(`/api/recap/${id}/like`, { method: 'POST' });

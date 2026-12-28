@@ -1,6 +1,7 @@
 'use client';
 
 import { useApp } from '@/context/AppContext';
+import { playLike } from '@/lib/sfx';
 
 const EMOJIS = ['💖', '🐻', '🔥', '😂', '✨', '👑', '🎉'];
 
@@ -14,7 +15,10 @@ export function ReactionBar() {
         <button
           key={emoji}
           type="button"
-          onClick={() => sendReaction(emoji)}
+          onClick={() => {
+            playLike();
+            sendReaction(emoji);
+          }}
           className="flex h-8 w-8 items-center justify-center rounded-full bg-pink-50 text-base transition hover:scale-125 hover:bg-pink-100 active:scale-95"
         >
           {emoji}

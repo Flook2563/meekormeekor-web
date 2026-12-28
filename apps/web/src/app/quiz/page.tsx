@@ -12,6 +12,7 @@ import {
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { API_URL } from '@/lib/api';
+import { playClick } from '@/lib/sfx';
 
 function resolveImg(url?: string | null) {
   if (!url) return '';
@@ -107,6 +108,7 @@ function QuizPlayerContent() {
 
   function handleAnswer(optionIndex: number) {
     if (!socket || playerStatus?.hasAnswered || quizState?.phase !== 'QUESTION') return;
+    playClick();
     socket.emit('quiz:answer', { optionIndex }, (ack: { ok: boolean; error?: string }) => {
       if (!ack?.ok && ack?.error) setJoinError(ack.error);
     });

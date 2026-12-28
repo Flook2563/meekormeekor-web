@@ -6,6 +6,7 @@ import type { GalleryPhoto } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
+import { playLike } from '@/lib/sfx';
 
 function resolveImg(url: string) {
   return url.startsWith('/api/') ? `${API_URL}${url}` : url;
@@ -32,6 +33,7 @@ export default function MemeGalleryPage() {
 
   async function handleLike(id: string) {
     if (!guest) return;
+    playLike();
     setLikedIds((prev) => ({ ...prev, [id]: true }));
     try {
       await apiFetch<GalleryPhoto>(`/api/gallery/${id}/like`, {

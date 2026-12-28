@@ -7,6 +7,7 @@ import type { GachaFortune, GachaRarity } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { playReveal, playShake, playVictory } from '@/lib/sfx';
 
 const RARITY_STYLES: Record<
   GachaRarity,
@@ -45,6 +46,8 @@ export default function LuckyGachaPage() {
     if (drawing || !guest) return;
     setDrawing(true);
     setError('');
+    playShake();
+    const shakeInterval = setInterval(() => playShake(), 220);
     try {
       const [fortune] = await Promise.all([
         apiFetch<GachaFortune>('/api/gacha/draw', {
@@ -53,18 +56,23 @@ export default function LuckyGachaPage() {
         }),
         new Promise((r) => setTimeout(r, 1100))
       ]);
+      clearInterval(shakeInterval);
       setResult(fortune);
       setHistory((prev) => [fortune, ...prev.slice(0, 7)]);
 
       if (fortune.rarity === 'SECRET' || fortune.rarity === 'SSR') {
+        playVictory();
         confetti({
           particleCount: fortune.rarity === 'SECRET' ? 160 : 90,
           spread: 85,
           origin: { y: 0.6 },
           colors: ['#F472B6', '#FACC15', '#C084FC', '#FFFFFF']
         });
+      } else {
+        playReveal();
       }
     } catch (err) {
+      clearInterval(shakeInterval);
       setError((err as Error).message);
     } finally {
       setDrawing(false);

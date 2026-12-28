@@ -8,6 +8,7 @@ import { Download, Sparkles, Trophy, Wand2, Gift, Heart } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { playShake, playVictory } from '@/lib/sfx';
 
 interface QuizSummary {
   quizTitle: string;
@@ -84,10 +85,13 @@ export default function SouvenirCardPage() {
     if (!guest?.id || stage !== 'SEALED') return;
     setStage('CRAFTING');
     setCraftingStep(0);
+    playShake();
+    const shakeLoop = setInterval(() => playShake(), 360);
 
     const t1 = setTimeout(() => setCraftingStep(1), 850);
     const t2 = setTimeout(() => setCraftingStep(2), 1650);
     const t3 = setTimeout(() => {
+      clearInterval(shakeLoop);
       const pickedNote =
         notesPool[Math.floor(Math.random() * notesPool.length)] ?? settings.streamerThankYouNote;
       const serialNum = String(Math.floor(1000 + Math.random() * 9000));
@@ -106,6 +110,7 @@ export default function SouvenirCardPage() {
       setSavedCard(newCard);
       setJustRevealed(true);
       setStage('REVEALED');
+      playVictory();
 
       confetti({
         particleCount: 95,
@@ -116,6 +121,7 @@ export default function SouvenirCardPage() {
     }, 2400);
 
     return () => {
+      clearInterval(shakeLoop);
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);

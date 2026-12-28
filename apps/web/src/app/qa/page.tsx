@@ -7,6 +7,7 @@ import type { QAPrompt, QAResponse } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { playLike, playSendSuccess, playTypePop } from '@/lib/sfx';
 
 export default function QAPage() {
   const { guest, socket } = useApp();
@@ -43,6 +44,7 @@ export default function QAPage() {
 
   async function handleVote(promptId: string, optionIndex: number) {
     if (!guest) return;
+    playLike();
     setNotice('');
     try {
       await apiFetch('/api/qa/respond', {
@@ -69,6 +71,7 @@ export default function QAPage() {
         body: JSON.stringify({ promptId, answerText })
       });
       setTextDrafts((prev) => ({ ...prev, [promptId]: '' }));
+      playSendSuccess();
       setNotice('ส่งคำตอบเรียบร้อย! 💖');
     } catch (err) {
       setNotice((err as Error).message);
@@ -167,9 +170,10 @@ export default function QAPage() {
                           type="text"
                           maxLength={200}
                           value={textDrafts[prompt.id] ?? ''}
-                          onChange={(e) =>
-                            setTextDrafts((prev) => ({ ...prev, [prompt.id]: e.target.value }))
-                          }
+                          onChange={(e) => {
+                            playTypePop();
+                            setTextDrafts((prev) => ({ ...prev, [prompt.id]: e.target.value }));
+                          }}
                           placeholder="พิมพ์คำตอบของคุณ..."
                           className="flex-1 rounded-xl border border-meekor-purple/40 bg-meekor-bg px-4 py-2.5 text-sm text-meekor-ink"
                           required

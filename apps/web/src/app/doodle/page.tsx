@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Eraser, Trash2, Send, Palette, X } from 'lucide-react';
+import confetti from 'canvas-confetti';
 import type { DoodleItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
+import { playClick, playDrawDot, playSendSuccess } from '@/lib/sfx';
 
 const COLORS = [
   { name: 'ชมพู', hex: '#EC4899' },
@@ -77,6 +79,7 @@ export default function DoodleBoardPage() {
     drawingRef.current = true;
     const pt = getPoint(e);
     lastPosRef.current = pt;
+    playDrawDot(brushSize);
 
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
@@ -102,6 +105,7 @@ export default function DoodleBoardPage() {
     ctx.stroke();
 
     lastPosRef.current = pt;
+    playDrawDot(brushSize);
   }
 
   function handlePointerUp() {
@@ -121,6 +125,13 @@ export default function DoodleBoardPage() {
         body: JSON.stringify({ dataUrl })
       });
       clearCanvas();
+      playSendSuccess();
+      confetti({
+        particleCount: 55,
+        spread: 65,
+        origin: { y: 0.7 },
+        colors: ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A', '#38BDF8']
+      });
       setFeedback('ส่งภาพวาดขึ้นบอร์ดเรียบร้อยแล้ว! 🎨💖');
     } catch (err) {
       setFeedback((err as Error).message);
@@ -165,6 +176,7 @@ export default function DoodleBoardPage() {
                       type="button"
                       title={c.name}
                       onClick={() => {
+                        playClick();
                         setColor(c.hex);
                         setIsEraser(false);
                       }}
@@ -178,7 +190,10 @@ export default function DoodleBoardPage() {
                   ))}
                   <button
                     type="button"
-                    onClick={() => setIsEraser((v) => !v)}
+                    onClick={() => {
+                      playClick();
+                      setIsEraser((v) => !v);
+                    }}
                     className={`ml-1 inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold ${
                       isEraser
                         ? 'border-pink-400 bg-pink-100 text-pink-700'

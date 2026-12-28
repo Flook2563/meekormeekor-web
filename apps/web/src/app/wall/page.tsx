@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Send, Pin, Sparkles } from 'lucide-react';
+import confetti from 'canvas-confetti';
 import type { WallMessage } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { playClick, playSendSuccess, playTypePop } from '@/lib/sfx';
 
 const THEMES: Record<WallMessage['cardTheme'], { label: string; cls: string }> = {
   pink: { label: 'ชมพูสตรอว์เบอร์รี', cls: 'border-pink-300 bg-pink-50/90' },
@@ -52,6 +54,13 @@ export default function MessageWallPage() {
         body: JSON.stringify({ content: content.trim(), cardTheme })
       });
       setContent('');
+      playSendSuccess();
+      confetti({
+        particleCount: 45,
+        spread: 60,
+        origin: { y: 0.7 },
+        colors: ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A']
+      });
       setFeedback(
         created.status === 'APPROVED'
           ? 'ส่งข้อความขึ้นบอร์ดเรียบร้อยแล้ว! 💖'
@@ -99,7 +108,10 @@ export default function MessageWallPage() {
                 rows={3}
                 maxLength={320}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => {
+                  playTypePop();
+                  setContent(e.target.value);
+                }}
                 placeholder="พิมพ์ความในใจหรือคำอวยพรส่งท้ายปีให้พี่ไมเนอร์..."
                 className="w-full rounded-2xl border border-pink-200 bg-white px-4 py-3 text-sm text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none focus:ring-2 focus:ring-pink-200"
                 required
@@ -110,7 +122,10 @@ export default function MessageWallPage() {
                     <button
                       key={key}
                       type="button"
-                      onClick={() => setCardTheme(key)}
+                      onClick={() => {
+                        playClick();
+                        setCardTheme(key);
+                      }}
                       className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                         cardTheme === key
                           ? 'border-pink-400 bg-pink-100 text-pink-700 shadow-sm'

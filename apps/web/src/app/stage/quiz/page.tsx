@@ -224,56 +224,109 @@ export default function QuizStageOBSPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              {state.currentQuestion.options.map((opt, idx) => {
-                const style = QUIZ_OPTION_STYLES[idx % QUIZ_OPTION_STYLES.length];
-                const isReveal = state.phase === 'REVEAL';
-                const isCorrect = state.correctIndex === idx;
-                const count = state.optionCounts[idx] ?? 0;
-                const total = Math.max(1, state.answeredCount);
-                const pct = Math.round((count / total) * 100);
-
-                return (
-                  <div
-                    key={idx}
-                    style={{
-                      borderColor: isReveal && isCorrect ? '#4ADE80' : `${style.color}99`,
-                      backgroundColor: `${style.color}20`
-                    }}
-                    className={`relative overflow-hidden rounded-2xl border-2 p-5 transition ${
-                      isReveal && !isCorrect ? 'opacity-40' : ''
-                    } ${isReveal && isCorrect ? 'ring-4 ring-emerald-400/50 scale-[1.01]' : ''}`}
-                  >
-                    {isReveal && (
-                      <div
-                        style={{ width: `${pct}%`, backgroundColor: `${style.color}40` }}
-                        className="absolute inset-y-0 left-0 transition-all duration-500"
-                      />
-                    )}
-                    <div className="relative z-10 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-4">
-                        <span
-                          style={{ backgroundColor: style.color }}
-                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl font-black text-black"
-                        >
-                          {style.label}
-                        </span>
-                        <span className="text-xl font-bold text-meekor-ink">{opt}</span>
-                      </div>
-                      {isReveal && (
-                        <div className="flex items-center gap-2 text-right">
-                          {isCorrect && <CheckCircle2 className="h-7 w-7 text-emerald-400" />}
-                          <div>
-                            <p className="text-xl font-black text-meekor-ink">{count.toLocaleString()}</p>
-                            <p className="text-xs text-meekor-ink/75">{pct}%</p>
+            {state.currentQuestion.questionType === 'OPEN_TEXT' ? (
+              state.phase === 'QUESTION' ? (
+                <div className="glass-card rounded-3xl border-2 border-purple-300 bg-gradient-to-r from-pink-50 via-purple-50 to-amber-50 p-10 text-center space-y-3">
+                  <p className="text-5xl">💬✨</p>
+                  <h3 className="text-3xl font-extrabold text-purple-700">
+                    คำถามปลายเปิดสายฮา! พิมพ์คำตอบส่งมาในเว็บได้เลย
+                  </h3>
+                  <p className="text-lg font-semibold text-meekor-ink/75">
+                    ส่งคำตอบทันเวลารับโบนัส +{state.currentQuestion.basePoints} คะแนนทุกคน • รอลุ้นสุ่มคำตอบฮาๆ ขึ้นจอ!
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-center text-lg font-extrabold text-purple-700">
+                    🎲 สุ่มคำตอบสุดฮาจากชาวแชท ({state.answeredCount.toLocaleString()} คำตอบทั้งหมด)
+                  </p>
+                  {state.openTextAnswers && state.openTextAnswers.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                      {state.openTextAnswers.map((ans, idx) => {
+                        const cardThemes = [
+                          'border-pink-300 bg-pink-50/95',
+                          'border-purple-300 bg-purple-50/95',
+                          'border-amber-300 bg-amber-50/95',
+                          'border-sky-300 bg-sky-50/95'
+                        ];
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex flex-col justify-between rounded-3xl border-2 p-5 shadow-sm ${
+                              cardThemes[idx % cardThemes.length]
+                            }`}
+                          >
+                            <p className="text-xl font-extrabold leading-snug text-meekor-ink">
+                              “{ans.text}”
+                            </p>
+                            <p className="mt-3 text-right text-sm font-bold text-pink-600">
+                              🐾 {ans.authorName}
+                            </p>
                           </div>
-                        </div>
-                      )}
+                        );
+                      })}
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  ) : (
+                    <div className="glass-card rounded-3xl p-8 text-center text-lg text-meekor-ink/60">
+                      ยังไม่มีคำตอบส่งเข้ามาในข้อนี้
+                    </div>
+                  )}
+                </div>
+              )
+            ) : (
+              <div className="grid grid-cols-2 gap-4">
+                {state.currentQuestion.options.map((opt, idx) => {
+                  const style = QUIZ_OPTION_STYLES[idx % QUIZ_OPTION_STYLES.length];
+                  const isReveal = state.phase === 'REVEAL';
+                  const isCorrect = state.correctIndex === idx;
+                  const count = state.optionCounts[idx] ?? 0;
+                  const total = Math.max(1, state.answeredCount);
+                  const pct = Math.round((count / total) * 100);
+
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        borderColor: isReveal && isCorrect ? '#4ADE80' : `${style.color}99`,
+                        backgroundColor: `${style.color}20`
+                      }}
+                      className={`relative overflow-hidden rounded-2xl border-2 p-5 transition ${
+                        isReveal && !isCorrect ? 'opacity-40' : ''
+                      } ${isReveal && isCorrect ? 'ring-4 ring-emerald-400/50 scale-[1.01]' : ''}`}
+                    >
+                      {isReveal && (
+                        <div
+                          style={{ width: `${pct}%`, backgroundColor: `${style.color}40` }}
+                          className="absolute inset-y-0 left-0 transition-all duration-500"
+                        />
+                      )}
+                      <div className="relative z-10 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-4">
+                          <span
+                            style={{ backgroundColor: style.color }}
+                            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl font-black text-black"
+                          >
+                            {style.label}
+                          </span>
+                          <span className="text-xl font-bold text-meekor-ink">{opt}</span>
+                        </div>
+                        {isReveal && (
+                          <div className="flex items-center gap-2 text-right">
+                            {isCorrect && <CheckCircle2 className="h-7 w-7 text-emerald-400" />}
+                            <div>
+                              <p className="text-xl font-black text-meekor-ink">
+                                {count.toLocaleString()}
+                              </p>
+                              <p className="text-xs text-meekor-ink/75">{pct}%</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

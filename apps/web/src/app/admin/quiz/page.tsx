@@ -27,12 +27,13 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import type { LiveQuizStatePublic, Quiz } from '@meekor/shared';
+import type { LiveQuizStatePublic, Quiz, QuizQuestionType } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
 
 interface DraftQuestion {
+  questionType: QuizQuestionType;
   questionText: string;
   imageUrl?: string | null;
   options: [string, string, string, string];
@@ -43,6 +44,7 @@ interface DraftQuestion {
 
 function emptyQuestion(): DraftQuestion {
   return {
+    questionType: 'MULTIPLE_CHOICE',
     questionText: '',
     imageUrl: null,
     options: ['', '', '', ''],
@@ -68,7 +70,8 @@ const CSV_HEADERS = [
   'correctOption',
   'timeLimitSec',
   'basePoints',
-  'imageUrl'
+  'imageUrl',
+  'questionType'
 ] as const;
 
 function parseCsvRows(text: string): string[][] {
@@ -202,6 +205,7 @@ export default function AdminQuizPage() {
       | 'NEXT'
       | 'REVEAL'
       | 'EXTEND_TIME'
+      | 'REROLL_OPEN_ANSWERS'
       | 'LEADERBOARD'
       | 'FINISH'
       | 'RESET',
@@ -241,6 +245,7 @@ export default function AdminQuizPage() {
     setDescription(quiz.description);
     setQuestions(
       quiz.questions.map((q) => ({
+        questionType: q.questionType ?? 'MULTIPLE_CHOICE',
         questionText: q.questionText,
         imageUrl: q.imageUrl ?? null,
         options: [
@@ -335,10 +340,11 @@ export default function AdminQuizPage() {
       q.options[1] ?? '',
       q.options[2] ?? '',
       q.options[3] ?? '',
-      letters[q.correctIndex] ?? 'A',
+      q.questionType === 'OPEN_TEXT' ? '' : (letters[q.correctIndex] ?? 'A'),
       q.timeLimitSec,
       q.basePoints,
-      q.imageUrl ?? ''
+      q.imageUrl ?? '',
+      q.questionType ?? 'MULTIPLE_CHOICE'
     ]);
     const safeName = quiz.title.replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 40) || 'quiz';
     triggerXlsxDownload(`${safeName}.xlsx`, rows);
@@ -357,20 +363,22 @@ export default function AdminQuizPage() {
         'B',
         15,
         500,
-        ''
+        '',
+        'MULTIPLE_CHOICE'
       ],
       [
         'MeekorMeekor Fan Quiz 2026',
         'ชุดคำถามตัวอย่าง (แก้ใน Excel หรือ Google Sheets แล้วนำเข้าได้เลย)',
-        'ชื่อตัวละครที่เล่นใน Runtown คือข้อใด?',
-        'Minor Ekchaweng',
-        'Minor Swikyfatz',
-        'Meekor Ekchaweng',
-        'Minor Sleepfatz',
-        'A',
-        15,
-        500,
-        ''
+        'ตั้งฉายาใหม่สุดฮาให้ลูกหมีในปี 2027 หน่อย!',
+        '',
+        '',
+        '',
+        '',
+        '',
+        20,
+        300,
+        '',
+        'OPEN_TEXT'
       ]
     ]);
   }
@@ -423,6 +431,7 @@ export default function AdminQuizPage() {
       const iTime = col('timeLimitSec', 8);
       const iPoints = col('basePoints', 9);
       const iImg = col('imageUrl', 10);
+      const iType = col('questionType', 11);
 
       const dataRows = rows.slice(1);
       const importedTitle =
@@ -435,18 +444,25 @@ export default function AdminQuizPage() {
         .map<DraftQuestion | null>((r) => {
           const questionText = (r[iQ] ?? '').trim();
           if (!questionText) return null;
+          const rawType = (r[iType] ?? '').trim().toUpperCase();
+          const questionType: QuizQuestionType =
+            rawType === 'OPEN_TEXT' || rawType === 'OPEN' ? 'OPEN_TEXT' : 'MULTIPLE_CHOICE';
           const timeNum = Number(r[iTime]);
           const pointsNum = Number(r[iPoints]);
           const imageUrl = (r[iImg] ?? '').trim() || null;
           return {
+            questionType,
             questionText,
             imageUrl,
-            options: [
-              (r[iA] ?? '').trim() || 'ตัวเลือก A',
-              (r[iB] ?? '').trim() || 'ตัวเลือก B',
-              (r[iC] ?? '').trim() || 'ตัวเลือก C',
-              (r[iD] ?? '').trim() || 'ตัวเลือก D'
-            ] as [string, string, string, string],
+            options:
+              questionType === 'OPEN_TEXT'
+                ? ['', '', '', '']
+                : ([
+                    (r[iA] ?? '').trim() || 'ตัวเลือก A',
+                    (r[iB] ?? '').trim() || 'ตัวเลือก B',
+                    (r[iC] ?? '').trim() || 'ตัวเลือก C',
+                    (r[iD] ?? '').trim() || 'ตัวเลือก D'
+                  ] as [string, string, string, string]),
             correctIndex: parseCorrectIndex(r[iCorrect] ?? 'A'),
             timeLimitSec:
               Number.isFinite(timeNum) && timeNum >= 5 && timeNum <= 120 ? timeNum : 20,
@@ -629,6 +645,16 @@ export default function AdminQuizPage() {
             >
               <Eye className="h-4 w-4" /> เฉลยทันที
             </button>
+            {liveState?.phase === 'REVEAL' &&
+              liveState.currentQuestion?.questionType === 'OPEN_TEXT' && (
+                <button
+                  type="button"
+                  onClick={() => sendControl('REROLL_OPEN_ANSWERS')}
+                  className="inline-flex items-center gap-2 rounded-xl border border-pink-300 bg-pink-100 px-4 py-2.5 text-sm font-bold text-pink-700 hover:bg-pink-200"
+                >
+                  <Shuffle className="h-4 w-4" /> สุ่มคำตอบชุดใหม่ (OBS)
+                </button>
+              )}
             <button
               type="button"
               onClick={() => sendControl('LEADERBOARD')}
@@ -728,8 +754,42 @@ export default function AdminQuizPage() {
                     key={qIdx}
                     className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4 space-y-3"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-pink-600">ข้อที่ {qIdx + 1}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-pink-600">ข้อที่ {qIdx + 1}</span>
+                        <div className="inline-flex rounded-xl border border-pink-200 bg-white p-0.5 text-[11px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const copy = [...questions];
+                              copy[qIdx] = { ...copy[qIdx], questionType: 'MULTIPLE_CHOICE' };
+                              setQuestions(copy);
+                            }}
+                            className={`rounded-lg px-2.5 py-1 transition ${
+                              q.questionType !== 'OPEN_TEXT'
+                                ? 'bg-pink-500 text-white'
+                                : 'text-meekor-ink/70 hover:text-pink-600'
+                            }`}
+                          >
+                            🔘 4 ตัวเลือก (A–D)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const copy = [...questions];
+                              copy[qIdx] = { ...copy[qIdx], questionType: 'OPEN_TEXT' };
+                              setQuestions(copy);
+                            }}
+                            className={`rounded-lg px-2.5 py-1 transition ${
+                              q.questionType === 'OPEN_TEXT'
+                                ? 'bg-purple-500 text-white'
+                                : 'text-meekor-ink/70 hover:text-purple-600'
+                            }`}
+                          >
+                            💬 ปลายเปิดสายฮา (พิมพ์ตอบ)
+                          </button>
+                        </div>
+                      </div>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -822,37 +882,48 @@ export default function AdminQuizPage() {
                       )}
                     </div>
 
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {q.options.map((opt, optIdx) => (
-                        <div key={optIdx} className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name={`correct-${qIdx}`}
-                            checked={q.correctIndex === optIdx}
-                            onChange={() => {
-                              const copy = [...questions];
-                              copy[qIdx] = { ...copy[qIdx], correctIndex: optIdx };
-                              setQuestions(copy);
-                            }}
-                            className="accent-pink-500"
-                          />
-                          <input
-                            type="text"
-                            value={opt}
-                            onChange={(e) => {
-                              const copy = [...questions];
-                              const nextOpts = [...copy[qIdx].options] as [string, string, string, string];
-                              nextOpts[optIdx] = e.target.value;
-                              copy[qIdx] = { ...copy[qIdx], options: nextOpts };
-                              setQuestions(copy);
-                            }}
-                            placeholder={`ตัวเลือก ${['A', 'B', 'C', 'D'][optIdx]}`}
-                            className="flex-1 rounded-lg border border-pink-200 bg-white px-3 py-1.5 text-xs text-meekor-ink"
-                            required
-                          />
-                        </div>
-                      ))}
-                    </div>
+                    {q.questionType === 'OPEN_TEXT' ? (
+                      <div className="rounded-xl border border-purple-200 bg-purple-50/80 px-4 py-3 text-xs text-purple-800">
+                        💬 <strong>คำถามปลายเปิดสายฮา:</strong> คนดูทุกคนที่พิมพ์ส่งคำตอบทันเวลาจะได้รับคะแนนโบนัสเท่ากัน (ไม่ตัด Streak) และตอนกดเฉลยระบบจะสุ่มคำตอบฮาๆ 8 อันขึ้นโชว์บนจอ OBS!
+                      </div>
+                    ) : (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {q.options.map((opt, optIdx) => (
+                          <div key={optIdx} className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              name={`correct-${qIdx}`}
+                              checked={q.correctIndex === optIdx}
+                              onChange={() => {
+                                const copy = [...questions];
+                                copy[qIdx] = { ...copy[qIdx], correctIndex: optIdx };
+                                setQuestions(copy);
+                              }}
+                              className="accent-pink-500"
+                            />
+                            <input
+                              type="text"
+                              value={opt}
+                              onChange={(e) => {
+                                const copy = [...questions];
+                                const nextOpts = [...copy[qIdx].options] as [
+                                  string,
+                                  string,
+                                  string,
+                                  string
+                                ];
+                                nextOpts[optIdx] = e.target.value;
+                                copy[qIdx] = { ...copy[qIdx], options: nextOpts };
+                                setQuestions(copy);
+                              }}
+                              placeholder={`ตัวเลือก ${['A', 'B', 'C', 'D'][optIdx]}`}
+                              className="flex-1 rounded-lg border border-pink-200 bg-white px-3 py-1.5 text-xs text-meekor-ink"
+                              required
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap gap-4 text-xs">
                       <label className="flex items-center gap-1.5 text-meekor-ink/75">

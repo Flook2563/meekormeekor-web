@@ -29,8 +29,13 @@ function QuizPlayerContent() {
   const [quickName, setQuickName] = useState('');
   const [joinError, setJoinError] = useState('');
   const [joining, setJoining] = useState(false);
+  const [openAnswerInput, setOpenAnswerInput] = useState('');
   const [nowMs, setNowMs] = useState(Date.now());
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
+
+  useEffect(() => {
+    setOpenAnswerInput('');
+  }, [quizState?.questionIndex]);
 
   useEffect(() => {
     if (!socket) return;
@@ -112,6 +117,20 @@ function QuizPlayerContent() {
     socket.emit('quiz:answer', { optionIndex }, (ack: { ok: boolean; error?: string }) => {
       if (!ack?.ok && ack?.error) setJoinError(ack.error);
     });
+  }
+
+  function handleOpenAnswerSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!socket || playerStatus?.hasAnswered || quizState?.phase !== 'QUESTION') return;
+    if (!openAnswerInput.trim()) return;
+    playClick();
+    socket.emit(
+      'quiz:answer',
+      { answerText: openAnswerInput.trim() },
+      (ack: { ok: boolean; error?: string }) => {
+        if (!ack?.ok && ack?.error) setJoinError(ack.error);
+      }
+    );
   }
 
   return (
@@ -287,10 +306,40 @@ function QuizPlayerContent() {
               <div className="glass-card rounded-3xl p-8 text-center border border-meekor-purple/40">
                 <Sparkles className="mx-auto h-10 w-10 text-meekor-pink animate-pulse" />
                 <h3 className="mt-3 text-xl font-bold text-meekor-ink">ส่งคำตอบเรียบร้อย!</h3>
-                <p className="mt-1 text-sm text-meekor-ink/70">
-                  รอลุ้นเฉลยพร้อมเพื่อนๆ อีก {quizState.answeredCount.toLocaleString()} คน...
+                {playerStatus.submittedText && (
+                  <p className="mt-2 inline-block rounded-2xl bg-pink-50 border border-pink-200 px-4 py-2 text-sm font-bold text-pink-700">
+                    “{playerStatus.submittedText}”
+                  </p>
+                )}
+                <p className="mt-2 text-sm text-meekor-ink/70">
+                  รอลุ้นขึ้นจอพร้อมเพื่อนๆ อีก {quizState.answeredCount.toLocaleString()} คน...
                 </p>
               </div>
+            ) : quizState.currentQuestion.questionType === 'OPEN_TEXT' ? (
+              <form
+                onSubmit={handleOpenAnswerSubmit}
+                className="glass-card neon-border rounded-3xl p-6 space-y-3"
+              >
+                <p className="text-xs font-bold text-purple-600">
+                  💬 คำถามปลายเปิดสายฮา — พิมพ์คำตอบส่งทันเวลารับคะแนนโบนัสทุกคน!
+                </p>
+                <input
+                  type="text"
+                  maxLength={100}
+                  autoFocus
+                  value={openAnswerInput}
+                  onChange={(e) => setOpenAnswerInput(e.target.value)}
+                  placeholder="พิมพ์คำตอบฮาๆ ของคุณที่นี่..."
+                  className="w-full rounded-2xl border-2 border-pink-300 bg-white px-4 py-3.5 text-base font-semibold text-meekor-ink placeholder:text-pink-300 focus:border-pink-500 focus:outline-none"
+                  required
+                />
+                <button
+                  type="submit"
+                  className="w-full rounded-2xl bg-gradient-to-r from-pink-400 to-purple-500 py-3.5 text-base font-extrabold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95"
+                >
+                  ส่งคำตอบเลย! ✨
+                </button>
+              </form>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {quizState.currentQuestion.options.map((opt, idx) => {
@@ -324,7 +373,50 @@ function QuizPlayerContent() {
         {/* REVEAL Screen */}
         {quizState?.phase === 'REVEAL' && playerStatus?.joined && (
           <div className="glass-card neon-border rounded-3xl p-8 text-center">
-            {playerStatus.lastCorrect ? (
+            {quizState.currentQuestion?.questionType === 'OPEN_TEXT' ? (
+              <>
+                {playerStatus.lastCorrect ? (
+                  <>
+                    <Sparkles className="mx-auto h-14 w-14 text-pink-500" />
+                    <h2 className="mt-3 text-2xl font-bold text-pink-700">
+                      ส่งคำตอบทันเวลา! รับโบนัสไปเลย 🎉
+                    </h2>
+                    <p className="mt-2 text-3xl font-extrabold text-meekor-ink neon-text-pink">
+                      +{playerStatus.lastScoreDelta.toLocaleString()} คะแนน
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="mx-auto h-14 w-14 text-rose-400" />
+                    <h2 className="mt-3 text-2xl font-bold text-rose-600">หมดเวลาซะก่อน!</h2>
+                    <p className="mt-1 text-xs text-meekor-ink/70">
+                      (ข้อปลายเปิดไม่ตัด Streak ของคุณนะ!)
+                    </p>
+                  </>
+                )}
+
+                {quizState.openTextAnswers && quizState.openTextAnswers.length > 0 && (
+                  <div className="mt-6 text-left space-y-2">
+                    <p className="text-center text-xs font-extrabold text-purple-600">
+                      💬 คำตอบฮาๆ ที่สุ่มขึ้นจอไลฟ์
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {quizState.openTextAnswers.map((ans, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-2xl border border-pink-200 bg-pink-50/70 px-3.5 py-2.5"
+                        >
+                          <p className="text-sm font-bold text-meekor-ink">“{ans.text}”</p>
+                          <p className="mt-1 text-[11px] font-semibold text-pink-600">
+                            — {ans.authorName}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : playerStatus.lastCorrect ? (
               <>
                 <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" />
                 <h2 className="mt-3 text-2xl font-bold text-emerald-700">ถูกต้อง! เก่งมาก 🎉</h2>

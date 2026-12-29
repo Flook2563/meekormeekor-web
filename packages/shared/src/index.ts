@@ -20,10 +20,13 @@ export interface GuestProfile {
   createdAt: string;
 }
 
+export type QuizQuestionType = 'MULTIPLE_CHOICE' | 'OPEN_TEXT';
+
 export interface QuizQuestion {
   id: string;
   quizId: string;
   orderIndex: number;
+  questionType?: QuizQuestionType;
   questionText: string;
   imageUrl?: string | null;
   options: string[];
@@ -36,6 +39,7 @@ export interface QuizQuestionPublic {
   id: string;
   orderIndex: number;
   totalQuestions: number;
+  questionType?: QuizQuestionType;
   questionText: string;
   imageUrl?: string | null;
   options: string[];
@@ -76,6 +80,7 @@ export interface LiveQuizStatePublic {
   answeredCount: number;
   optionCounts: number[];
   correctIndex: number | null;
+  openTextAnswers?: Array<{ authorName: string; text: string }>;
   leaderboard: LeaderboardEntry[];
   serverTime: number;
 }
@@ -84,6 +89,7 @@ export interface PlayerQuizStatus {
   joined: boolean;
   hasAnswered: boolean;
   selectedOption: number | null;
+  submittedText?: string | null;
   lastScoreDelta: number;
   lastCorrect: boolean | null;
   totalScore: number;

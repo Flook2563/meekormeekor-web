@@ -138,14 +138,17 @@ io.on('connection', (socket) => {
   socket.on(
     'quiz:answer',
     (
-      payload: { optionIndex: number },
+      payload: { optionIndex?: number; answerText?: string },
       ack?: (res: { ok: boolean; error?: string }) => void
     ) => {
       if (!guest) {
         ack?.({ ok: false, error: 'ไม่พบข้อมูลผู้เล่น' });
         return;
       }
-      const result = quizEngine.submitAnswer(guest.id, payload.optionIndex);
+      const result =
+        typeof payload?.answerText === 'string'
+          ? quizEngine.submitOpenAnswer(guest.id, payload.answerText)
+          : quizEngine.submitAnswer(guest.id, payload?.optionIndex ?? -1);
       if (result.ok && result.status) {
         socket.emit('quiz:playerStatus', result.status);
       }
@@ -358,14 +361,22 @@ const quizCreateSchema = z.object({
   description: z.string().max(300).default(''),
   questions: z
     .array(
-      z.object({
-        questionText: z.string().min(1).max(300),
-        imageUrl: z.string().optional().nullable(),
-        options: z.array(z.string().min(1).max(120)).min(2).max(4),
-        correctIndex: z.number().int().min(0).max(3),
-        timeLimitSec: z.number().int().min(5).max(120).default(15),
-        basePoints: z.number().int().min(100).max(2000).default(500)
-      })
+      z
+        .object({
+          questionType: z.enum(['MULTIPLE_CHOICE', 'OPEN_TEXT']).default('MULTIPLE_CHOICE'),
+          questionText: z.string().min(1).max(300),
+          imageUrl: z.string().optional().nullable(),
+          options: z.array(z.string().max(120)).max(4).default([]),
+          correctIndex: z.number().int().min(0).max(3).default(0),
+          timeLimitSec: z.number().int().min(5).max(120).default(15),
+          basePoints: z.number().int().min(100).max(2000).default(500)
+        })
+        .refine(
+          (q) =>
+            q.questionType === 'OPEN_TEXT' ||
+            (q.options.length >= 2 && q.options.every((o) => o.trim().length > 0)),
+          { message: 'คำถามแบบตัวเลือกต้องมีตัวเลือกครบทุกช่อง' }
+        )
     )
     .min(1)
 });
@@ -403,6 +414,7 @@ app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, re
       | 'NEXT'
       | 'REVEAL'
       | 'EXTEND_TIME'
+      | 'REROLL_OPEN_ANSWERS'
       | 'LEADERBOARD'
       | 'FINISH'
       | 'RESET';
@@ -433,6 +445,9 @@ app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, re
       break;
     case 'EXTEND_TIME':
       res = quizEngine.extendTime(body.extraSec ?? 10);
+      break;
+    case 'REROLL_OPEN_ANSWERS':
+      res = quizEngine.rerollOpenAnswers();
       break;
     case 'LEADERBOARD':
       res = quizEngine.showLeaderboard();

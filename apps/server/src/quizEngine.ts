@@ -7,6 +7,7 @@ import type {
   QuizPhase
 } from '@meekor/shared';
 import type { AppStore } from './store.js';
+import { maskProfanity, sanitizeText } from './moderation.js';
 
 interface PlayerRuntime {
   guestId: string;
@@ -18,6 +19,7 @@ interface PlayerRuntime {
   lastScoreDelta: number;
   lastCorrect: boolean | null;
   selectedOption: number | null;
+  submittedText: string | null;
   cachedRank: number | null;
 }
 
@@ -36,6 +38,8 @@ export class QuizEngine {
   private players = new Map<string, PlayerRuntime>();
   private answeredSet = new Set<string>();
   private optionCounts: number[] = [0, 0, 0, 0];
+  private openTextSubmissions: Array<{ guestId: string; authorName: string; text: string }> = [];
+  private revealedOpenAnswers: Array<{ authorName: string; text: string }> = [];
 
   private questionTimer: NodeJS.Timeout | null = null;
   private statsBroadcastTimer: NodeJS.Timeout | null = null;
@@ -110,6 +114,7 @@ export class QuizEngine {
             id: currentQ.id,
             orderIndex: currentQ.orderIndex,
             totalQuestions: this.activeQuiz?.questions.length ?? 0,
+            questionType: currentQ.questionType ?? 'MULTIPLE_CHOICE',
             questionText: currentQ.questionText,
             imageUrl: currentQ.imageUrl,
             options: currentQ.options,
@@ -121,7 +126,12 @@ export class QuizEngine {
       questionEndsAt: this.questionEndsAt,
       answeredCount: this.answeredSet.size,
       optionCounts: showAnswer ? [...this.optionCounts] : [],
-      correctIndex: showAnswer && currentQ ? currentQ.correctIndex : null,
+      correctIndex:
+        showAnswer && currentQ && (currentQ.questionType ?? 'MULTIPLE_CHOICE') === 'MULTIPLE_CHOICE'
+          ? currentQ.correctIndex
+          : null,
+      openTextAnswers:
+        showAnswer && currentQ?.questionType === 'OPEN_TEXT' ? [...this.revealedOpenAnswers] : [],
       leaderboard:
         this.phase === 'LEADERBOARD' || this.phase === 'FINISHED'
           ? this.getTopLeaderboard(10)
@@ -137,6 +147,7 @@ export class QuizEngine {
         joined: false,
         hasAnswered: false,
         selectedOption: null,
+        submittedText: null,
         lastScoreDelta: 0,
         lastCorrect: null,
         totalScore: 0,
@@ -150,6 +161,7 @@ export class QuizEngine {
       joined: true,
       hasAnswered: this.answeredSet.has(guestId),
       selectedOption: player.selectedOption,
+      submittedText: player.submittedText,
       lastScoreDelta: player.lastScoreDelta,
       lastCorrect: player.lastCorrect,
       totalScore: player.score,
@@ -172,6 +184,7 @@ export class QuizEngine {
         joined: true,
         hasAnswered: this.answeredSet.has(player.guestId),
         selectedOption: player.selectedOption,
+        submittedText: player.submittedText,
         lastScoreDelta: player.lastScoreDelta,
         lastCorrect: player.lastCorrect,
         totalScore: player.score,
@@ -207,6 +220,9 @@ export class QuizEngine {
 
     if (options.shuffleOptions) {
       runtimeQuestions = runtimeQuestions.map((q) => {
+        if ((q.questionType ?? 'MULTIPLE_CHOICE') !== 'MULTIPLE_CHOICE' || q.options.length < 2) {
+          return q;
+        }
         const indexed = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex }));
         for (let i = indexed.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -231,6 +247,8 @@ export class QuizEngine {
     this.players.clear();
     this.answeredSet.clear();
     this.optionCounts = [0, 0, 0, 0];
+    this.openTextSubmissions = [];
+    this.revealedOpenAnswers = [];
 
     this.broadcastState();
     return { ok: true };
@@ -255,9 +273,12 @@ export class QuizEngine {
     this.answeredSet.clear();
     const q = this.activeQuiz.questions[nextIdx];
     this.optionCounts = new Array(q.options.length).fill(0);
+    this.openTextSubmissions = [];
+    this.revealedOpenAnswers = [];
 
     for (const player of this.players.values()) {
       player.selectedOption = null;
+      player.submittedText = null;
       player.lastScoreDelta = 0;
       player.lastCorrect = null;
     }
@@ -277,6 +298,28 @@ export class QuizEngine {
     return { ok: true };
   }
 
+  private sampleOpenAnswers(limit = 8): Array<{ authorName: string; text: string }> {
+    const pool = [...this.openTextSubmissions];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, limit).map(({ authorName, text }) => ({ authorName, text }));
+  }
+
+  rerollOpenAnswers(): { ok: boolean; error?: string } {
+    if (!this.activeQuiz || this.phase !== 'REVEAL') {
+      return { ok: false, error: 'สุ่มคำตอบเพิ่มได้เฉพาะตอนเฉลยเท่านั้น' };
+    }
+    const q = this.activeQuiz.questions[this.questionIndex];
+    if (q?.questionType !== 'OPEN_TEXT') {
+      return { ok: false, error: 'ข้อนี้ไม่ใช่คำถามปลายเปิด' };
+    }
+    this.revealedOpenAnswers = this.sampleOpenAnswers(8);
+    this.broadcastState();
+    return { ok: true };
+  }
+
   revealAnswer(): { ok: boolean; error?: string } {
     if (!this.activeQuiz || this.phase !== 'QUESTION') {
       return { ok: false, error: 'ไม่ได้อยู่ในช่วงตอบคำถาม' };
@@ -284,12 +327,26 @@ export class QuizEngine {
     this.clearQuestionTimer();
     this.phase = 'REVEAL';
 
-    // Reset streak for players who did not answer
-    for (const player of this.players.values()) {
-      if (!this.answeredSet.has(player.guestId)) {
-        player.streak = 0;
-        player.lastCorrect = false;
-        player.lastScoreDelta = 0;
+    const currentQ = this.activeQuiz.questions[this.questionIndex];
+    const isOpenText = currentQ?.questionType === 'OPEN_TEXT';
+
+    if (isOpenText) {
+      this.revealedOpenAnswers = this.sampleOpenAnswers(8);
+      // Open-ended fun questions never break player streaks
+      for (const player of this.players.values()) {
+        if (!this.answeredSet.has(player.guestId)) {
+          player.lastCorrect = false;
+          player.lastScoreDelta = 0;
+        }
+      }
+    } else {
+      // Reset streak for players who did not answer multiple-choice questions
+      for (const player of this.players.values()) {
+        if (!this.answeredSet.has(player.guestId)) {
+          player.streak = 0;
+          player.lastCorrect = false;
+          player.lastScoreDelta = 0;
+        }
       }
     }
 
@@ -360,6 +417,8 @@ export class QuizEngine {
     this.players.clear();
     this.answeredSet.clear();
     this.optionCounts = [0, 0, 0, 0];
+    this.openTextSubmissions = [];
+    this.revealedOpenAnswers = [];
     this.broadcastState();
   }
 
@@ -391,6 +450,7 @@ export class QuizEngine {
         lastScoreDelta: 0,
         lastCorrect: null,
         selectedOption: null,
+        submittedText: null,
         cachedRank: null
       });
       this.statsDirty = true;
@@ -417,7 +477,10 @@ export class QuizEngine {
     }
 
     const question = this.activeQuiz.questions[this.questionIndex];
-    if (!question || optionIndex < 0 || optionIndex >= question.options.length) {
+    if (!question || (question.questionType ?? 'MULTIPLE_CHOICE') !== 'MULTIPLE_CHOICE') {
+      return { ok: false, error: 'ข้อนี้เป็นคำถามปลายเปิด กรุณาพิมพ์คำตอบ' };
+    }
+    if (optionIndex < 0 || optionIndex >= question.options.length) {
       return { ok: false, error: 'ตัวเลือกไม่ถูกต้อง' };
     }
 
@@ -448,6 +511,49 @@ export class QuizEngine {
       player.lastScoreDelta = 0;
       player.lastCorrect = false;
     }
+
+    this.statsDirty = true;
+    return { ok: true, status: this.getPlayerStatus(guestId) };
+  }
+
+  submitOpenAnswer(
+    guestId: string,
+    rawText: string
+  ): { ok: boolean; error?: string; status?: PlayerQuizStatus } {
+    if (this.phase !== 'QUESTION' || !this.activeQuiz) {
+      return { ok: false, error: 'หมดเวลาตอบคำถามแล้ว' };
+    }
+    const player = this.players.get(guestId);
+    if (!player) {
+      return { ok: false, error: 'กรุณาเข้าร่วมห้อง Quiz ก่อนตอบคำถาม' };
+    }
+    if (this.answeredSet.has(guestId)) {
+      return { ok: false, error: 'คุณส่งคำตอบข้อนี้ไปแล้ว' };
+    }
+    const question = this.activeQuiz.questions[this.questionIndex];
+    if (!question || question.questionType !== 'OPEN_TEXT') {
+      return { ok: false, error: 'ข้อนี้เป็นแบบเลือกตัวเลือก A–D' };
+    }
+
+    const clean = maskProfanity(sanitizeText(rawText)).slice(0, 100);
+    if (!clean) {
+      return { ok: false, error: 'กรุณาพิมพ์คำตอบก่อนกดส่ง' };
+    }
+
+    this.answeredSet.add(guestId);
+    player.submittedText = clean;
+    this.openTextSubmissions.push({
+      guestId,
+      authorName: player.displayName,
+      text: clean
+    });
+
+    // Everyone who answers in time gets equal bonus points without breaking Streak
+    const bonus = question.basePoints;
+    player.score += bonus;
+    player.correctCount += 1;
+    player.lastScoreDelta = bonus;
+    player.lastCorrect = true;
 
     this.statsDirty = true;
     return { ok: true, status: this.getPlayerStatus(guestId) };

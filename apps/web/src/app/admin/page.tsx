@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Shield,
@@ -22,8 +22,16 @@ import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 
 export default function AdminOverviewPage() {
-  const { adminToken, adminRole, settings, onlineUsers, loginAdmin, logoutAdmin, refreshSettings } =
-    useApp();
+  const {
+    adminToken,
+    adminRole,
+    settings,
+    onlineUsers,
+    socket,
+    loginAdmin,
+    logoutAdmin,
+    refreshSettings
+  } = useApp();
   const isSuperAdmin = adminRole === 'superadmin';
   const [passcode, setPasscode] = useState('');
   const [error, setError] = useState('');
@@ -31,6 +39,53 @@ export default function AdminOverviewPage() {
   const [savedToast, setSavedToast] = useState('');
   const [cleanupMsg, setCleanupMsg] = useState('');
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
+  const [pendingCounts, setPendingCounts] = useState({
+    wallPending: 0,
+    clipsPending: 0,
+    galleryPending: 0,
+    funPending: 0
+  });
+
+  const loadPendingCounts = useCallback(async () => {
+    if (!adminToken) return;
+    try {
+      const counts = await apiFetch<{
+        wallPending: number;
+        clipsPending: number;
+        galleryPending: number;
+        funPending: number;
+      }>('/api/admin/pending-counts', { adminToken });
+      setPendingCounts(counts);
+    } catch {
+      // ignore
+    }
+  }, [adminToken]);
+
+  useEffect(() => {
+    loadPendingCounts();
+  }, [loadPendingCounts]);
+
+  useEffect(() => {
+    if (!socket || !adminToken) return;
+    socket.emit('admin:subscribe', { token: adminToken });
+    const refresh = () => {
+      loadPendingCounts();
+    };
+    socket.on('wall:pending', refresh);
+    socket.on('wall:updated', refresh);
+    socket.on('clips:pending', refresh);
+    socket.on('clips:updated', refresh);
+    socket.on('gallery:pending', refresh);
+    socket.on('gallery:updated', refresh);
+    return () => {
+      socket.off('wall:pending', refresh);
+      socket.off('wall:updated', refresh);
+      socket.off('clips:pending', refresh);
+      socket.off('clips:updated', refresh);
+      socket.off('gallery:pending', refresh);
+      socket.off('gallery:updated', refresh);
+    };
+  }, [socket, adminToken, loadPendingCounts]);
 
   async function copyObsUrl(stagePath: string) {
     const fullUrl = `${window.location.origin}${stagePath}`;
@@ -204,8 +259,16 @@ export default function AdminOverviewPage() {
 
               <Link
                 href="/admin/moderation"
-                className="glass-card rounded-2xl border border-meekor-purple/40 p-5 transition hover:-translate-y-0.5 hover:border-meekor-purple"
+                className="relative glass-card rounded-2xl border border-meekor-purple/40 p-5 transition hover:-translate-y-0.5 hover:border-meekor-purple"
               >
+                {pendingCounts.wallPending > 0 && (
+                  <span
+                    title={`มีข้อความ Wall รออนุมัติ ${pendingCounts.wallPending} รายการ`}
+                    className="absolute -right-2 -top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-rose-500 px-2 text-xs font-black text-white shadow-md ring-2 ring-white animate-pulse"
+                  >
+                    {pendingCounts.wallPending > 99 ? '99+' : pendingCounts.wallPending}
+                  </span>
+                )}
                 <MessageSquareWarning className="h-7 w-7 text-meekor-purple" />
                 <h2 className="mt-3 text-lg font-bold text-meekor-ink">Moderation & Q&A</h2>
                 <p className="mt-1 text-xs text-meekor-ink/70">
@@ -228,12 +291,20 @@ export default function AdminOverviewPage() {
 
               <Link
                 href="/admin/fun"
-                className="glass-card rounded-2xl border border-pink-300 p-5 transition hover:-translate-y-0.5 hover:border-pink-400"
+                className="relative glass-card rounded-2xl border border-pink-300 p-5 transition hover:-translate-y-0.5 hover:border-pink-400"
               >
+                {pendingCounts.funPending > 0 && (
+                  <span
+                    title={`มีคลิป/รูปรออนุมัติ ${pendingCounts.funPending} รายการ`}
+                    className="absolute -right-2 -top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-rose-500 px-2 text-xs font-black text-white shadow-md ring-2 ring-white animate-pulse"
+                  >
+                    {pendingCounts.funPending > 99 ? '99+' : pendingCounts.funPending}
+                  </span>
+                )}
                 <Sparkles className="h-7 w-7 text-pink-500" />
-                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Fun CMS (กาชา/วาดรูป)</h2>
+                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Fun CMS (คลิป/ภาพ/กาชา)</h2>
                 <p className="mt-1 text-xs text-meekor-ink/70">
-                  จัดการตู้กาชา อัปโหลดแกลเลอรี และกระดานวาดรูป
+                  อนุมัติคลิปและรูปที่ชาวแชทส่งมา จัดการตู้กาชา และกระดานวาดรูป
                 </p>
               </Link>
             </div>

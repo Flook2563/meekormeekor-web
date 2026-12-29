@@ -1014,6 +1014,19 @@ app.delete('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, rep
   return { ok: true };
 });
 
+// ---- Admin Pending Notification Counts ----
+app.get('/api/admin/pending-counts', { preHandler: requireAdmin }, async () => {
+  const wallPending = store.listWallMessages(true).filter((m) => m.status === 'PENDING').length;
+  const clipsPending = store.listClips(true).filter((c) => c.status === 'PENDING').length;
+  const galleryPending = store.listGalleryPhotos(true).filter((p) => p.status === 'PENDING').length;
+  return {
+    wallPending,
+    clipsPending,
+    galleryPending,
+    funPending: clipsPending + galleryPending
+  };
+});
+
 // ---- Super Admin Only: Pre-Live Cleanup Endpoints ----
 app.delete('/api/admin/reset/guests', { preHandler: requireSuperAdmin }, async () => {
   return { ok: true, ...store.clearGuestsAndQuizResults() };

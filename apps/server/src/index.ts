@@ -363,7 +363,9 @@ const quizCreateSchema = z.object({
     .array(
       z
         .object({
-          questionType: z.enum(['MULTIPLE_CHOICE', 'OPEN_TEXT']).default('MULTIPLE_CHOICE'),
+          questionType: z
+            .enum(['MULTIPLE_CHOICE', 'OPEN_TEXT', 'OPEN_JUDGE'])
+            .default('MULTIPLE_CHOICE'),
           questionText: z.string().min(1).max(300),
           imageUrl: z.string().optional().nullable(),
           options: z.array(z.string().max(120)).max(4).default([]),
@@ -374,6 +376,7 @@ const quizCreateSchema = z.object({
         .refine(
           (q) =>
             q.questionType === 'OPEN_TEXT' ||
+            q.questionType === 'OPEN_JUDGE' ||
             (q.options.length >= 2 && q.options.every((o) => o.trim().length > 0)),
           { message: 'คำถามแบบตัวเลือกต้องมีตัวเลือกครบทุกช่อง' }
         )
@@ -415,6 +418,7 @@ app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, re
       | 'REVEAL'
       | 'EXTEND_TIME'
       | 'REROLL_OPEN_ANSWERS'
+      | 'TOGGLE_JUDGE_GROUP'
       | 'LEADERBOARD'
       | 'FINISH'
       | 'RESET';
@@ -423,6 +427,7 @@ app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, re
     shuffleQuestions?: boolean;
     shuffleOptions?: boolean;
     extraSec?: number;
+    groupKey?: string;
   };
 
   let res: { ok: boolean; error?: string } = { ok: true };
@@ -448,6 +453,9 @@ app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, re
       break;
     case 'REROLL_OPEN_ANSWERS':
       res = quizEngine.rerollOpenAnswers();
+      break;
+    case 'TOGGLE_JUDGE_GROUP':
+      res = quizEngine.toggleJudgeGroup(body.groupKey ?? '');
       break;
     case 'LEADERBOARD':
       res = quizEngine.showLeaderboard();

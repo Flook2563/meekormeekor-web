@@ -315,13 +315,16 @@ function QuizPlayerContent() {
                   รอลุ้นขึ้นจอพร้อมเพื่อนๆ อีก {quizState.answeredCount.toLocaleString()} คน...
                 </p>
               </div>
-            ) : quizState.currentQuestion.questionType === 'OPEN_TEXT' ? (
+            ) : quizState.currentQuestion.questionType === 'OPEN_TEXT' ||
+              quizState.currentQuestion.questionType === 'OPEN_JUDGE' ? (
               <form
                 onSubmit={handleOpenAnswerSubmit}
                 className="glass-card neon-border rounded-3xl p-6 space-y-3"
               >
                 <p className="text-xs font-bold text-purple-600">
-                  💬 คำถามปลายเปิดสายฮา — พิมพ์คำตอบส่งทันเวลารับคะแนนโบนัสทุกคน!
+                  {quizState.currentQuestion.questionType === 'OPEN_JUDGE'
+                    ? '🧑‍⚖️ คำถามปลายเปิด — พิมพ์คำตอบที่คิดว่าใช่เลย! หมดเวลาแล้วสตรีมเมอร์จะกดตรวจให้คะแนนสดๆ'
+                    : '💬 คำถามปลายเปิดสายฮา — พิมพ์คำตอบส่งทันเวลารับคะแนนโบนัสทุกคน!'}
                 </p>
                 <input
                   type="text"
@@ -413,6 +416,57 @@ function QuizPlayerContent() {
                         </div>
                       ))}
                     </div>
+                  </div>
+                )}
+              </>
+            ) : quizState.currentQuestion?.questionType === 'OPEN_JUDGE' ? (
+              <>
+                {playerStatus.lastCorrect === null ? (
+                  <>
+                    <Sparkles className="mx-auto h-14 w-14 text-amber-500 animate-pulse" />
+                    <h2 className="mt-3 text-2xl font-bold text-amber-700">
+                      กำลังรอสตรีมเมอร์กดตรวจคำตอบ... 🧑‍⚖️
+                    </h2>
+                    {playerStatus.submittedText && (
+                      <p className="mt-2 inline-block rounded-2xl border border-pink-200 bg-pink-50 px-4 py-2 text-sm font-bold text-pink-700">
+                        คำตอบของคุณ: “{playerStatus.submittedText}”
+                      </p>
+                    )}
+                  </>
+                ) : playerStatus.lastCorrect ? (
+                  <>
+                    <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
+                    <h2 className="mt-3 text-2xl font-bold text-emerald-700">
+                      สตรีมเมอร์กดให้ถูก! 🎉
+                    </h2>
+                    <p className="mt-2 text-3xl font-extrabold text-meekor-ink neon-text-pink">
+                      +{playerStatus.lastScoreDelta.toLocaleString()} คะแนน
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="mx-auto h-14 w-14 text-rose-400" />
+                    <h2 className="mt-3 text-2xl font-bold text-rose-600">
+                      {playerStatus.hasAnswered ? 'เสียดายจัง รอบนี้ไม่ได้คะแนน!' : 'หมดเวลาซะก่อน!'}
+                    </h2>
+                  </>
+                )}
+
+                {quizState.openAnswerGroups && quizState.openAnswerGroups.length > 0 && (
+                  <div className="mt-5 flex flex-wrap justify-center gap-2">
+                    {quizState.openAnswerGroups.slice(0, 8).map((g) => (
+                      <span
+                        key={g.key}
+                        className={`rounded-full border px-3 py-1 text-xs font-bold ${
+                          g.approved
+                            ? 'border-emerald-400 bg-emerald-100 text-emerald-800'
+                            : 'border-pink-200 bg-pink-50 text-meekor-ink/70'
+                        }`}
+                      >
+                        {g.approved ? '✅ ' : ''}
+                        {g.label} ({g.count})
+                      </span>
+                    ))}
                   </div>
                 )}
               </>

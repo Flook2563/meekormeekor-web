@@ -206,6 +206,7 @@ export default function AdminQuizPage() {
       | 'REVEAL'
       | 'EXTEND_TIME'
       | 'REROLL_OPEN_ANSWERS'
+      | 'TOGGLE_JUDGE_GROUP'
       | 'LEADERBOARD'
       | 'FINISH'
       | 'RESET',
@@ -215,6 +216,7 @@ export default function AdminQuizPage() {
       shuffleQuestions?: boolean;
       shuffleOptions?: boolean;
       extraSec?: number;
+      groupKey?: string;
     } = {}
   ) {
     if (!adminToken) return;
@@ -340,7 +342,9 @@ export default function AdminQuizPage() {
       q.options[1] ?? '',
       q.options[2] ?? '',
       q.options[3] ?? '',
-      q.questionType === 'OPEN_TEXT' ? '' : (letters[q.correctIndex] ?? 'A'),
+      q.questionType === 'OPEN_TEXT' || q.questionType === 'OPEN_JUDGE'
+        ? ''
+        : (letters[q.correctIndex] ?? 'A'),
       q.timeLimitSec,
       q.basePoints,
       q.imageUrl ?? '',
@@ -446,7 +450,11 @@ export default function AdminQuizPage() {
           if (!questionText) return null;
           const rawType = (r[iType] ?? '').trim().toUpperCase();
           const questionType: QuizQuestionType =
-            rawType === 'OPEN_TEXT' || rawType === 'OPEN' ? 'OPEN_TEXT' : 'MULTIPLE_CHOICE';
+            rawType === 'OPEN_JUDGE' || rawType === 'JUDGE'
+              ? 'OPEN_JUDGE'
+              : rawType === 'OPEN_TEXT' || rawType === 'OPEN'
+                ? 'OPEN_TEXT'
+                : 'MULTIPLE_CHOICE';
           const timeNum = Number(r[iTime]);
           const pointsNum = Number(r[iPoints]);
           const imageUrl = (r[iImg] ?? '').trim() || null;
@@ -455,7 +463,7 @@ export default function AdminQuizPage() {
             questionText,
             imageUrl,
             options:
-              questionType === 'OPEN_TEXT'
+              questionType === 'OPEN_TEXT' || questionType === 'OPEN_JUDGE'
                 ? ['', '', '', '']
                 : ([
                     (r[iA] ?? '').trim() || 'ตัวเลือก A',
@@ -679,6 +687,64 @@ export default function AdminQuizPage() {
               <RotateCcw className="h-4 w-4" /> ปิดห้อง / รีเซ็ต
             </button>
           </div>
+
+          {/* Live Grouped Judge Panel (appears during REVEAL for OPEN_JUDGE questions) */}
+          {liveState?.phase === 'REVEAL' &&
+            liveState.currentQuestion?.questionType === 'OPEN_JUDGE' && (
+              <div className="mt-4 rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-amber-900">
+                      🧑‍⚖️ ตรวจคำตอบแบบรวมกลุ่ม (กดติ๊กให้ถูกได้เลย คะแนนอัปเดตสดทันที!)
+                    </h3>
+                    <p className="text-[11px] text-amber-800/80">
+                      ระบบรวมคำสะกดลากเสียงให้แล้ว (เช่น แฟน / แฟนนน / แฟนนนน อยู่กลุ่มเดียวกัน) • ตอบทั้งหมด{' '}
+                      {liveState.answeredCount.toLocaleString()} คน
+                    </p>
+                  </div>
+                </div>
+
+                {!liveState.openAnswerGroups || liveState.openAnswerGroups.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-meekor-ink/60">
+                    ยังไม่มีคำตอบส่งเข้ามาในข้อนี้
+                  </p>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {liveState.openAnswerGroups.map((g) => (
+                      <button
+                        key={g.key}
+                        type="button"
+                        onClick={() => sendControl('TOGGLE_JUDGE_GROUP', { groupKey: g.key })}
+                        className={`flex items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left transition ${
+                          g.approved
+                            ? 'border-emerald-400 bg-emerald-50 shadow-sm'
+                            : 'border-pink-200 bg-white hover:border-amber-400'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-meekor-ink">
+                            “{g.label}”
+                          </p>
+                          <p className="truncate text-[11px] text-meekor-ink/65">
+                            {g.count.toLocaleString()} คน
+                            {g.variants.length > 1 ? ` • รวม: ${g.variants.join(', ')}` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${
+                            g.approved
+                              ? 'bg-emerald-500 text-white'
+                              : 'border border-amber-300 bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {g.approved ? '✅ ให้ถูกแล้ว' : 'กดให้ถูก'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
         </section>
 
         {/* Quiz Library */}
@@ -757,7 +823,7 @@ export default function AdminQuizPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold text-pink-600">ข้อที่ {qIdx + 1}</span>
-                        <div className="inline-flex rounded-xl border border-pink-200 bg-white p-0.5 text-[11px] font-bold">
+                        <div className="inline-flex flex-wrap rounded-xl border border-pink-200 bg-white p-0.5 text-[11px] font-bold">
                           <button
                             type="button"
                             onClick={() => {
@@ -766,7 +832,7 @@ export default function AdminQuizPage() {
                               setQuestions(copy);
                             }}
                             className={`rounded-lg px-2.5 py-1 transition ${
-                              q.questionType !== 'OPEN_TEXT'
+                              q.questionType === 'MULTIPLE_CHOICE'
                                 ? 'bg-pink-500 text-white'
                                 : 'text-meekor-ink/70 hover:text-pink-600'
                             }`}
@@ -786,7 +852,22 @@ export default function AdminQuizPage() {
                                 : 'text-meekor-ink/70 hover:text-purple-600'
                             }`}
                           >
-                            💬 ปลายเปิดสายฮา (พิมพ์ตอบ)
+                            💬 ปลายเปิดสายฮา
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const copy = [...questions];
+                              copy[qIdx] = { ...copy[qIdx], questionType: 'OPEN_JUDGE' };
+                              setQuestions(copy);
+                            }}
+                            className={`rounded-lg px-2.5 py-1 transition ${
+                              q.questionType === 'OPEN_JUDGE'
+                                ? 'bg-amber-500 text-white'
+                                : 'text-meekor-ink/70 hover:text-amber-700'
+                            }`}
+                          >
+                            🧑‍⚖️ ปลายเปิด (รวมกลุ่มให้ตรวจ)
                           </button>
                         </div>
                       </div>
@@ -885,6 +966,10 @@ export default function AdminQuizPage() {
                     {q.questionType === 'OPEN_TEXT' ? (
                       <div className="rounded-xl border border-purple-200 bg-purple-50/80 px-4 py-3 text-xs text-purple-800">
                         💬 <strong>คำถามปลายเปิดสายฮา:</strong> คนดูทุกคนที่พิมพ์ส่งคำตอบทันเวลาจะได้รับคะแนนโบนัสเท่ากัน (ไม่ตัด Streak) และตอนกดเฉลยระบบจะสุ่มคำตอบฮาๆ 8 อันขึ้นโชว์บนจอ OBS!
+                      </div>
+                    ) : q.questionType === 'OPEN_JUDGE' ? (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+                        🧑‍⚖️ <strong>ปลายเปิดแบบรวมกลุ่มให้สตรีมเมอร์ตรวจ:</strong> คนดูพิมพ์คำตอบอะไรก็ได้ พอหมดเวลาระบบจะมัดรวมคำตอบที่เหมือนกัน (เช่น <code>แฟน</code> / <code>แฟนนน</code> / <code>แฟนนนน</code> รวมกลุ่มเดียวกัน) แล้วให้ Admin กดติ๊ก <strong>✅ ให้ถูก</strong> ทีเดียวทั้งกลุ่ม!
                       </div>
                     ) : (
                       <div className="grid gap-2 sm:grid-cols-2">

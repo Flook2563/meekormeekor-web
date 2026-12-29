@@ -20,7 +20,7 @@ export interface GuestProfile {
   createdAt: string;
 }
 
-export type QuizQuestionType = 'MULTIPLE_CHOICE' | 'OPEN_TEXT';
+export type QuizQuestionType = 'MULTIPLE_CHOICE' | 'OPEN_TEXT' | 'OPEN_JUDGE';
 
 export interface QuizQuestion {
   id: string;
@@ -65,6 +65,14 @@ export interface LeaderboardEntry {
   delta?: number;
 }
 
+export interface OpenAnswerGroup {
+  key: string;
+  label: string;
+  variants: string[];
+  count: number;
+  approved: boolean;
+}
+
 export interface LiveQuizStatePublic {
   quizId: string | null;
   quizTitle: string;
@@ -81,6 +89,7 @@ export interface LiveQuizStatePublic {
   optionCounts: number[];
   correctIndex: number | null;
   openTextAnswers?: Array<{ authorName: string; text: string }>;
+  openAnswerGroups?: OpenAnswerGroup[];
   leaderboard: LeaderboardEntry[];
   serverTime: number;
 }

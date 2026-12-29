@@ -273,6 +273,65 @@ export default function QuizStageOBSPage() {
                   )}
                 </div>
               )
+            ) : state.currentQuestion.questionType === 'OPEN_JUDGE' ? (
+              state.phase === 'QUESTION' ? (
+                <div className="glass-card rounded-3xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-pink-50 to-purple-50 p-10 text-center space-y-3">
+                  <p className="text-5xl">🧑‍⚖️✨</p>
+                  <h3 className="text-3xl font-extrabold text-amber-800">
+                    คำถามปลายเปิด! พิมพ์คำตอบที่คิดว่าใช่ส่งมาในเว็บได้เลย
+                  </h3>
+                  <p className="text-lg font-semibold text-meekor-ink/75">
+                    หมดเวลาแล้วระบบจะรวมกลุ่มคำตอบยอดฮิต ให้สตรีมเมอร์กดให้คะแนนสดๆ!
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-center text-lg font-extrabold text-amber-800">
+                    🧑‍⚖️ กลุ่มคำตอบยอดฮิตจากชาวแชท ({state.answeredCount.toLocaleString()} คนตอบ)
+                  </p>
+                  {state.openAnswerGroups && state.openAnswerGroups.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+                      {state.openAnswerGroups.slice(0, 9).map((g) => (
+                        <div
+                          key={g.key}
+                          className={`flex items-center justify-between gap-3 rounded-3xl border-2 p-5 transition ${
+                            g.approved
+                              ? 'border-emerald-400 bg-emerald-50/95 ring-4 ring-emerald-300/60 scale-[1.02]'
+                              : 'border-pink-200 bg-white/95'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-2xl font-extrabold text-meekor-ink">
+                              “{g.label}”
+                            </p>
+                            {g.variants.length > 1 && (
+                              <p className="mt-1 truncate text-xs text-meekor-ink/60">
+                                รวม: {g.variants.join(', ')}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {g.approved && <CheckCircle2 className="h-7 w-7 text-emerald-500" />}
+                            <span
+                              className={`rounded-2xl px-3.5 py-1.5 text-lg font-black ${
+                                g.approved
+                                  ? 'bg-emerald-500 text-white'
+                                  : 'bg-pink-100 text-pink-700'
+                              }`}
+                            >
+                              {g.count.toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="glass-card rounded-3xl p-8 text-center text-lg text-meekor-ink/60">
+                      ยังไม่มีคำตอบส่งเข้ามาในข้อนี้
+                    </div>
+                  )}
+                </div>
+              )
             ) : (
               <div className="grid grid-cols-2 gap-4">
                 {state.currentQuestion.options.map((opt, idx) => {

@@ -2,12 +2,26 @@ import type { Server } from 'socket.io';
 import type {
   LeaderboardEntry,
   LiveQuizStatePublic,
+  OpenAnswerGroup,
   PlayerQuizStatus,
   Quiz,
   QuizPhase
 } from '@meekor/shared';
 import type { AppStore } from './store.js';
 import { maskProfanity, sanitizeText } from './moderation.js';
+
+/**
+ * Normalizes Thai/English typed answers for grouping:
+ * - trims, lowercases, removes spaces & trailing punctuation
+ * - collapses repeated characters (e.g. "แฟนนน" / "แฟนนนน" -> "แฟน", "เป็ดดด" -> "เป็ด")
+ */
+function normalizeAnswerGroupKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s!?.,~ๆ'"()]+/g, '')
+    .replace(/(.)\1+/gu, '$1');
+}
 
 interface PlayerRuntime {
   guestId: string;
@@ -38,8 +52,20 @@ export class QuizEngine {
   private players = new Map<string, PlayerRuntime>();
   private answeredSet = new Set<string>();
   private optionCounts: number[] = [0, 0, 0, 0];
-  private openTextSubmissions: Array<{ guestId: string; authorName: string; text: string }> = [];
+  private openTextSubmissions: Array<{
+    guestId: string;
+    authorName: string;
+    text: string;
+    groupKey: string;
+    remainingMs: number;
+    totalMs: number;
+  }> = [];
   private revealedOpenAnswers: Array<{ authorName: string; text: string }> = [];
+  private approvedGroupKeys = new Set<string>();
+  private judgeScoreSnapshots = new Map<
+    string,
+    { score: number; streak: number; maxStreak: number; correctCount: number }
+  >();
 
   private questionTimer: NodeJS.Timeout | null = null;
   private statsBroadcastTimer: NodeJS.Timeout | null = null;
@@ -132,6 +158,8 @@ export class QuizEngine {
           : null,
       openTextAnswers:
         showAnswer && currentQ?.questionType === 'OPEN_TEXT' ? [...this.revealedOpenAnswers] : [],
+      openAnswerGroups:
+        showAnswer && currentQ?.questionType === 'OPEN_JUDGE' ? this.computeOpenAnswerGroups() : [],
       leaderboard:
         this.phase === 'LEADERBOARD' || this.phase === 'FINISHED'
           ? this.getTopLeaderboard(10)
@@ -249,6 +277,8 @@ export class QuizEngine {
     this.optionCounts = [0, 0, 0, 0];
     this.openTextSubmissions = [];
     this.revealedOpenAnswers = [];
+    this.approvedGroupKeys.clear();
+    this.judgeScoreSnapshots.clear();
 
     this.broadcastState();
     return { ok: true };
@@ -275,12 +305,22 @@ export class QuizEngine {
     this.optionCounts = new Array(q.options.length).fill(0);
     this.openTextSubmissions = [];
     this.revealedOpenAnswers = [];
+    this.approvedGroupKeys.clear();
+    this.judgeScoreSnapshots.clear();
 
     for (const player of this.players.values()) {
       player.selectedOption = null;
       player.submittedText = null;
       player.lastScoreDelta = 0;
       player.lastCorrect = null;
+      if (q.questionType === 'OPEN_JUDGE') {
+        this.judgeScoreSnapshots.set(player.guestId, {
+          score: player.score,
+          streak: player.streak,
+          maxStreak: player.maxStreak,
+          correctCount: player.correctCount
+        });
+      }
     }
 
     const now = Date.now();
@@ -292,6 +332,93 @@ export class QuizEngine {
         this.revealAnswer();
       }
     }, q.timeLimitSec * 1000);
+
+    this.broadcastState();
+    this.broadcastIndividualRanks();
+    return { ok: true };
+  }
+
+  private computeOpenAnswerGroups(limit = 30): OpenAnswerGroup[] {
+    const groups = new Map<
+      string,
+      { key: string; countsByText: Map<string, number>; total: number }
+    >();
+    for (const sub of this.openTextSubmissions) {
+      const key = sub.groupKey || sub.text.toLowerCase();
+      let g = groups.get(key);
+      if (!g) {
+        g = { key, countsByText: new Map(), total: 0 };
+        groups.set(key, g);
+      }
+      g.total += 1;
+      g.countsByText.set(sub.text, (g.countsByText.get(sub.text) ?? 0) + 1);
+    }
+
+    return Array.from(groups.values())
+      .sort((a, b) => b.total - a.total)
+      .slice(0, limit)
+      .map((g) => {
+        const sortedVariants = Array.from(g.countsByText.entries()).sort((a, b) => {
+          if (b[1] !== a[1]) return b[1] - a[1];
+          return a[0].length - b[0].length;
+        });
+        const label = sortedVariants[0]?.[0] ?? g.key;
+        const variants = sortedVariants.slice(0, 4).map(([t]) => t);
+        return {
+          key: g.key,
+          label,
+          variants,
+          count: g.total,
+          approved: this.approvedGroupKeys.has(g.key)
+        };
+      });
+  }
+
+  toggleJudgeGroup(groupKey: string): { ok: boolean; error?: string } {
+    if (!this.activeQuiz || this.phase !== 'REVEAL') {
+      return { ok: false, error: 'กดตรวจคำตอบได้เฉพาะช่วงเฉลยเท่านั้น' };
+    }
+    const q = this.activeQuiz.questions[this.questionIndex];
+    if (!q || q.questionType !== 'OPEN_JUDGE') {
+      return { ok: false, error: 'ข้อนี้ไม่ใช่โหมดตรวจคำตอบแบบรวมกลุ่ม' };
+    }
+
+    if (this.approvedGroupKeys.has(groupKey)) {
+      this.approvedGroupKeys.delete(groupKey);
+    } else {
+      this.approvedGroupKeys.add(groupKey);
+    }
+
+    // Recompute all players' scores for this question deterministically from pre-question snapshots
+    const subByGuest = new Map(this.openTextSubmissions.map((s) => [s.guestId, s]));
+    for (const player of this.players.values()) {
+      const snap = this.judgeScoreSnapshots.get(player.guestId) ?? {
+        score: player.score,
+        streak: player.streak,
+        maxStreak: player.maxStreak,
+        correctCount: player.correctCount
+      };
+      const sub = subByGuest.get(player.guestId);
+      if (sub && this.approvedGroupKeys.has(sub.groupKey)) {
+        const nextStreak = snap.streak + 1;
+        const speedBonus = Math.round(q.basePoints * (sub.remainingMs / sub.totalMs));
+        const streakBonus = nextStreak >= 3 ? 100 : 0;
+        const earned = q.basePoints + speedBonus + streakBonus;
+        player.score = snap.score + earned;
+        player.streak = nextStreak;
+        player.maxStreak = Math.max(snap.maxStreak, nextStreak);
+        player.correctCount = snap.correctCount + 1;
+        player.lastScoreDelta = earned;
+        player.lastCorrect = true;
+      } else {
+        player.score = snap.score;
+        player.streak = 0;
+        player.maxStreak = snap.maxStreak;
+        player.correctCount = snap.correctCount;
+        player.lastScoreDelta = 0;
+        player.lastCorrect = false;
+      }
+    }
 
     this.broadcastState();
     this.broadcastIndividualRanks();
@@ -328,14 +455,26 @@ export class QuizEngine {
     this.phase = 'REVEAL';
 
     const currentQ = this.activeQuiz.questions[this.questionIndex];
-    const isOpenText = currentQ?.questionType === 'OPEN_TEXT';
+    const qType = currentQ?.questionType ?? 'MULTIPLE_CHOICE';
 
-    if (isOpenText) {
+    if (qType === 'OPEN_TEXT') {
       this.revealedOpenAnswers = this.sampleOpenAnswers(8);
       // Open-ended fun questions never break player streaks
       for (const player of this.players.values()) {
         if (!this.answeredSet.has(player.guestId)) {
           player.lastCorrect = false;
+          player.lastScoreDelta = 0;
+        }
+      }
+    } else if (qType === 'OPEN_JUDGE') {
+      // Wait for streamer/admin to tick approved groups; mark unanswered as wrong
+      for (const player of this.players.values()) {
+        if (!this.answeredSet.has(player.guestId)) {
+          player.streak = 0;
+          player.lastCorrect = false;
+          player.lastScoreDelta = 0;
+        } else {
+          player.lastCorrect = null; // pending judge
           player.lastScoreDelta = 0;
         }
       }
@@ -419,6 +558,8 @@ export class QuizEngine {
     this.optionCounts = [0, 0, 0, 0];
     this.openTextSubmissions = [];
     this.revealedOpenAnswers = [];
+    this.approvedGroupKeys.clear();
+    this.judgeScoreSnapshots.clear();
     this.broadcastState();
   }
 
@@ -531,7 +672,7 @@ export class QuizEngine {
       return { ok: false, error: 'คุณส่งคำตอบข้อนี้ไปแล้ว' };
     }
     const question = this.activeQuiz.questions[this.questionIndex];
-    if (!question || question.questionType !== 'OPEN_TEXT') {
+    if (!question || (question.questionType !== 'OPEN_TEXT' && question.questionType !== 'OPEN_JUDGE')) {
       return { ok: false, error: 'ข้อนี้เป็นแบบเลือกตัวเลือก A–D' };
     }
 
@@ -540,20 +681,43 @@ export class QuizEngine {
       return { ok: false, error: 'กรุณาพิมพ์คำตอบก่อนกดส่ง' };
     }
 
+    const now = Date.now();
+    const endsAt = this.questionEndsAt ?? now;
+    const totalMs = Math.max(1000, question.timeLimitSec * 1000);
+    const remainingMs = Math.max(0, Math.min(totalMs, endsAt - now));
+    const groupKey = normalizeAnswerGroupKey(clean) || clean.toLowerCase();
+
     this.answeredSet.add(guestId);
     player.submittedText = clean;
     this.openTextSubmissions.push({
       guestId,
       authorName: player.displayName,
-      text: clean
+      text: clean,
+      groupKey,
+      remainingMs,
+      totalMs
     });
 
-    // Everyone who answers in time gets equal bonus points without breaking Streak
-    const bonus = question.basePoints;
-    player.score += bonus;
-    player.correctCount += 1;
-    player.lastScoreDelta = bonus;
-    player.lastCorrect = true;
+    if (question.questionType === 'OPEN_TEXT') {
+      // Everyone who answers in time gets equal bonus points without breaking Streak
+      const bonus = question.basePoints;
+      player.score += bonus;
+      player.correctCount += 1;
+      player.lastScoreDelta = bonus;
+      player.lastCorrect = true;
+    } else {
+      // OPEN_JUDGE: wait for streamer/admin to tick approved groups during REVEAL
+      if (!this.judgeScoreSnapshots.has(guestId)) {
+        this.judgeScoreSnapshots.set(guestId, {
+          score: player.score,
+          streak: player.streak,
+          maxStreak: player.maxStreak,
+          correctCount: player.correctCount
+        });
+      }
+      player.lastScoreDelta = 0;
+      player.lastCorrect = null;
+    }
 
     this.statsDirty = true;
     return { ok: true, status: this.getPlayerStatus(guestId) };

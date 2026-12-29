@@ -17,9 +17,12 @@ import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { playClick, playLike, playSendSuccess } from '@/lib/sfx';
 
+const CLIPS_PER_PAGE = 9;
+
 export default function ClipsOfTheYearPage() {
   const { guest, socket } = useApp();
   const [clips, setClips] = useState<ClipItem[]>([]);
+  const [page, setPage] = useState(1);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [likingIds, setLikingIds] = useState<Record<string, boolean>>({});
 
@@ -100,6 +103,17 @@ export default function ClipsOfTheYearPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  const totalPages = Math.max(1, Math.ceil(clips.length / CLIPS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * CLIPS_PER_PAGE;
+  const visibleClips = clips.slice(startIndex, startIndex + CLIPS_PER_PAGE);
+
+  function goToPage(next: number) {
+    playClick();
+    setPage(Math.min(Math.max(1, next), totalPages));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   return (
@@ -230,114 +244,153 @@ export default function ClipsOfTheYearPage() {
             ยังไม่มีคลิป TikTok ในรายการ (ชาวแชทกดปุ่ม &quot;เสนอคลิป TikTok เข้าชิง&quot; ด้านบนได้เลย!)
           </div>
         ) : (
-          <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {clips.map((clip, idx) => {
-              const medals = ['🥇 อันดับ #1', '🥈 อันดับ #2', '🥉 อันดับ #3'];
-              const rankLabel = idx < 3 ? medals[idx] : `อันดับ #${idx + 1}`;
-              const isLiked = Boolean(likedIds[clip.id]);
+          <>
+            <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {visibleClips.map((clip, i) => {
+                const idx = startIndex + i;
+                const medals = ['🥇 อันดับ #1', '🥈 อันดับ #2', '🥉 อันดับ #3'];
+                const rankLabel = idx < 3 ? medals[idx] : `อันดับ #${idx + 1}`;
+                const isLiked = Boolean(likedIds[clip.id]);
 
-              return (
-                <article
-                  key={clip.id}
-                  className={`glass-card flex flex-col justify-between overflow-hidden rounded-3xl p-4 transition ${
-                    idx === 0 ? 'neon-border ring-2 ring-amber-300/80' : ''
-                  }`}
-                >
-                  {/* Top Rank Header */}
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black shadow-sm ${
-                        idx === 0
-                          ? 'bg-gradient-to-r from-amber-200 to-yellow-100 text-amber-900 border border-amber-400'
-                          : idx === 1
-                            ? 'bg-slate-100 text-slate-700 border border-slate-300'
-                            : idx === 2
-                              ? 'bg-orange-100 text-orange-800 border border-orange-300'
-                              : 'bg-pink-50 text-pink-600 border border-pink-200'
-                      }`}
-                    >
-                      {idx === 0 && <Trophy className="h-3.5 w-3.5 text-amber-600" />}
-                      {rankLabel}
-                    </span>
-
-                    <a
-                      href={clip.tiktokUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-pink-200 bg-white px-2.5 py-1 text-[11px] font-bold text-pink-600 hover:bg-pink-50"
-                    >
-                      TikTok <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-
-                  {/* Embedded TikTok Preview Player (Lazy-loaded) */}
-                  <div className="overflow-hidden rounded-2xl border border-pink-200 bg-pink-50/70">
-                    {clip.videoId ? (
-                      <iframe
-                        src={`https://www.tiktok.com/embed/v2/${clip.videoId}`}
-                        title={clip.title}
-                        loading="lazy"
-                        allow="encrypted-media; picture-in-picture"
-                        allowFullScreen
-                        className="h-[460px] w-full bg-white"
-                      />
-                    ) : (
-                      <div className="flex h-[240px] flex-col items-center justify-center gap-3 p-6 text-center">
-                        <Clapperboard className="h-10 w-10 text-pink-400" />
-                        <p className="text-xs text-meekor-ink/70">
-                          ลิงก์สั้นไม่สามารถฝังพรีวิวได้ กดปุ่มด้านล่างเพื่อเปิดดูใน TikTok
-                        </p>
-                        <a
-                          href={clip.tiktokUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-bold text-white"
-                        >
-                          เปิดดูคลิปใน TikTok ↗
-                        </a>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Title, Caption & Live Vote Button */}
-                  <div className="mt-4 space-y-3">
-                    <div>
-                      <h2 className="text-base font-bold text-meekor-ink">{clip.title}</h2>
-                      {clip.caption && (
-                        <p className="mt-1 text-xs text-meekor-ink/70">{clip.caption}</p>
-                      )}
-                      {clip.uploadedBy && (
-                        <p className="mt-1 text-[11px] text-pink-500/80">
-                          อัปโหลดโดย: {clip.uploadedBy}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-pink-100 pt-3">
-                      <span className="text-xs font-semibold text-pink-500">
-                        คะแนนโหวตทั้งหมด
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!guest || Boolean(likingIds[clip.id])}
-                        onClick={() => handleLike(clip.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-bold transition active:scale-95 ${
-                          isLiked
-                            ? 'border-pink-400 bg-pink-100 text-pink-700'
-                            : 'border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                return (
+                  <article
+                    key={clip.id}
+                    className={`glass-card flex flex-col justify-between overflow-hidden rounded-3xl p-4 transition ${
+                      idx === 0 ? 'neon-border ring-2 ring-amber-300/80' : ''
+                    }`}
+                  >
+                    {/* Top Rank Header */}
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black shadow-sm ${
+                          idx === 0
+                            ? 'bg-gradient-to-r from-amber-200 to-yellow-100 text-amber-900 border border-amber-400'
+                            : idx === 1
+                              ? 'bg-slate-100 text-slate-700 border border-slate-300'
+                              : idx === 2
+                                ? 'bg-orange-100 text-orange-800 border border-orange-300'
+                                : 'bg-pink-50 text-pink-600 border border-pink-200'
                         }`}
                       >
-                        <Heart
-                          className={`h-3.5 w-3.5 ${isLiked ? 'fill-pink-500 text-pink-500' : ''}`}
-                        />
-                        {clip.likesCount.toLocaleString()}
-                      </button>
+                        {idx === 0 && <Trophy className="h-3.5 w-3.5 text-amber-600" />}
+                        {rankLabel}
+                      </span>
+
+                      <a
+                        href={clip.tiktokUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-pink-200 bg-white px-2.5 py-1 text-[11px] font-bold text-pink-600 hover:bg-pink-50"
+                      >
+                        TikTok <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </section>
+
+                    {/* Embedded TikTok Preview Player (Lazy-loaded) */}
+                    <div className="overflow-hidden rounded-2xl border border-pink-200 bg-pink-50/70">
+                      {clip.videoId ? (
+                        <iframe
+                          src={`https://www.tiktok.com/embed/v2/${clip.videoId}`}
+                          title={clip.title}
+                          loading="lazy"
+                          allow="encrypted-media; picture-in-picture"
+                          allowFullScreen
+                          className="h-[460px] w-full bg-white"
+                        />
+                      ) : (
+                        <div className="flex h-[240px] flex-col items-center justify-center gap-3 p-6 text-center">
+                          <Clapperboard className="h-10 w-10 text-pink-400" />
+                          <p className="text-xs text-meekor-ink/70">
+                            ลิงก์สั้นไม่สามารถฝังพรีวิวได้ กดปุ่มด้านล่างเพื่อเปิดดูใน TikTok
+                          </p>
+                          <a
+                            href={clip.tiktokUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-bold text-white"
+                          >
+                            เปิดดูคลิปใน TikTok ↗
+                          </a>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Title, Caption & Live Vote Button */}
+                    <div className="mt-4 space-y-3">
+                      <div>
+                        <h2 className="text-base font-bold text-meekor-ink">{clip.title}</h2>
+                        {clip.caption && (
+                          <p className="mt-1 text-xs text-meekor-ink/70">{clip.caption}</p>
+                        )}
+                        {clip.uploadedBy && (
+                          <p className="mt-1 text-[11px] text-pink-500/80">
+                            อัปโหลดโดย: {clip.uploadedBy}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-pink-100 pt-3">
+                        <span className="text-xs font-semibold text-pink-500">
+                          คะแนนโหวตทั้งหมด
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!guest || Boolean(likingIds[clip.id])}
+                          onClick={() => handleLike(clip.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-bold transition active:scale-95 ${
+                            isLiked
+                              ? 'border-pink-400 bg-pink-100 text-pink-700'
+                              : 'border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                          }`}
+                        >
+                          <Heart
+                            className={`h-3.5 w-3.5 ${isLiked ? 'fill-pink-500 text-pink-500' : ''}`}
+                          />
+                          {clip.likesCount.toLocaleString()}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+
+            {/* Pagination Bar (only shows when > 9 clips) */}
+            {totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => goToPage(safePage - 1)}
+                  className="rounded-full border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+                >
+                  ← ก่อนหน้า
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => goToPage(p)}
+                    className={`h-9 min-w-[36px] rounded-full px-3 text-xs font-extrabold transition ${
+                      p === safePage
+                        ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-neon-pink'
+                        : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => goToPage(safePage + 1)}
+                  className="rounded-full border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+                >
+                  ถัดไป →
+                </button>
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>

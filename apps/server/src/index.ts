@@ -44,12 +44,29 @@ const quizEngine = new QuizEngine(io, store);
 
 let onlineUsers = 0;
 let onlineBroadcastDirty = false;
+let galleryBroadcastDirty = false;
+let clipsBroadcastDirty = false;
 let lastReactionBroadcastAt = 0;
+const announcedCardSecrets = new Set<string>();
+
 setInterval(() => {
-  if (!onlineBroadcastDirty) return;
-  onlineBroadcastDirty = false;
-  io.emit('site:onlineCount', { count: onlineUsers });
+  if (onlineBroadcastDirty) {
+    onlineBroadcastDirty = false;
+    io.emit('site:onlineCount', { count: onlineUsers });
+  }
 }, 1000);
+
+// Coalesce high-frequency vote updates (max 2 broadcasts/sec across 1,500+ viewers)
+setInterval(() => {
+  if (galleryBroadcastDirty) {
+    galleryBroadcastDirty = false;
+    io.emit('gallery:updated', store.listGalleryPhotos(false));
+  }
+  if (clipsBroadcastDirty) {
+    clipsBroadcastDirty = false;
+    io.emit('clips:updated', store.listClips(false));
+  }
+}, 500);
 
 // ==========================================
 // Socket.IO Realtime Handlers
@@ -148,6 +165,8 @@ io.on('connection', (socket) => {
 
   socket.on('jackpot:cardSecret', () => {
     if (!guest || guest.isBanned) return;
+    if (announcedCardSecrets.has(guest.id)) return;
+    announcedCardSecrets.add(guest.id);
     io.emit('jackpot:announce', {
       authorName: guest.displayName,
       source: 'card',
@@ -796,7 +815,7 @@ app.post('/api/gallery/:id/like', async (req, reply) => {
   const { id } = req.params as { id: string };
   const result = store.toggleLikeGalleryPhoto(id, guest.id);
   if (!result) return reply.code(404).send({ error: 'Photo not found' });
-  io.emit('gallery:updated', store.listGalleryPhotos(false));
+  galleryBroadcastDirty = true;
   return result.item;
 });
 
@@ -1028,7 +1047,7 @@ app.post('/api/clips/:id/like', async (req, reply) => {
   const { id } = req.params as { id: string };
   const result = store.toggleLikeClip(id, guest.id);
   if (!result) return reply.code(404).send({ error: 'Clip not found' });
-  io.emit('clips:updated', store.listClips(false));
+  clipsBroadcastDirty = true;
   return result.item;
 });
 
@@ -1091,6 +1110,7 @@ app.get('/api/admin/pending-counts', { preHandler: requireAdmin }, async () => {
 // ---- Super Admin Only: Pre-Live Cleanup Endpoints ----
 app.delete('/api/admin/reset/guests', { preHandler: requireSuperAdmin }, async () => {
   const summary = store.clearGuestsAndQuizResults();
+  announcedCardSecrets.clear();
   io.emit('guests:cleared');
   return { ok: true, ...summary };
 });
@@ -1101,6 +1121,7 @@ app.delete('/api/admin/reset/bots', { preHandler: requireSuperAdmin }, async () 
 
 app.delete('/api/admin/reset/activity', { preHandler: requireSuperAdmin }, async () => {
   const summary = store.clearAllActivityForPreLive();
+  announcedCardSecrets.clear();
   io.emit('guests:cleared');
   io.emit('wall:updated', []);
   io.emit('doodle:updated', []);

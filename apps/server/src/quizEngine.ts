@@ -18,6 +18,7 @@ interface PlayerRuntime {
   lastScoreDelta: number;
   lastCorrect: boolean | null;
   selectedOption: number | null;
+  cachedRank: number | null;
 }
 
 export class QuizEngine {
@@ -145,9 +146,6 @@ export class QuizEngine {
       };
     }
 
-    const sorted = this.computeSortedPlayers();
-    const rankIdx = sorted.findIndex((p) => p.guestId === guestId);
-
     return {
       joined: true,
       hasAnswered: this.answeredSet.has(guestId),
@@ -155,7 +153,7 @@ export class QuizEngine {
       lastScoreDelta: player.lastScoreDelta,
       lastCorrect: player.lastCorrect,
       totalScore: player.score,
-      rank: rankIdx >= 0 ? rankIdx + 1 : null,
+      rank: player.cachedRank,
       streak: player.streak,
       totalPlayers: this.players.size
     };
@@ -169,6 +167,7 @@ export class QuizEngine {
     const sorted = this.computeSortedPlayers();
     const totalPlayers = sorted.length;
     sorted.forEach((player, idx) => {
+      player.cachedRank = idx + 1;
       this.io.to(`guest:${player.guestId}`).emit('quiz:playerStatus', {
         joined: true,
         hasAnswered: this.answeredSet.has(player.guestId),
@@ -176,7 +175,7 @@ export class QuizEngine {
         lastScoreDelta: player.lastScoreDelta,
         lastCorrect: player.lastCorrect,
         totalScore: player.score,
-        rank: idx + 1,
+        rank: player.cachedRank,
         streak: player.streak,
         totalPlayers
       } satisfies PlayerQuizStatus);
@@ -390,7 +389,8 @@ export class QuizEngine {
         correctCount: 0,
         lastScoreDelta: 0,
         lastCorrect: null,
-        selectedOption: null
+        selectedOption: null,
+        cachedRank: null
       });
       this.statsDirty = true;
     } else if (this.phase === 'LOBBY') {

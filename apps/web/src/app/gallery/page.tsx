@@ -60,6 +60,9 @@ export default function MemeGalleryPage() {
         guestToken: guest.sessionToken
       });
       setLikedIds((prev) => ({ ...prev, [id]: Boolean(updated.likedByMe) }));
+      setPhotos((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, likesCount: updated.likesCount } : p))
+      );
     } catch {
       // ignore
     } finally {

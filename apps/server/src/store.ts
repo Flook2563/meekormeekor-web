@@ -283,11 +283,23 @@ function createSeedData(): PersistedData {
 
 export class AppStore {
   private data: PersistedData;
+  private guestsByToken = new Map<string, GuestProfile>();
+  private guestsById = new Map<string, GuestProfile>();
   private rateLimits = new Map<string, number>();
   private saveTimer: NodeJS.Timeout | null = null;
 
   constructor() {
     this.data = this.load();
+    this.rebuildGuestIndexes();
+  }
+
+  private rebuildGuestIndexes(): void {
+    this.guestsByToken.clear();
+    this.guestsById.clear();
+    for (const g of this.data.guests) {
+      this.guestsByToken.set(g.sessionToken, g);
+      this.guestsById.set(g.id, g);
+    }
   }
 
   async init(): Promise<void> {
@@ -315,6 +327,7 @@ export class AppStore {
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
           quizFinalResults: parsed.quizFinalResults ?? {}
         };
+        this.rebuildGuestIndexes();
         console.log('🐘 [PostgreSQL] Hydrated state from database');
       } else {
         await this.persistToPostgres(this.data);
@@ -383,7 +396,7 @@ export class AppStore {
       } catch (err) {
         console.error('[Store] Failed to persist JSON:', err);
       }
-    }, 500);
+    }, 2000);
   }
 
   // ---- Rate Limit ----
@@ -400,7 +413,7 @@ export class AppStore {
   // ---- Guests ----
   upsertGuest(displayName: string, sessionToken?: string): GuestProfile {
     if (sessionToken) {
-      const existing = this.data.guests.find((g) => g.sessionToken === sessionToken);
+      const existing = this.guestsByToken.get(sessionToken);
       if (existing) {
         existing.displayName = displayName;
         this.scheduleSave();
@@ -415,20 +428,22 @@ export class AppStore {
       createdAt: new Date().toISOString()
     };
     this.data.guests.push(guest);
+    this.guestsByToken.set(guest.sessionToken, guest);
+    this.guestsById.set(guest.id, guest);
     this.scheduleSave();
     return guest;
   }
 
   getGuestByToken(sessionToken: string): GuestProfile | undefined {
-    return this.data.guests.find((g) => g.sessionToken === sessionToken);
+    return this.guestsByToken.get(sessionToken);
   }
 
   getGuestById(guestId: string): GuestProfile | undefined {
-    return this.data.guests.find((g) => g.id === guestId);
+    return this.guestsById.get(guestId);
   }
 
   banGuest(guestId: string, isBanned: boolean): GuestProfile | undefined {
-    const guest = this.data.guests.find((g) => g.id === guestId);
+    const guest = this.guestsById.get(guestId);
     if (!guest) return undefined;
     guest.isBanned = isBanned;
     this.scheduleSave();
@@ -1059,6 +1074,7 @@ export class AppStore {
   clearGuestsAndQuizResults(): { removedGuests: number } {
     const removedGuests = this.data.guests.length;
     this.data.guests = [];
+    this.rebuildGuestIndexes();
     this.data.quizFinalResults = {};
     this.scheduleSave();
     return { removedGuests };
@@ -1069,6 +1085,7 @@ export class AppStore {
       this.data.guests.filter((g) => g.displayName.startsWith('LookMee_Bot_')).map((g) => g.id)
     );
     this.data.guests = this.data.guests.filter((g) => !botIds.has(g.id));
+    this.rebuildGuestIndexes();
     for (const qId of Object.keys(this.data.quizFinalResults)) {
       for (const bId of botIds) {
         delete this.data.quizFinalResults[qId][bId];
@@ -1095,6 +1112,7 @@ export class AppStore {
       resetClipLikes: this.data.clips.length
     };
     this.data.guests = [];
+    this.rebuildGuestIndexes();
     this.data.wallMessages = [];
     this.data.doodles = [];
     this.data.qaResponses = [];

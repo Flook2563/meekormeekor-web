@@ -64,6 +64,9 @@ export default function ClipsOfTheYearPage() {
         guestToken: guest.sessionToken
       });
       setLikedIds((prev) => ({ ...prev, [id]: Boolean(updated.likedByMe) }));
+      setClips((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, likesCount: updated.likesCount } : c))
+      );
     } catch {
       // ignore
     } finally {

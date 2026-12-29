@@ -37,14 +37,18 @@ export default function ClipsOfTheYearPage() {
     missing.forEach(async (clip) => {
       try {
         const cleanUrl = clip.tiktokUrl.split('?')[0];
-        const target = clip.videoId
-          ? `https://www.tiktok.com/@tiktok/video/${clip.videoId}`
-          : cleanUrl;
-        const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(target)}`);
-        if (!res.ok) return;
-        const data = (await res.json()) as { thumbnail_url?: string };
-        if (!cancelled && data.thumbnail_url) {
-          setFallbackThumbs((prev) => ({ ...prev, [clip.id]: data.thumbnail_url! }));
+        const candidates = [cleanUrl];
+        if (clip.videoId && !cleanUrl.includes('/video/')) {
+          candidates.push(`https://www.tiktok.com/@tiktok/video/${clip.videoId}`);
+        }
+        for (const target of candidates) {
+          const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(target)}`);
+          if (!res.ok) continue;
+          const data = (await res.json()) as { thumbnail_url?: string };
+          if (!cancelled && data.thumbnail_url) {
+            setFallbackThumbs((prev) => ({ ...prev, [clip.id]: data.thumbnail_url! }));
+            return;
+          }
         }
       } catch {
         // ignore

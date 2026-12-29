@@ -896,6 +896,33 @@ async function resolveTikTokMeta(rawUrl: string): Promise<{
   if (!remoteThumb && videoId) {
     remoteThumb = await fetchTikTokOembedThumb(`https://www.tiktok.com/@tiktok/video/${videoId}`);
   }
+  // Fallback: extract cover URL from TikTok embed page HTML if oEmbed fails on datacenter IP
+  if (!remoteThumb && videoId) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      const embedRes = await fetch(`https://www.tiktok.com/embed/v2/${videoId}`, {
+        signal: ctrl.signal,
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+        }
+      });
+      clearTimeout(t);
+      if (embedRes.ok) {
+        const html = await embedRes.text();
+        const m =
+          html.match(/"originCover":"(https:[^"]+)"/) ||
+          html.match(/"cover":"(https:[^"]+)"/) ||
+          html.match(/<meta[^>]+property="og:image"[^>]+content="(https:[^"]+)"/);
+        if (m?.[1]) {
+          remoteThumb = m[1].replace(/\\u002F/g, '/').replace(/\\u0026/g, '&');
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
 
   let thumbnailUrl: string | null = null;
   if (remoteThumb) {

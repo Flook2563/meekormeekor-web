@@ -368,13 +368,19 @@ app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, re
       | 'RESET';
     quizId?: string;
     pinEnabled?: boolean;
+    shuffleQuestions?: boolean;
+    shuffleOptions?: boolean;
     extraSec?: number;
   };
 
   let res: { ok: boolean; error?: string } = { ok: true };
   switch (body.action) {
     case 'OPEN_LOBBY':
-      res = quizEngine.openLobby(body.quizId ?? '', Boolean(body.pinEnabled));
+      res = quizEngine.openLobby(body.quizId ?? '', {
+        pinEnabled: Boolean(body.pinEnabled),
+        shuffleQuestions: Boolean(body.shuffleQuestions),
+        shuffleOptions: Boolean(body.shuffleOptions)
+      });
       break;
     case 'TOGGLE_PIN':
       quizEngine.togglePin(Boolean(body.pinEnabled));

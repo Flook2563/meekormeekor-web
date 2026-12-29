@@ -18,7 +18,10 @@ import {
   Pencil,
   ImagePlus,
   Clock,
-  X
+  X,
+  Shuffle,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import type { LiveQuizStatePublic, Quiz } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
@@ -55,6 +58,8 @@ export default function AdminQuizPage() {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [liveState, setLiveState] = useState<LiveQuizStatePublic | null>(null);
   const [pinEnabled, setPinEnabled] = useState(false);
+  const [shuffleQuestions, setShuffleQuestions] = useState(false);
+  const [shuffleOptions, setShuffleOptions] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
 
   // Quiz Builder / Editor state
@@ -105,7 +110,13 @@ export default function AdminQuizPage() {
       | 'LEADERBOARD'
       | 'FINISH'
       | 'RESET',
-    extra: { quizId?: string; pinEnabled?: boolean; extraSec?: number } = {}
+    extra: {
+      quizId?: string;
+      pinEnabled?: boolean;
+      shuffleQuestions?: boolean;
+      shuffleOptions?: boolean;
+      extraSec?: number;
+    } = {}
   ) {
     if (!adminToken) return;
     setStatusMsg('');
@@ -289,24 +300,52 @@ export default function AdminQuizPage() {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                const next = !pinEnabled;
-                setPinEnabled(next);
-                if (liveState && liveState.phase !== 'IDLE') {
-                  sendControl('TOGGLE_PIN', { pinEnabled: next });
-                }
-              }}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-                pinEnabled
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                  : 'border-pink-200 bg-white text-meekor-ink/70'
-              }`}
-            >
-              {pinEnabled ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
-              Room PIN: {pinEnabled ? 'เปิดใช้งาน' : 'ปิด (1-Click Join)'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShuffleQuestions((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  shuffleQuestions
+                    ? 'border-pink-400 bg-pink-100 text-pink-700'
+                    : 'border-pink-200 bg-white text-meekor-ink/70'
+                }`}
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                สลับข้อคำถาม: {shuffleQuestions ? 'ON' : 'OFF'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShuffleOptions((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  shuffleOptions
+                    ? 'border-purple-400 bg-purple-100 text-purple-700'
+                    : 'border-pink-200 bg-white text-meekor-ink/70'
+                }`}
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                สลับตัวเลือก A-D: {shuffleOptions ? 'ON' : 'OFF'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !pinEnabled;
+                  setPinEnabled(next);
+                  if (liveState && liveState.phase !== 'IDLE') {
+                    sendControl('TOGGLE_PIN', { pinEnabled: next });
+                  }
+                }}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                  pinEnabled
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                    : 'border-pink-200 bg-white text-meekor-ink/70'
+                }`}
+              >
+                {pinEnabled ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+                Room PIN: {pinEnabled ? 'เปิดใช้งาน' : 'ปิด (1-Click Join)'}
+              </button>
+            </div>
           </div>
 
           {statusMsg && <p className="text-xs font-semibold text-rose-500">{statusMsg}</p>}
@@ -420,15 +459,43 @@ export default function AdminQuizPage() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-pink-600">ข้อที่ {qIdx + 1}</span>
-                      {questions.length > 1 && (
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== qIdx))}
-                          className="text-xs font-semibold text-rose-500 hover:underline"
+                          disabled={qIdx === 0}
+                          onClick={() => {
+                            const copy = [...questions];
+                            [copy[qIdx - 1], copy[qIdx]] = [copy[qIdx], copy[qIdx - 1]];
+                            setQuestions(copy);
+                          }}
+                          title="เลื่อนขึ้น"
+                          className="rounded-lg border border-pink-200 bg-white p-1 text-pink-600 hover:bg-pink-50 disabled:opacity-30"
                         >
-                          ลบข้อนี้
+                          <ArrowUp className="h-3.5 w-3.5" />
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          disabled={qIdx === questions.length - 1}
+                          onClick={() => {
+                            const copy = [...questions];
+                            [copy[qIdx], copy[qIdx + 1]] = [copy[qIdx + 1], copy[qIdx]];
+                            setQuestions(copy);
+                          }}
+                          title="เลื่อนลง"
+                          className="rounded-lg border border-pink-200 bg-white p-1 text-pink-600 hover:bg-pink-50 disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        {questions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== qIdx))}
+                            className="ml-1 text-xs font-semibold text-rose-500 hover:underline"
+                          >
+                            ลบข้อนี้
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <input
@@ -584,7 +651,14 @@ export default function AdminQuizPage() {
                 <div className="mt-4 flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => sendControl('OPEN_LOBBY', { quizId: quiz.id, pinEnabled })}
+                    onClick={() =>
+                      sendControl('OPEN_LOBBY', {
+                        quizId: quiz.id,
+                        pinEnabled,
+                        shuffleQuestions,
+                        shuffleOptions
+                      })
+                    }
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-600"
                   >
                     <Play className="h-3.5 w-3.5" /> เปิดห้อง Lobby

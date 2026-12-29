@@ -184,16 +184,48 @@ export class QuizEngine {
   }
 
   // ---- Admin Controls ----
-  openLobby(quizId: string, pinEnabled: boolean): { ok: boolean; error?: string } {
+  openLobby(
+    quizId: string,
+    options: { pinEnabled: boolean; shuffleQuestions?: boolean; shuffleOptions?: boolean }
+  ): { ok: boolean; error?: string } {
     const quiz = this.store.getQuiz(quizId);
     if (!quiz) return { ok: false, error: 'ไม่พบชุดคำถามที่เลือก' };
     if (quiz.questions.length === 0) return { ok: false, error: 'ชุดคำถามนี้ยังไม่มีข้อคำถาม' };
 
+    // Deep-clone questions so shuffling never mutates the saved quiz in DB
+    let runtimeQuestions = quiz.questions.map((q) => ({
+      ...q,
+      options: [...q.options]
+    }));
+
+    if (options.shuffleQuestions) {
+      for (let i = runtimeQuestions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [runtimeQuestions[i], runtimeQuestions[j]] = [runtimeQuestions[j], runtimeQuestions[i]];
+      }
+      runtimeQuestions = runtimeQuestions.map((q, idx) => ({ ...q, orderIndex: idx }));
+    }
+
+    if (options.shuffleOptions) {
+      runtimeQuestions = runtimeQuestions.map((q) => {
+        const indexed = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex }));
+        for (let i = indexed.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+        }
+        return {
+          ...q,
+          options: indexed.map((x) => x.text),
+          correctIndex: indexed.findIndex((x) => x.isCorrect)
+        };
+      });
+    }
+
     this.clearQuestionTimer();
-    this.activeQuiz = quiz;
+    this.activeQuiz = { ...quiz, questions: runtimeQuestions };
     this.phase = 'LOBBY';
-    this.pinEnabled = pinEnabled;
-    this.roomPin = pinEnabled ? this.generatePin() : null;
+    this.pinEnabled = options.pinEnabled;
+    this.roomPin = options.pinEnabled ? this.generatePin() : null;
     this.questionIndex = -1;
     this.questionStartedAt = null;
     this.questionEndsAt = null;

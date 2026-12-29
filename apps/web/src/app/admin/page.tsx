@@ -166,7 +166,7 @@ export default function AdminOverviewPage() {
         setCleanupMsg(`ล้างรายชื่อ Guest และคะแนน Quiz ทดสอบออกแล้ว ${res.removedGuests ?? 0} รายชื่อ ✅`);
       } else {
         setCleanupMsg(
-          `เคลียร์ก่อนเปิดไลฟ์เรียบร้อย! (Guest ${res.removedGuests ?? 0}, Wall ${res.removedWall ?? 0}, วาดรูป ${res.removedDoodles ?? 0}, คำตอบ Q&A ${res.removedQAResponses ?? 0}) ✅`
+          `เคลียร์ก่อนเปิดไลฟ์เรียบร้อย! (Guest ${res.removedGuests ?? 0}, Wall ${res.removedWall ?? 0}, วาดรูป ${res.removedDoodles ?? 0}, คำตอบ Q&A ${res.removedQAResponses ?? 0}, รีเซ็ตยอดหัวใจภาพ ${res.resetGalleryLikes ?? 0} รูป & คลิป ${res.resetClipLikes ?? 0} คลิป) ✅`
         );
       }
     } catch (err) {
@@ -528,8 +528,8 @@ export default function AdminOverviewPage() {
                     🧹 ล้างข้อมูลทดสอบก่อนเปิดไลฟ์ (Super Admin เท่านั้น)
                   </h2>
                   <p className="mt-1 text-xs text-meekor-ink/70">
-                    ใช้เคลียร์ชื่อ Display ที่ลองเทส (`Flook`, บอท ฯลฯ) ไม่ให้ไปโผล่ในวงล้อสุ่มผู้โชคดี —{' '}
-                    <strong>ไม่ลบชุดคำถาม Quiz, ข้อมูล Relationship, รูปแกลเลอรี, คำทำนายกาชา และการตั้งค่า</strong>
+                    ใช้เคลียร์ชื่อ Display ที่ลองเทส (`Flook`, บอท ฯลฯ) และรีเซ็ตยอดหัวใจภาพ/คลิปเป็น 0 ก่อนเริ่มไลฟ์ —{' '}
+                    <strong>ไม่ลบชุดคำถาม Quiz, ข้อมูล Relationship, รูปแกลเลอรี, คลิป TikTok, คำทำนายกาชา และการตั้งค่า</strong>
                   </p>
                 </div>
 
@@ -571,7 +571,7 @@ export default function AdminOverviewPage() {
                     onClick={() =>
                       runSuperCleanup(
                         '/api/admin/reset/activity',
-                        'ยืนยันล้างข้อมูลกิจกรรมทดสอบทั้งหมด (Guest + Wall + วาดรูป + คำตอบ Q&A + คะแนน Quiz)? ชุดคำถาม/Relationship/แกลเลอรีจะยังอยู่ครบ'
+                        'ยืนยันล้างข้อมูลกิจกรรมทดสอบทั้งหมด (Guest + Wall + วาดรูป + คำตอบ Q&A + คะแนน Quiz + รีเซ็ตยอดหัวใจภาพ/คลิปเป็น 0)? ภาพ/คลิป/ชุดคำถาม/Relationship จะยังอยู่ครบไม่โดนลบ'
                       )
                     }
                     className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-600"

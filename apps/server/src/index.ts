@@ -1102,6 +1102,8 @@ app.delete('/api/admin/reset/activity', { preHandler: requireSuperAdmin }, async
   io.emit('wall:updated', []);
   io.emit('doodle:updated', []);
   io.emit('qa:updated', store.listQAPrompts(false));
+  io.emit('gallery:updated', store.listGalleryPhotos(false));
+  io.emit('clips:updated', store.listClips(false));
   return { ok: true, ...summary };
 });
 

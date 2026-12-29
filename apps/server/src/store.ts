@@ -1083,18 +1083,34 @@ export class AppStore {
     removedWall: number;
     removedDoodles: number;
     removedQAResponses: number;
+    resetGalleryLikes: number;
+    resetClipLikes: number;
   } {
     const summary = {
       removedGuests: this.data.guests.length,
       removedWall: this.data.wallMessages.length,
       removedDoodles: this.data.doodles.length,
-      removedQAResponses: this.data.qaResponses.length
+      removedQAResponses: this.data.qaResponses.length,
+      resetGalleryLikes: this.data.galleryPhotos.length,
+      resetClipLikes: this.data.clips.length
     };
     this.data.guests = [];
     this.data.wallMessages = [];
     this.data.doodles = [];
     this.data.qaResponses = [];
     this.data.quizFinalResults = {};
+    // Reset test vote counts on photos, clips & recap without deleting uploaded items
+    for (const p of this.data.galleryPhotos) {
+      p.likesCount = 0;
+      p.likedBy = [];
+    }
+    for (const c of this.data.clips) {
+      c.likesCount = 0;
+      c.likedBy = [];
+    }
+    for (const r of this.data.recapItems) {
+      r.likesCount = 0;
+    }
     this.scheduleSave();
     return summary;
   }

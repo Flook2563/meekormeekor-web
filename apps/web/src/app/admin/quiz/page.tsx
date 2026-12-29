@@ -21,8 +21,12 @@ import {
   X,
   Shuffle,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Download,
+  Upload,
+  FileSpreadsheet
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import type { LiveQuizStatePublic, Quiz } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
@@ -51,6 +55,97 @@ function emptyQuestion(): DraftQuestion {
 function resolveImg(url?: string | null) {
   if (!url) return '';
   return url.startsWith('/api/') ? `${API_URL}${url}` : url;
+}
+
+const CSV_HEADERS = [
+  'quizTitle',
+  'quizDescription',
+  'questionText',
+  'optionA',
+  'optionB',
+  'optionC',
+  'optionD',
+  'correctOption',
+  'timeLimitSec',
+  'basePoints',
+  'imageUrl'
+] as const;
+
+function parseCsvRows(text: string): string[][] {
+  const clean = text.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (clean[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      if (clean[i + 1] === '\n') i++;
+      row.push(field);
+      field = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else if (ch === '\n') {
+      row.push(field);
+      field = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    if (row.some((c) => c.trim() !== '')) rows.push(row);
+  }
+  return rows;
+}
+
+function triggerXlsxDownload(filename: string, rows: Array<Array<string | number>>) {
+  const aoa: Array<Array<string | number>> = [[...CSV_HEADERS], ...rows];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [
+    { wch: 28 },
+    { wch: 32 },
+    { wch: 42 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 14 },
+    { wch: 13 },
+    { wch: 12 },
+    { wch: 28 }
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Quiz');
+  XLSX.writeFile(wb, filename);
+}
+
+function parseCorrectIndex(raw: string): number {
+  const v = raw.trim().toUpperCase();
+  if (v === 'A' || v === '1' || v === '0') return 0;
+  if (v === 'B' || v === '2') return 1;
+  if (v === 'C' || v === '3') return 2;
+  if (v === 'D' || v === '4') return 3;
+  return 0;
 }
 
 export default function AdminQuizPage() {
@@ -230,6 +325,164 @@ export default function AdminQuizPage() {
     await loadQuizzes();
   }
 
+  function handleExportQuizSheet(quiz: Quiz) {
+    const letters = ['A', 'B', 'C', 'D'];
+    const rows = quiz.questions.map((q) => [
+      quiz.title,
+      quiz.description || '',
+      q.questionText,
+      q.options[0] ?? '',
+      q.options[1] ?? '',
+      q.options[2] ?? '',
+      q.options[3] ?? '',
+      letters[q.correctIndex] ?? 'A',
+      q.timeLimitSec,
+      q.basePoints,
+      q.imageUrl ?? ''
+    ]);
+    const safeName = quiz.title.replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 40) || 'quiz';
+    triggerXlsxDownload(`${safeName}.xlsx`, rows);
+  }
+
+  function handleDownloadTemplateSheet() {
+    triggerXlsxDownload('meekor-quiz-template.xlsx', [
+      [
+        'MeekorMeekor Fan Quiz 2026',
+        'ชุดคำถามตัวอย่าง (แก้ใน Excel หรือ Google Sheets แล้วนำเข้าได้เลย)',
+        'สตรีมเมอร์ MeekorMeekor มีชื่อเล่นว่าอะไร?',
+        'ไมเนอร์',
+        'ลูกหมี',
+        'เป็ด',
+        'หมีขอ',
+        'B',
+        15,
+        500,
+        ''
+      ],
+      [
+        'MeekorMeekor Fan Quiz 2026',
+        'ชุดคำถามตัวอย่าง (แก้ใน Excel หรือ Google Sheets แล้วนำเข้าได้เลย)',
+        'ชื่อตัวละครที่เล่นใน Runtown คือข้อใด?',
+        'Minor Ekchaweng',
+        'Minor Swikyfatz',
+        'Meekor Ekchaweng',
+        'Minor Sleepfatz',
+        'A',
+        15,
+        500,
+        ''
+      ]
+    ]);
+  }
+
+  async function handleImportQuizSheet(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !adminToken) return;
+    setStatusMsg('');
+    try {
+      let rows: string[][] = [];
+      if (/\.csv$/i.test(file.name)) {
+        const text = await file.text();
+        rows = parseCsvRows(text);
+      } else {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const firstSheet = wb.SheetNames[0];
+        if (!firstSheet) {
+          setStatusMsg('ไม่พบชีทในไฟล์ Excel');
+          return;
+        }
+        const raw = XLSX.utils.sheet_to_json<Array<string | number>>(wb.Sheets[firstSheet], {
+          header: 1,
+          defval: ''
+        });
+        rows = raw
+          .map((r) => r.map((cell) => String(cell ?? '')))
+          .filter((r) => r.some((c) => c.trim() !== ''));
+      }
+
+      if (rows.length < 2) {
+        setStatusMsg('ไฟล์ไม่มีข้อมูลคำถาม (ต้องมีแถวหัวตาราง + อย่างน้อย 1 ข้อ)');
+        return;
+      }
+
+      const header = rows[0].map((h) => h.trim().toLowerCase());
+      const col = (name: string, fallbackIdx: number) => {
+        const idx = header.indexOf(name.toLowerCase());
+        return idx >= 0 ? idx : fallbackIdx;
+      };
+
+      const iTitle = col('quizTitle', 0);
+      const iDesc = col('quizDescription', 1);
+      const iQ = col('questionText', 2);
+      const iA = col('optionA', 3);
+      const iB = col('optionB', 4);
+      const iC = col('optionC', 5);
+      const iD = col('optionD', 6);
+      const iCorrect = col('correctOption', 7);
+      const iTime = col('timeLimitSec', 8);
+      const iPoints = col('basePoints', 9);
+      const iImg = col('imageUrl', 10);
+
+      const dataRows = rows.slice(1);
+      const importedTitle =
+        dataRows[0]?.[iTitle]?.trim() ||
+        file.name.replace(/\.(xlsx|xls|csv)$/i, '') ||
+        'Imported Quiz';
+      const importedDesc = dataRows[0]?.[iDesc]?.trim() || '';
+
+      const importedQuestions: DraftQuestion[] = dataRows
+        .map<DraftQuestion | null>((r) => {
+          const questionText = (r[iQ] ?? '').trim();
+          if (!questionText) return null;
+          const timeNum = Number(r[iTime]);
+          const pointsNum = Number(r[iPoints]);
+          const imageUrl = (r[iImg] ?? '').trim() || null;
+          return {
+            questionText,
+            imageUrl,
+            options: [
+              (r[iA] ?? '').trim() || 'ตัวเลือก A',
+              (r[iB] ?? '').trim() || 'ตัวเลือก B',
+              (r[iC] ?? '').trim() || 'ตัวเลือก C',
+              (r[iD] ?? '').trim() || 'ตัวเลือก D'
+            ] as [string, string, string, string],
+            correctIndex: parseCorrectIndex(r[iCorrect] ?? 'A'),
+            timeLimitSec:
+              Number.isFinite(timeNum) && timeNum >= 5 && timeNum <= 120 ? timeNum : 20,
+            basePoints:
+              Number.isFinite(pointsNum) && pointsNum >= 100 && pointsNum <= 2000
+                ? pointsNum
+                : 500
+          };
+        })
+        .filter((x): x is DraftQuestion => x !== null);
+
+      if (importedQuestions.length === 0) {
+        setStatusMsg('ไม่พบข้อคำถามที่ถูกต้องในไฟล์');
+        return;
+      }
+
+      await apiFetch('/api/admin/quizzes', {
+        method: 'POST',
+        adminToken,
+        body: JSON.stringify({
+          title: importedTitle,
+          description: importedDesc,
+          questions: importedQuestions
+        })
+      });
+      await loadQuizzes();
+      setStatusMsg(
+        `นำเข้าชุดคำถาม "${importedTitle}" สำเร็จ (${importedQuestions.length} ข้อ) ✅`
+      );
+    } catch (err) {
+      setStatusMsg((err as Error).message || 'นำเข้าไฟล์ไม่สำเร็จ');
+    } finally {
+      e.target.value = '';
+    }
+  }
+
   if (!adminToken) {
     return (
       <div className="min-h-screen">
@@ -404,15 +657,33 @@ export default function AdminQuizPage() {
 
         {/* Quiz Library */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-meekor-ink">ชุดคำถามทั้งหมด ({quizzes.length})</h2>
-            <button
-              type="button"
-              onClick={() => (showBuilder ? setShowBuilder(false) : openNewBuilder())}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-bold text-white shadow-neon-pink"
-            >
-              <Plus className="h-4 w-4" /> {showBuilder ? 'ปิดฟอร์ม' : 'สร้างชุดคำถามใหม่'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadTemplateSheet}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" /> โหลดไฟล์ตัวอย่าง (.xlsx)
+              </button>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100">
+                <Upload className="h-3.5 w-3.5" /> Import Excel / CSV
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  onChange={handleImportQuizSheet}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => (showBuilder ? setShowBuilder(false) : openNewBuilder())}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-bold text-white shadow-neon-pink"
+              >
+                <Plus className="h-4 w-4" /> {showBuilder ? 'ปิดฟอร์ม' : 'สร้างชุดคำถามใหม่'}
+              </button>
+            </div>
           </div>
 
           {showBuilder && (
@@ -662,6 +933,14 @@ export default function AdminQuizPage() {
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-600"
                   >
                     <Play className="h-3.5 w-3.5" /> เปิดห้อง Lobby
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleExportQuizSheet(quiz)}
+                    title="Export เป็นไฟล์ Excel (.xlsx)"
+                    className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2 text-emerald-700 hover:border-emerald-400 hover:bg-emerald-100"
+                  >
+                    <Download className="h-4 w-4" />
                   </button>
                   <button
                     type="button"

@@ -44,6 +44,7 @@ const quizEngine = new QuizEngine(io, store);
 
 let onlineUsers = 0;
 let onlineBroadcastDirty = false;
+let lastReactionBroadcastAt = 0;
 setInterval(() => {
   if (!onlineBroadcastDirty) return;
   onlineBroadcastDirty = false;
@@ -138,7 +139,11 @@ io.on('connection', (socket) => {
   socket.on('reaction:send', (payload: { emoji: string }) => {
     const allowed = ['💖', '🐻', '🔥', '😂', '✨', '👑', '🎉'];
     if (!allowed.includes(payload?.emoji)) return;
-    io.emit('reaction:burst', { emoji: payload.emoji, ts: Date.now() });
+    const now = Date.now();
+    // Global throttle: max ~8 reactions/sec across all 1,500+ connected viewers
+    if (now - lastReactionBroadcastAt < 120) return;
+    lastReactionBroadcastAt = now;
+    io.emit('reaction:burst', { emoji: payload.emoji, ts: now });
   });
 
   socket.on('disconnect', () => {

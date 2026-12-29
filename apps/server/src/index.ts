@@ -732,7 +732,53 @@ app.delete('/api/admin/gacha/fortunes/:id', { preHandler: requireAdmin }, async 
 });
 
 // ---- Memory & Meme Gallery ----
-app.get('/api/gallery', async () => store.listGalleryPhotos());
+app.get('/api/gallery', async () => store.listGalleryPhotos(false));
+
+app.post('/api/gallery', async (req, reply) => {
+  const settings = store.getSettings();
+  if (!settings.galleryEnabled) return reply.code(403).send({ error: 'แกลเลอรีปิดชั่วคราว' });
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนส่งรูปภาพ' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const rl = await rateLimiter.checkRateLimit(`gallery:${guest.id}`, 20_000);
+  if (!rl.allowed) {
+    return reply.code(429).send({
+      error: `กรุณารออีก ${Math.ceil(rl.retryAfterMs / 1000)} วินาทีก่อนส่งรูปถัดไป`
+    });
+  }
+
+  const schema = z.object({
+    title: z.string().min(1).max(120),
+    caption: z.string().max(240).default(''),
+    dataUrl: z.string().min(100).max(11_500_000)
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'กรุณากรอกชื่อภาพและเลือกไฟล์รูปภาพ (ไม่เกิน 8 MB)' });
+
+  const match = parsed.data.dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/);
+  if (!match) return reply.code(400).send({ error: 'รองรับเฉพาะไฟล์ภาพ PNG / JPG / WebP / GIF เท่านั้น' });
+
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.byteLength > 8 * 1024 * 1024) {
+    return reply.code(400).send({ error: 'ขนาดไฟล์ภาพต้องไม่เกิน 8 MB' });
+  }
+
+  const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+  const filename = `gallery-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
+
+  const created = store.addGalleryPhoto({
+    title: parsed.data.title.trim(),
+    caption: parsed.data.caption.trim(),
+    imageUrl: `/api/uploads/${filename}`,
+    uploadedBy: guest.displayName,
+    status: 'PENDING'
+  });
+  io.to('admin:room').emit('gallery:pending', created);
+  return created;
+});
 
 app.post('/api/gallery/:id/like', async (req, reply) => {
   const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
@@ -742,9 +788,13 @@ app.post('/api/gallery/:id/like', async (req, reply) => {
   const { id } = req.params as { id: string };
   const updated = store.likeGalleryPhoto(id);
   if (!updated) return reply.code(404).send({ error: 'Photo not found' });
-  io.emit('gallery:updated', store.listGalleryPhotos());
+  io.emit('gallery:updated', store.listGalleryPhotos(false));
   return updated;
 });
+
+app.get('/api/admin/gallery', { preHandler: requireAdmin }, async () =>
+  store.listGalleryPhotos(true)
+);
 
 app.post('/api/admin/gallery', { preHandler: requireAdmin }, async (req, reply) => {
   const schema = z.object({
@@ -757,16 +807,28 @@ app.post('/api/admin/gallery', { preHandler: requireAdmin }, async (req, reply) 
   if (!parsed.success) return reply.code(400).send({ error: 'ข้อมูลรูปภาพไม่ถูกต้อง' });
   const created = store.addGalleryPhoto({
     ...parsed.data,
-    uploadedBy: parsed.data.uploadedBy?.trim() || undefined
+    uploadedBy: parsed.data.uploadedBy?.trim() || undefined,
+    status: 'APPROVED'
   });
-  io.emit('gallery:updated', store.listGalleryPhotos());
+  io.emit('gallery:updated', store.listGalleryPhotos(false));
   return created;
+});
+
+app.patch('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const schema = z.object({ status: z.enum(['PENDING', 'APPROVED', 'HIDDEN']) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'Invalid status' });
+  const updated = store.updateGalleryPhotoStatus(id, parsed.data.status);
+  if (!updated) return reply.code(404).send({ error: 'Photo not found' });
+  io.emit('gallery:updated', store.listGalleryPhotos(false));
+  return updated;
 });
 
 app.delete('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteGalleryPhoto(id)) return reply.code(404).send({ error: 'Photo not found' });
-  io.emit('gallery:updated', store.listGalleryPhotos());
+  io.emit('gallery:updated', store.listGalleryPhotos(false));
   return { ok: true };
 });
 
@@ -797,7 +859,48 @@ async function resolveTikTokVideoId(rawUrl: string): Promise<string | null> {
   }
 }
 
-app.get('/api/clips', async () => store.listClips());
+app.get('/api/clips', async () => store.listClips(false));
+
+app.post('/api/clips', async (req, reply) => {
+  const settings = store.getSettings();
+  if (settings.clipsEnabled === false) return reply.code(403).send({ error: 'เมนูคลิปแห่งปีปิดชั่วคราว' });
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนเสนอคลิป' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const rl = await rateLimiter.checkRateLimit(`clip:${guest.id}`, 20_000);
+  if (!rl.allowed) {
+    return reply.code(429).send({
+      error: `กรุณารออีก ${Math.ceil(rl.retryAfterMs / 1000)} วินาทีก่อนส่งคลิปถัดไป`
+    });
+  }
+
+  const schema = z.object({
+    title: z.string().min(1).max(120),
+    caption: z.string().max(240).default(''),
+    tiktokUrl: z.string().url().max(500)
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'กรุณากรอกชื่อคลิปและลิงก์ TikTok ให้ถูกต้อง' });
+
+  const cleanUrl = parsed.data.tiktokUrl.trim();
+  if (!cleanUrl.includes('tiktok.com')) {
+    return reply.code(400).send({ error: 'กรุณาวางลิงก์จาก TikTok เท่านั้น (tiktok.com)' });
+  }
+
+  const videoId = await resolveTikTokVideoId(cleanUrl);
+  const created = store.addClip({
+    title: parsed.data.title.trim(),
+    caption: parsed.data.caption.trim(),
+    tiktokUrl: cleanUrl,
+    videoId,
+    uploadedBy: guest.displayName,
+    status: 'PENDING'
+  });
+  io.to('admin:room').emit('clips:pending', created);
+  return created;
+});
 
 app.post('/api/clips/:id/like', async (req, reply) => {
   const settings = store.getSettings();
@@ -809,9 +912,11 @@ app.post('/api/clips/:id/like', async (req, reply) => {
   const { id } = req.params as { id: string };
   const updated = store.likeClip(id);
   if (!updated) return reply.code(404).send({ error: 'Clip not found' });
-  io.emit('clips:updated', store.listClips());
+  io.emit('clips:updated', store.listClips(false));
   return updated;
 });
+
+app.get('/api/admin/clips', { preHandler: requireAdmin }, async () => store.listClips(true));
 
 app.post('/api/admin/clips', { preHandler: requireAdmin }, async (req, reply) => {
   const schema = z.object({
@@ -828,16 +933,28 @@ app.post('/api/admin/clips', { preHandler: requireAdmin }, async (req, reply) =>
     caption: parsed.data.caption.trim(),
     tiktokUrl: parsed.data.tiktokUrl.trim(),
     videoId,
-    uploadedBy: parsed.data.uploadedBy?.trim() || undefined
+    uploadedBy: parsed.data.uploadedBy?.trim() || undefined,
+    status: 'APPROVED'
   });
-  io.emit('clips:updated', store.listClips());
+  io.emit('clips:updated', store.listClips(false));
   return created;
+});
+
+app.patch('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const schema = z.object({ status: z.enum(['PENDING', 'APPROVED', 'HIDDEN']) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'Invalid status' });
+  const updated = store.updateClipStatus(id, parsed.data.status);
+  if (!updated) return reply.code(404).send({ error: 'Clip not found' });
+  io.emit('clips:updated', store.listClips(false));
+  return updated;
 });
 
 app.delete('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteClip(id)) return reply.code(404).send({ error: 'Clip not found' });
-  io.emit('clips:updated', store.listClips());
+  io.emit('clips:updated', store.listClips(false));
   return { ok: true };
 });
 

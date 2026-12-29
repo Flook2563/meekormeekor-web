@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -10,14 +10,20 @@ import {
   Sparkles,
   Camera,
   Palette,
-  Clapperboard
+  Clapperboard,
+  Check,
+  EyeOff,
+  Play,
+  X,
+  ExternalLink
 } from 'lucide-react';
 import type {
   ClipItem,
   DoodleItem,
   GachaFortune,
   GachaRarity,
-  GalleryPhoto
+  GalleryPhoto,
+  ModerationStatus
 } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
@@ -27,8 +33,31 @@ function resolveImg(url: string) {
   return url.startsWith('/api/') ? `${API_URL}${url}` : url;
 }
 
+function StatusBadge({ status }: { status?: ModerationStatus }) {
+  const s = status ?? 'APPROVED';
+  if (s === 'PENDING') {
+    return (
+      <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800">
+        ⏳ รออนุมัติ
+      </span>
+    );
+  }
+  if (s === 'HIDDEN') {
+    return (
+      <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-600">
+        👁️ ซ่อนอยู่
+      </span>
+    );
+  }
+  return (
+    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700">
+      ✅ แสดงอยู่
+    </span>
+  );
+}
+
 export default function AdminFunPage() {
-  const { adminToken } = useApp();
+  const { guest, adminToken, socket } = useApp();
 
   // Gacha
   const [fortunes, setFortunes] = useState<GachaFortune[]>([]);
@@ -40,7 +69,6 @@ export default function AdminFunPage() {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [pTitle, setPTitle] = useState('');
   const [pCaption, setPCaption] = useState('');
-  const [pUploader, setPUploader] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Doodles
@@ -50,26 +78,41 @@ export default function AdminFunPage() {
   const [clips, setClips] = useState<ClipItem[]>([]);
   const [cTitle, setCTitle] = useState('');
   const [cCaption, setCCaption] = useState('');
-  const [cUploader, setCUploader] = useState('');
   const [cUrl, setCUrl] = useState('');
   const [addingClip, setAddingClip] = useState(false);
+  const [previewClip, setPreviewClip] = useState<ClipItem | null>(null);
 
-  async function loadAll() {
+  const loadAll = useCallback(async () => {
+    if (!adminToken) return;
     const [f, p, d, c] = await Promise.all([
       apiFetch<GachaFortune[]>('/api/gacha/fortunes'),
-      apiFetch<GalleryPhoto[]>('/api/gallery'),
+      apiFetch<GalleryPhoto[]>('/api/admin/gallery', { adminToken }),
       apiFetch<DoodleItem[]>('/api/doodles'),
-      apiFetch<ClipItem[]>('/api/clips')
+      apiFetch<ClipItem[]>('/api/admin/clips', { adminToken })
     ]);
     setFortunes(f);
     setPhotos(p);
     setDoodles(d);
     setClips(c);
-  }
+  }, [adminToken]);
 
   useEffect(() => {
     loadAll().catch(() => {});
-  }, []);
+  }, [loadAll]);
+
+  useEffect(() => {
+    if (!socket || !adminToken) return;
+    socket.emit('admin:subscribe', { token: adminToken });
+    const onPending = () => {
+      loadAll().catch(() => {});
+    };
+    socket.on('clips:pending', onPending);
+    socket.on('gallery:pending', onPending);
+    return () => {
+      socket.off('clips:pending', onPending);
+      socket.off('gallery:pending', onPending);
+    };
+  }, [socket, adminToken, loadAll]);
 
   async function handleAddFortune(e: React.FormEvent) {
     e.preventDefault();
@@ -118,17 +161,26 @@ export default function AdminFunPage() {
           title: pTitle.trim(),
           caption: pCaption.trim(),
           imageUrl: up.url,
-          uploadedBy: pUploader.trim() || undefined
+          uploadedBy: guest?.displayName || 'Admin'
         })
       });
       setPTitle('');
       setPCaption('');
-      setPUploader('');
       await loadAll();
     } finally {
       setUploadingPhoto(false);
       e.target.value = '';
     }
+  }
+
+  async function handleSetPhotoStatus(id: string, status: ModerationStatus) {
+    if (!adminToken) return;
+    await apiFetch(`/api/admin/gallery/${id}`, {
+      method: 'PATCH',
+      adminToken,
+      body: JSON.stringify({ status })
+    });
+    await loadAll();
   }
 
   async function handleDeletePhoto(id: string) {
@@ -161,12 +213,11 @@ export default function AdminFunPage() {
           title: cTitle.trim(),
           caption: cCaption.trim(),
           tiktokUrl: cUrl.trim(),
-          uploadedBy: cUploader.trim() || undefined
+          uploadedBy: guest?.displayName || 'Admin'
         })
       });
       setCTitle('');
       setCCaption('');
-      setCUploader('');
       setCUrl('');
       await loadAll();
     } finally {
@@ -174,11 +225,24 @@ export default function AdminFunPage() {
     }
   }
 
+  async function handleSetClipStatus(id: string, status: ModerationStatus) {
+    if (!adminToken) return;
+    await apiFetch(`/api/admin/clips/${id}`, {
+      method: 'PATCH',
+      adminToken,
+      body: JSON.stringify({ status })
+    });
+    await loadAll();
+  }
+
   async function handleDeleteClip(id: string) {
     if (!adminToken) return;
     await apiFetch(`/api/admin/clips/${id}`, { method: 'DELETE', adminToken });
     await loadAll();
   }
+
+  const pendingClipsCount = clips.filter((c) => c.status === 'PENDING').length;
+  const pendingPhotosCount = photos.filter((p) => p.status === 'PENDING').length;
 
   if (!adminToken) {
     return (
@@ -212,18 +276,26 @@ export default function AdminFunPage() {
               🎉 Fun & Interactive CMS
             </h1>
             <p className="text-xs text-meekor-ink/60">
-              จัดการตู้กาชาเซียมซี, แกลเลอรีมีม และกระดานวาดรูป
+              อนุมัติคลิป/รูปที่ชาวแชทส่งมา, อัปโหลดตรงจาก Admin, จัดการตู้กาชา และกระดานวาดรูป
             </p>
           </div>
         </div>
 
         {/* 1. TikTok Clips of the Year */}
         <section className="glass-card neon-border rounded-3xl p-6 space-y-4">
-          <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
-            <Clapperboard className="h-5 w-5 text-pink-500" /> คลิปแห่งปีจาก TikTok ({clips.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
+              <Clapperboard className="h-5 w-5 text-pink-500" /> คลิปแห่งปีจาก TikTok ({clips.length})
+            </h2>
+            {pendingClipsCount > 0 && (
+              <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">
+                ⏳ รออนุมัติ {pendingClipsCount} คลิป
+              </span>
+            )}
+          </div>
+
           <form onSubmit={handleAddClip} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <input
                 type="text"
                 value={cTitle}
@@ -239,20 +311,13 @@ export default function AdminFunPage() {
                 placeholder="คำอธิบายสั้นๆ (ไม่ใส่ก็ได้)..."
                 className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
               />
-              <input
-                type="text"
-                value={cUploader}
-                onChange={(e) => setCUploader(e.target.value)}
-                placeholder="ชื่อคนอัปโหลด / เครดิต (ไม่ใส่ก็ได้)..."
-                className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
-              />
             </div>
             <div className="flex flex-wrap gap-2">
               <input
                 type="url"
                 value={cUrl}
                 onChange={(e) => setCUrl(e.target.value)}
-                placeholder="วางลิงก์ TikTok เช่น https://www.tiktok.com/@meekormeekor/video/..."
+                placeholder="วางลิงก์ TikTok (Admin เพิ่มตรงขึ้นหน้าเว็บทันที)"
                 className="flex-1 rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
                 required
               />
@@ -262,44 +327,103 @@ export default function AdminFunPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink disabled:opacity-50"
               >
                 <Plus className="h-4 w-4" />
-                {addingClip ? 'กำลังเพิ่ม...' : 'เพิ่มคลิป TikTok'}
+                {addingClip ? 'กำลังเพิ่ม...' : 'เพิ่มคลิปตรง (อนุมัติทันที)'}
               </button>
             </div>
           </form>
 
           {clips.length > 0 && (
             <div className="space-y-2 pt-2">
-              {clips.map((c, idx) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-pink-100 bg-white px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <span className="mr-2 rounded-full bg-pink-100 px-2 py-0.5 text-[10px] font-black text-pink-700">
-                      #{idx + 1} • ❤️ {c.likesCount}
-                    </span>
-                    <span className="text-sm font-bold text-meekor-ink">{c.title}</span>
-                    <p className="truncate text-xs text-meekor-ink/60">{c.tiktokUrl}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteClip(c.id)}
-                    className="rounded-lg bg-rose-50 p-1.5 text-rose-500 hover:bg-rose-100"
+              {clips.map((c) => {
+                const status = c.status ?? 'APPROVED';
+                return (
+                  <div
+                    key={c.id}
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
+                      status === 'PENDING'
+                        ? 'border-amber-300 bg-amber-50/70'
+                        : 'border-pink-100 bg-white'
+                    }`}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={status} />
+                        <span className="rounded-full bg-pink-100 px-2 py-0.5 text-[10px] font-black text-pink-700">
+                          ❤️ {c.likesCount}
+                        </span>
+                        <span className="text-sm font-bold text-meekor-ink">{c.title}</span>
+                      </div>
+                      {c.uploadedBy && (
+                        <p className="text-[11px] font-semibold text-pink-600">
+                          ส่งโดย: {c.uploadedBy}
+                        </p>
+                      )}
+                      <a
+                        href={c.tiktokUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex max-w-full items-center gap-1 truncate text-xs text-meekor-ink/60 hover:text-pink-600 hover:underline"
+                      >
+                        <span className="truncate">{c.tiktokUrl}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewClip(c)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-pink-200 bg-pink-50 px-2.5 py-1.5 text-xs font-bold text-pink-700 hover:bg-pink-100"
+                      >
+                        <Play className="h-3 w-3" /> พรีวิว
+                      </button>
+                      {status !== 'APPROVED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetClipStatus(c.id, 'APPROVED')}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-600"
+                        >
+                          <Check className="h-3.5 w-3.5" /> อนุมัติ
+                        </button>
+                      )}
+                      {status === 'APPROVED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetClipStatus(c.id, 'HIDDEN')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100"
+                        >
+                          <EyeOff className="h-3.5 w-3.5" /> ซ่อน
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClip(c.id)}
+                        className="rounded-lg bg-rose-50 p-1.5 text-rose-500 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
 
-        {/* 2. Memory & Meme Gallery Upload */}
+        {/* 2. Memory & Meme Gallery Upload & Moderation */}
         <section className="glass-card rounded-3xl p-6 space-y-4">
-          <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
-            <Camera className="h-5 w-5 text-pink-500" /> แกลเลอรีโหวตภาพ & มีมแห่งปี ({photos.length})
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
+              <Camera className="h-5 w-5 text-pink-500" /> แกลเลอรีโหวตภาพ & มีมแห่งปี ({photos.length})
+            </h2>
+            {pendingPhotosCount > 0 && (
+              <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">
+                ⏳ รออนุมัติ {pendingPhotosCount} รูป
+              </span>
+            )}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
             <input
               type="text"
               value={pTitle}
@@ -314,17 +438,10 @@ export default function AdminFunPage() {
               placeholder="คำอธิบายสั้นๆ (ไม่ใส่ก็ได้)..."
               className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
             />
-            <input
-              type="text"
-              value={pUploader}
-              onChange={(e) => setPUploader(e.target.value)}
-              placeholder="ชื่อคนอัปโหลด / เครดิต (ไม่ใส่ก็ได้)..."
-              className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
-            />
           </div>
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink">
             <Upload className="h-4 w-4" />
-            {uploadingPhoto ? 'กำลังอัปโหลด...' : 'อัปโหลดรูปเข้าแกลเลอรี'}
+            {uploadingPhoto ? 'กำลังอัปโหลด...' : 'อัปโหลดรูปตรงจาก Admin (อนุมัติทันที)'}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
@@ -335,28 +452,64 @@ export default function AdminFunPage() {
           </label>
 
           <div className="grid gap-3 sm:grid-cols-3 pt-2">
-            {photos.map((p) => (
-              <div key={p.id} className="rounded-2xl border border-pink-200 bg-white p-3 space-y-2">
-                <img
-                  src={resolveImg(p.imageUrl)}
-                  alt={p.title}
-                  className="aspect-video w-full rounded-xl object-cover"
-                />
-                <div className="flex items-center justify-between gap-2">
+            {photos.map((p) => {
+              const status = p.status ?? 'APPROVED';
+              return (
+                <div
+                  key={p.id}
+                  className={`rounded-2xl border p-3 space-y-2 ${
+                    status === 'PENDING'
+                      ? 'border-amber-300 bg-amber-50/70'
+                      : 'border-pink-200 bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <StatusBadge status={status} />
+                    <span className="text-[11px] font-bold text-pink-500">❤️ {p.likesCount}</span>
+                  </div>
+                  <img
+                    src={resolveImg(p.imageUrl)}
+                    alt={p.title}
+                    className="aspect-video w-full rounded-xl object-cover bg-pink-50"
+                  />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-bold text-meekor-ink">{p.title}</p>
-                    <p className="text-[11px] text-pink-500">❤️ {p.likesCount}</p>
+                    {p.uploadedBy && (
+                      <p className="truncate text-[11px] text-pink-500/80">
+                        โดย: {p.uploadedBy}
+                      </p>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePhoto(p.id)}
-                    className="rounded-lg bg-rose-50 p-1.5 text-rose-500 hover:bg-rose-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center justify-end gap-1.5 pt-1">
+                    {status !== 'APPROVED' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetPhotoStatus(p.id, 'APPROVED')}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-600"
+                      >
+                        <Check className="h-3 w-3" /> อนุมัติ
+                      </button>
+                    )}
+                    {status === 'APPROVED' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetPhotoStatus(p.id, 'HIDDEN')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                      >
+                        <EyeOff className="h-3 w-3" /> ซ่อน
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePhoto(p.id)}
+                      className="rounded-lg bg-rose-50 p-1.5 text-rose-500 hover:bg-rose-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -467,6 +620,63 @@ export default function AdminFunPage() {
             ))}
           </div>
         </section>
+
+        {/* Clip Preview Modal for Mod Inspection */}
+        {previewClip && (
+          <div
+            onClick={() => setPreviewClip(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/50 p-4 backdrop-blur-sm"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-md rounded-3xl border-2 border-pink-300 bg-white p-5 shadow-neon-pink space-y-3"
+            >
+              <button
+                type="button"
+                onClick={() => setPreviewClip(null)}
+                className="absolute right-4 top-4 rounded-full bg-pink-100 p-2 text-pink-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <h3 className="pr-8 text-sm font-extrabold text-pink-700">{previewClip.title}</h3>
+              {previewClip.videoId ? (
+                <iframe
+                  src={`https://www.tiktok.com/embed/v2/${previewClip.videoId}`}
+                  title={previewClip.title}
+                  allow="encrypted-media; picture-in-picture"
+                  allowFullScreen
+                  className="h-[460px] w-full rounded-2xl border border-pink-200 bg-white"
+                />
+              ) : (
+                <div className="rounded-2xl border border-pink-200 bg-pink-50 p-6 text-center text-xs text-meekor-ink/70">
+                  ไม่สามารถฝังพรีวิวได้ กรุณาเปิดลิงก์โดยตรง:{' '}
+                  <a
+                    href={previewClip.tiktokUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-pink-600 underline"
+                  >
+                    เปิด TikTok ↗
+                  </a>
+                </div>
+              )}
+              <div className="flex justify-end gap-2">
+                {(previewClip.status ?? 'APPROVED') !== 'APPROVED' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleSetClipStatus(previewClip.id, 'APPROVED');
+                      setPreviewClip(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white"
+                  >
+                    <Check className="h-3.5 w-3.5" /> อนุมัติขึ้นหน้าเว็บ
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

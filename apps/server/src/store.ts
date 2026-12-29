@@ -860,8 +860,18 @@ export class AppStore {
   }
 
   // ---- Memory & Meme Gallery ----
-  listGalleryPhotos(): GalleryPhoto[] {
-    return [...this.data.galleryPhotos].sort((a, b) => {
+  listGalleryPhotos(includeAll = false): GalleryPhoto[] {
+    const items = includeAll
+      ? [...this.data.galleryPhotos]
+      : this.data.galleryPhotos.filter((p) => (p.status ?? 'APPROVED') === 'APPROVED');
+
+    return items.sort((a, b) => {
+      if (includeAll) {
+        const order = { PENDING: 0, APPROVED: 1, HIDDEN: 2 } as const;
+        const sa = order[a.status ?? 'APPROVED'];
+        const sb = order[b.status ?? 'APPROVED'];
+        if (sa !== sb) return sa - sb;
+      }
       if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
       return a.createdAt.localeCompare(b.createdAt);
     });
@@ -872,6 +882,7 @@ export class AppStore {
     caption: string;
     imageUrl: string;
     uploadedBy?: string;
+    status?: ModerationStatus;
   }): GalleryPhoto {
     const item: GalleryPhoto = {
       id: crypto.randomUUID(),
@@ -879,10 +890,19 @@ export class AppStore {
       caption: input.caption,
       imageUrl: input.imageUrl,
       uploadedBy: input.uploadedBy || undefined,
+      status: input.status ?? 'APPROVED',
       likesCount: 0,
       createdAt: new Date().toISOString()
     };
     this.data.galleryPhotos.push(item);
+    this.scheduleSave();
+    return item;
+  }
+
+  updateGalleryPhotoStatus(id: string, status: ModerationStatus): GalleryPhoto | undefined {
+    const item = this.data.galleryPhotos.find((p) => p.id === id);
+    if (!item) return undefined;
+    item.status = status;
     this.scheduleSave();
     return item;
   }
@@ -904,8 +924,18 @@ export class AppStore {
   }
 
   // ---- TikTok Clips of the Year ----
-  listClips(): ClipItem[] {
-    return [...this.data.clips].sort((a, b) => {
+  listClips(includeAll = false): ClipItem[] {
+    const items = includeAll
+      ? [...this.data.clips]
+      : this.data.clips.filter((c) => (c.status ?? 'APPROVED') === 'APPROVED');
+
+    return items.sort((a, b) => {
+      if (includeAll) {
+        const order = { PENDING: 0, APPROVED: 1, HIDDEN: 2 } as const;
+        const sa = order[a.status ?? 'APPROVED'];
+        const sb = order[b.status ?? 'APPROVED'];
+        if (sa !== sb) return sa - sb;
+      }
       if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
       return a.createdAt.localeCompare(b.createdAt);
     });
@@ -917,6 +947,7 @@ export class AppStore {
     tiktokUrl: string;
     videoId: string | null;
     uploadedBy?: string;
+    status?: ModerationStatus;
   }): ClipItem {
     const item: ClipItem = {
       id: crypto.randomUUID(),
@@ -925,10 +956,19 @@ export class AppStore {
       tiktokUrl: input.tiktokUrl,
       videoId: input.videoId,
       uploadedBy: input.uploadedBy || undefined,
+      status: input.status ?? 'APPROVED',
       likesCount: 0,
       createdAt: new Date().toISOString()
     };
     this.data.clips.push(item);
+    this.scheduleSave();
+    return item;
+  }
+
+  updateClipStatus(id: string, status: ModerationStatus): ClipItem | undefined {
+    const item = this.data.clips.find((c) => c.id === id);
+    if (!item) return undefined;
+    item.status = status;
     this.scheduleSave();
     return item;
   }

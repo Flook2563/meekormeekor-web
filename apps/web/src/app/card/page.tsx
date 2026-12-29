@@ -13,14 +13,15 @@ import {
   Heart,
   Crown,
   Smartphone,
-  CreditCard
+  CreditCard,
+  Gem
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { playClick, playShake, playVictory } from '@/lib/sfx';
 
-type CardRarity = 'NORMAL' | 'RARE' | 'SR' | 'SSR';
+type CardRarity = 'NORMAL' | 'RARE' | 'SR' | 'SSR' | 'SECRET';
 type CardAspect = 'standard' | 'story';
 
 interface QuizSummary {
@@ -88,6 +89,16 @@ const RARITY_CONFIG: Record<
     badge: 'border-amber-400 bg-gradient-to-r from-amber-200 via-yellow-100 to-amber-200 text-amber-900',
     stampColor: 'border-amber-400 text-amber-600',
     holo: 'rgba(250, 204, 21, 0.42)'
+  },
+  SECRET: {
+    label: '💎 SECRET 1% • MYTHIC',
+    rate: 'MYTHIC 1%',
+    border: 'border-pink-400 ring-4 ring-pink-300/60',
+    bg: 'from-[#FFEAF7] via-[#F0F7FF] to-[#FFF5D6]',
+    badge:
+      'border-pink-400 bg-gradient-to-r from-pink-200 via-sky-100 to-amber-200 text-pink-900',
+    stampColor: 'border-pink-500 text-pink-600',
+    holo: 'rgba(244, 114, 182, 0.45)'
   }
 };
 
@@ -103,9 +114,10 @@ const STICKER_PRESETS = [
 
 function rollCardRarity(): CardRarity {
   const r = Math.random() * 100;
-  if (r < 5) return 'SSR';
-  if (r < 17) return 'SR';
-  if (r < 45) return 'RARE';
+  if (r < 1) return 'SECRET';
+  if (r < 6) return 'SSR';
+  if (r < 18) return 'SR';
+  if (r < 46) return 'RARE';
   return 'NORMAL';
 }
 
@@ -208,14 +220,26 @@ export default function SouvenirCardPage() {
       playVictory();
 
       confetti({
-        particleCount: rarity === 'SSR' ? 160 : rarity === 'SR' ? 120 : 90,
-        spread: 85,
+        particleCount: rarity === 'SECRET' ? 200 : rarity === 'SSR' ? 160 : rarity === 'SR' ? 120 : 90,
+        spread: rarity === 'SECRET' ? 110 : 85,
         origin: { y: 0.6 },
         colors:
-          rarity === 'SSR'
-            ? ['#FACC15', '#FDE68A', '#F472B6', '#FFFFFF']
-            : ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A', '#FFFFFF']
+          rarity === 'SECRET'
+            ? ['#F472B6', '#38BDF8', '#FACC15', '#C084FC', '#FFFFFF']
+            : rarity === 'SSR'
+              ? ['#FACC15', '#FDE68A', '#F472B6', '#FFFFFF']
+              : ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A', '#FFFFFF']
       });
+      if (rarity === 'SECRET') {
+        setTimeout(() => {
+          confetti({
+            particleCount: 150,
+            spread: 120,
+            origin: { y: 0.45 },
+            colors: ['#F472B6', '#38BDF8', '#FACC15', '#FFFFFF']
+          });
+        }, 380);
+      }
     }, 2400);
 
     return () => {
@@ -276,7 +300,7 @@ export default function SouvenirCardPage() {
           <p className="mt-1 text-sm text-meekor-ink/75">
             {stage === 'REVEALED'
               ? 'ขยับเมาส์ดูแสงโฮโลแกรม 3D ตกแต่งสติกเกอร์ แล้วกดเซฟไปอวดได้เลย!'
-              : 'ลุ้นสุ่มเกรดการ์ด (Normal / Rare / SR / SSR ขอบทอง 5%) + ข้อความลับ 1 คน 1 ใบ!'}
+              : 'ลุ้นสุ่มเกรดการ์ด (Normal / Rare / SR / SSR 5% / SECRET 1%) + ข้อความลับ 1 คน 1 ใบ!'}
           </p>
         </div>
 
@@ -361,6 +385,12 @@ export default function SouvenirCardPage() {
         ) : (
           savedCard && (
             <div className="space-y-5">
+              {savedCard.rarity === 'SECRET' && (
+                <div className="mx-auto max-w-md rounded-2xl border-2 border-pink-300 bg-gradient-to-r from-pink-100 via-sky-50 to-amber-100 px-4 py-2.5 text-xs font-extrabold text-pink-700 shadow-neon-pink">
+                  🎉 แจ็คพอตแตก! คุณคือผู้โชคดี 1% ที่ได้การ์ด MYTHIC SECRET!! 💎
+                </div>
+              )}
+
               {/* Aspect Ratio Switcher: Standard (Discord/X) vs 9:16 (IG Story) */}
               <div className="inline-flex items-center gap-1.5 rounded-2xl border border-pink-200 bg-white/90 p-1.5 shadow-sm">
                 <button
@@ -427,8 +457,11 @@ export default function SouvenirCardPage() {
                     <div
                       className="pointer-events-none absolute inset-0 transition-opacity duration-300"
                       style={{
-                        opacity: tilt.active ? 1 : 0.45,
-                        background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, ${rarityStyle.holo}, transparent 58%)`
+                        opacity: tilt.active ? 1 : savedCard.rarity === 'SECRET' ? 0.65 : 0.45,
+                        background:
+                          savedCard.rarity === 'SECRET'
+                            ? `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(244,114,182,0.42), rgba(56,189,248,0.28) 32%, rgba(250,204,21,0.26) 55%, transparent 72%)`
+                            : `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, ${rarityStyle.holo}, transparent 58%)`
                       }}
                     />
 
@@ -454,6 +487,7 @@ export default function SouvenirCardPage() {
                           className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm ${rarityStyle.badge}`}
                         >
                           {savedCard.rarity === 'SSR' && <Crown className="h-3 w-3" />}
+                          {savedCard.rarity === 'SECRET' && <Gem className="h-3 w-3" />}
                           {rarityStyle.label}
                         </span>
                       </div>

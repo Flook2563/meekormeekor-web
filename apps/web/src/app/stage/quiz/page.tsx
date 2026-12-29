@@ -101,7 +101,7 @@ export default function QuizStageOBSPage() {
             <h1 className="text-2xl font-bold text-meekor-ink neon-text-pink">
               MeekorMeekor Live Quiz
             </h1>
-            <p className="text-sm text-meekor-pastel">พื้นที่ของลูกหมี • Year-End 2026</p>
+            <p className="text-sm text-meekor-pastel">MeekorMeekor Community • Year-End 2026</p>
           </div>
         </div>
 
@@ -153,7 +153,7 @@ export default function QuizStageOBSPage() {
           <div className="glass-card neon-border mx-auto grid max-w-5xl items-center gap-8 rounded-3xl p-10 md:grid-cols-2">
             <div className="space-y-4">
               <span className="inline-block rounded-full bg-meekor-kick/20 px-4 py-1 text-sm font-bold text-meekor-kick">
-                🔴 เปิดรับลูกหมีเข้าห้องแล้ว!
+                🔴 เปิดรับชาวแชทเข้าห้องแล้ว!
               </span>
               <h2 className="text-4xl font-extrabold leading-tight text-meekor-ink neon-text-pink">
                 {state.quizTitle}

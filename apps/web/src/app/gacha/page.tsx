@@ -90,10 +90,10 @@ export default function LuckyGachaPage() {
             <Sparkles className="h-3.5 w-3.5" /> Lucky Gacha 2027
           </span>
           <h1 className="text-3xl font-extrabold text-pink-700">
-            🔮 ตู้กาชาเซียมซีลูกหมี
+            🔮 ตู้กาชาเซียมซีปีใหม่
           </h1>
           <p className="text-xs text-meekor-ink/70">
-            โอกาสออก: NORMAL 55% • RARE 30% • SSR 12% • SECRET ลูกหมีทองคำ 3%
+            โอกาสออก: NORMAL 55% • RARE 30% • SSR 12% • SECRET แชททองคำ 3%
           </p>
         </div>
 

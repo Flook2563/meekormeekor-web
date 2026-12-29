@@ -102,7 +102,7 @@ export function Navbar() {
           />
           <div className="whitespace-nowrap">
             <p className="text-sm font-bold leading-tight text-pink-700">MeekorMeekor</p>
-            <p className="text-[11px] text-pink-500/80">พื้นที่ของลูกหมี • 2026</p>
+            <p className="text-[11px] text-pink-500/80">MeekorMeekor • 2026</p>
           </div>
         </Link>
 

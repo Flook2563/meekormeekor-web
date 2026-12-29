@@ -157,7 +157,7 @@ export default function DoodleBoardPage() {
         <section className="glass-card neon-border mx-auto max-w-2xl rounded-3xl p-5 sm:p-6 space-y-4">
           {!guest ? (
             <div className="py-6 text-center">
-              <p className="text-sm text-meekor-ink/80">ตั้งชื่อเล่นลูกหมีก่อนวาดรูปนะ 🐻</p>
+              <p className="text-sm text-meekor-ink/80">ตั้งชื่อเล่นก่อนวาดรูปนะ 🎨</p>
               <Link
                 href="/"
                 className="mt-3 inline-block rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2 text-xs font-bold text-white"
@@ -267,7 +267,7 @@ export default function DoodleBoardPage() {
         {/* Doodle Gallery */}
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-pink-700">
-            🖼️ ผลงานศิลปะของชาวลูกหมี ({doodles.length})
+            🖼️ ผลงานศิลปะของชาวแชท ({doodles.length})
           </h2>
           {doodles.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-sm text-meekor-ink/60">

@@ -251,7 +251,7 @@ export default function AdminFunPage() {
                 type="text"
                 value={fTitle}
                 onChange={(e) => setFTitle(e.target.value)}
-                placeholder="ชื่อฉายา เช่น ลูกหมีดวงเฮง 🍀"
+                placeholder="ชื่อฉายา เช่น ชาวแชทดวงเฮง 🍀"
                 className="sm:col-span-2 rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
                 required
               />

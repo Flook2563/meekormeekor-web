@@ -51,7 +51,7 @@ function createSeedData(): PersistedData {
       {
         id: sampleQuizId,
         title: 'MeekorMeekor Fan Quiz 2026 🐻💖',
-        description: 'ทดสอบความเป็นลูกหมีตัวจริง! ตอบไวได้คะแนนเยอะกว่านะ',
+        description: 'ทดสอบความเป็นแฟนพันธุ์แท้ MeekorMeekor! ตอบไวได้คะแนนเยอะกว่านะ',
         status: 'ACTIVE',
         createdAt: now,
         questions: [
@@ -104,7 +104,7 @@ function createSeedData(): PersistedData {
             id: 'q-5',
             quizId: sampleQuizId,
             orderIndex: 4,
-            questionText: 'เวลาเหงาๆ คำโปรยหน้าช่องบอกให้ลูกหมีไปไหน?',
+            questionText: 'เวลาเหงาๆ คำโปรยหน้าช่องบอกให้คนดูไปไหน?',
             options: ['ไปนอน', 'จิ้มดิสจิ (เข้า Discord)', 'ไปกินหมูกระทะ', 'ไปวิ่งรอบบ้าน'],
             correctIndex: 1,
             timeLimitSec: 15,
@@ -123,7 +123,7 @@ function createSeedData(): PersistedData {
           'ซีนฮาหลุดขำทั้งแชท',
           'ช่วงคุยเล่นดึกๆ อบอุ่นใจ',
           'เกมตึงๆ ลุ้นจนลืมหายใจ',
-          'กิจกรรมเล่นกับลูกหมีในดิส'
+          'กิจกรรมเล่นกับแชทในดิส'
         ],
         isActive: true,
         createdAt: now
@@ -229,37 +229,37 @@ function createSeedData(): PersistedData {
       {
         id: 'gf-1',
         rarity: 'NORMAL',
-        title: 'ลูกหมีสายชิล 🐻',
+        title: 'ชาวแชทสายชิล 🐻',
         message: 'ปีหน้าจะมีแต่เรื่องสบายใจ นอนอิ่ม กินอร่อย ดูไลฟ์พี่ไมเนอร์เพลินๆ ทุกคืน!'
       },
       {
         id: 'gf-2',
         rarity: 'NORMAL',
-        title: 'ลูกหมีสายปั่น 💬',
+        title: 'ชาวแชทสายปั่น 💬',
         message: 'แชทไว มือไว พิมพ์อะไรพี่ไมเนอร์ก็อ่านทัน ปีหน้ามุกตลกเข้าเป้าทุกดอก!'
       },
       {
         id: 'gf-3',
         rarity: 'RARE',
-        title: 'ลูกหมีดวงเฮง 🍀',
+        title: 'ชาวแชทดวงเฮง 🍀',
         message: 'ดวงการเงินพุ่งแรง! กดสุ่มกาชาเกมไหนก็ออกตัวหน้าตู้แบบไม่หลุดเรท!'
       },
       {
         id: 'gf-4',
         rarity: 'RARE',
-        title: 'ลูกหมีขวัญใจดิสคอร์ด ✨',
+        title: 'ขวัญใจดิสคอร์ด ✨',
         message: 'ปีหน้าจะมีแต่คนน่ารักเข้ามาในชีวิต เจอแต่เพื่อนดีๆ พลังบวกเต็มเปี่ยม!'
       },
       {
         id: 'gf-5',
         rarity: 'SSR',
-        title: 'SSR ลูกหมีมหาเศรษฐี 💎',
+        title: 'SSR มหาเศรษฐี 2027 💎',
         message: 'ปังทั้งการงาน การเรียน ความรัก! ทำอะไรก็สำเร็จราบรื่นแบบติดบัฟ x10!'
       },
       {
         id: 'gf-6',
         rarity: 'SECRET',
-        title: 'SECRET ลูกหมีทองคำ 🐻👑',
+        title: 'SECRET แชททองคำ VIP 👑',
         message: 'แจ็คพอตแตก (โอกาสแค่ 3%)!! คุณคือผู้ถูกเลือกแห่งปี 2027 แคปจอไปอวดในแชทเลย!'
       }
     ],
@@ -760,7 +760,7 @@ export class AppStore {
         const latest = this.data.quizFinalResults[quizIds[0]];
         for (const guestId of Object.keys(latest)) {
           const g = this.data.guests.find((x) => x.id === guestId);
-          map.set(guestId, g?.displayName ?? 'ลูกหมี');
+          map.set(guestId, g?.displayName ?? 'ชาวแชท');
         }
       }
     } else {
@@ -833,7 +833,7 @@ export class AppStore {
       return {
         id: 'fallback',
         rarity: 'NORMAL',
-        title: 'ลูกหมีโชคดี 🐻',
+        title: 'ชาวแชทโชคดี 🐻',
         message: 'ขอให้ปีใหม่นี้เต็มไปด้วยความสุขนะ!'
       };
     }

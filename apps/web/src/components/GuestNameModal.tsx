@@ -50,7 +50,7 @@ export function GuestNameModal() {
             className="h-16 w-16 rounded-2xl object-cover ring-4 ring-pink-200 shadow-neon-pink"
           />
           <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-3 py-0.5 text-[11px] font-bold text-pink-600">
-            <Sparkles className="h-3 w-3" /> พื้นที่ของลูกหมี
+            <Sparkles className="h-3 w-3" /> MeekorMeekor Community
           </span>
           <h2 className="text-xl font-extrabold text-pink-700">
             ตั้งชื่อเล่นก่อนร่วมสนุกนะ 🐻
@@ -65,7 +65,7 @@ export function GuestNameModal() {
             maxLength={24}
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
-            placeholder="เช่น ลูกหมีเบอร์ 1, NongMee..."
+            placeholder="เช่น ชาวแชทเบอร์ 1, NongChat..."
             className="w-full rounded-xl border border-pink-300 bg-white px-4 py-3 text-center text-sm font-semibold text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none focus:ring-2 focus:ring-pink-200"
             required
           />

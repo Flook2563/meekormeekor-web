@@ -82,7 +82,7 @@ export default function MessageWallPage() {
             💌 อยากบอกอะไรกับพี่ไมเนอร์
           </h1>
           <p className="text-sm text-meekor-ink/75">
-            ฝากคำอวยพร ความในใจ หรือความประทับใจตลอดปี 2026 ให้สตรีมเมอร์และชาวลูกหมีได้อ่านกัน
+            ฝากคำอวยพร ความในใจ หรือความประทับใจตลอดปี 2026 ให้สตรีมเมอร์และชาวแชทได้อ่านกัน
           </p>
         </div>
 
@@ -90,7 +90,7 @@ export default function MessageWallPage() {
         <section className="glass-card neon-border mx-auto max-w-2xl rounded-3xl p-6">
           {!guest ? (
             <div className="text-center py-4">
-              <p className="text-sm text-meekor-ink/80">ตั้งชื่อเล่นลูกหมีก่อนส่งข้อความนะ 🐻</p>
+              <p className="text-sm text-meekor-ink/80">ตั้งชื่อเล่นก่อนส่งข้อความนะ 💌</p>
               <Link
                 href="/"
                 className="mt-3 inline-block rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2 text-xs font-bold text-white shadow-sm"

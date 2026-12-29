@@ -4,7 +4,7 @@ import { AppProvider } from '@/context/AppContext';
 
 export const metadata: Metadata = {
   title: 'MeekorMeekor Year-End Recap 2026 🐻💖',
-  description: 'พื้นที่ของลูกหมี — Live Quiz, Message Wall, Q&A & Year-End Recap',
+  description: 'พื้นที่ของชาวแชท MeekorMeekor — Live Quiz, Message Wall, Q&A & Year-End Recap',
   icons: {
     icon: '/images/brand/meekor-icon.jpg',
     apple: '/images/brand/meekor-icon.jpg'

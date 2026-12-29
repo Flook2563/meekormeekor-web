@@ -284,7 +284,7 @@ export default function GiveawayWheelOBSPage() {
               rows={4}
               value={customNames}
               onChange={(e) => setCustomNames(e.target.value)}
-              placeholder={'ลูกหมี A\nลูกหมี B\nลูกหมี C'}
+              placeholder={'ชื่อคนดู 1\nชื่อคนดู 2\nชื่อคนดู 3'}
               className="w-full rounded-xl border border-pink-200 bg-white p-3 text-xs text-meekor-ink"
             />
             <button

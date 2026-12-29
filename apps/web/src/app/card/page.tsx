@@ -134,7 +134,7 @@ export default function SouvenirCardPage() {
     try {
       const dataUrl = await toPng(cardRef.current, { pixelRatio: 2, cacheBust: true });
       const link = document.createElement('a');
-      link.download = `meekormeekor-2026-${guest?.displayName || 'lookmee'}.png`;
+      link.download = `meekormeekor-2026-${guest?.displayName || 'viewer'}.png`;
       link.href = dataUrl;
       link.click();
     } finally {
@@ -145,7 +145,7 @@ export default function SouvenirCardPage() {
   const craftingMessages = [
     'กำลังแกะซองการ์ดที่ระลึก... 💌',
     'กำลังสุ่มข้อความลับจากพี่ไมเนอร์... 🐻✨',
-    'กำลังประทับตรา Official Lookmee Pass... 💖'
+    'กำลังประทับตรา Official Meekor Pass... 💖'
   ];
 
   return (
@@ -159,7 +159,7 @@ export default function SouvenirCardPage() {
           <p className="mt-1 text-sm text-meekor-ink/75">
             {stage === 'REVEALED'
               ? 'การ์ดสุดพิเศษของคุณพร้อมแล้ว! กดบันทึกรูปไปแชร์ลง X / IG Story ได้เลย'
-              : 'ของขวัญชิ้นพิเศษจากพี่ไมเนอร์สำหรับลูกหมีทุกคน 1 คน 1 ใบเท่านั้น!'}
+              : 'ของขวัญชิ้นพิเศษจาก MeekorMeekor สำหรับชาวแชททุกคน 1 คน 1 ใบเท่านั้น!'}
           </p>
         </div>
 
@@ -206,7 +206,7 @@ export default function SouvenirCardPage() {
                   <p className="text-xs leading-relaxed text-meekor-ink/75">
                     ข้างในมีข้อความลับจากพี่ไมเนอร์ซ่อนอยู่ 1 ข้อความ
                     <br />
-                    สำหรับลูกหมี <strong className="text-pink-600">{guest.displayName}</strong> โดยเฉพาะ!
+                    สำหรับคุณ <strong className="text-pink-600">{guest.displayName}</strong> โดยเฉพาะ!
                   </p>
                 </div>
 
@@ -261,7 +261,7 @@ export default function SouvenirCardPage() {
                   <div className="relative z-10 space-y-5">
                     <div className="flex items-center justify-between">
                       <span className="rounded-full border border-pink-300 bg-pink-100/90 px-3 py-1 text-[11px] font-bold text-pink-700">
-                        OFFICIAL LOOKMEE PASS • 2026
+                        OFFICIAL MEEKOR PASS • 2026
                       </span>
                       <span className="text-[11px] font-bold text-pink-400">
                         #{savedCard.serialNo}
@@ -269,7 +269,7 @@ export default function SouvenirCardPage() {
                     </div>
 
                     <div>
-                      <p className="text-xs font-semibold text-pink-500">พื้นที่ของลูกหมี</p>
+                      <p className="text-xs font-semibold text-pink-500">ชาวแชท MeekorMeekor</p>
                       <h2 className="mt-1 text-3xl font-extrabold text-pink-700">
                         🐾 {guest.displayName}
                       </h2>

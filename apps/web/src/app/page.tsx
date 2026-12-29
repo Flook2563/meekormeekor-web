@@ -63,7 +63,7 @@ export default function HomePage() {
       href: '/quiz',
       enabled: settings.quizEnabled,
       title: 'Live Quiz สไตล์ Kahoot',
-      desc: 'ตอบคำถามพร้อมลูกหมีทั้งแชท ตอบไวได้คะแนนเยอะ พร้อมจัดอันดับสด!',
+      desc: 'ตอบคำถามพร้อมชาวแชททุกคน ตอบไวได้คะแนนเยอะ พร้อมจัดอันดับสด!',
       icon: Gamepad2,
       badge: liveQuiz && liveQuiz.phase !== 'IDLE' ? 'LIVE NOW' : 'เกมสด',
       accent: 'from-pink-400 to-rose-400'
@@ -116,8 +116,8 @@ export default function HomePage() {
     {
       href: '/gacha',
       enabled: settings.gachaEnabled ?? true,
-      title: 'ตู้กาชาเซียมซีลูกหมี 🔮',
-      desc: 'เขย่าสุ่มดวงปีใหม่ ลุ้นรับระดับ SSR และ Secret ลูกหมีทองคำ 3%!',
+      title: 'ตู้กาชาเซียมซีปีใหม่ 🔮',
+      desc: 'เขย่าสุ่มดวงปีใหม่ ลุ้นรับระดับ SSR และ Secret ทองคำ 3%!',
       icon: Sparkles,
       badge: 'Gacha 2027',
       accent: 'from-purple-400 to-fuchsia-400'
@@ -151,7 +151,7 @@ export default function HomePage() {
                   🔴 ห้อง Live Quiz เปิดแล้ว! ({liveQuiz.quizTitle})
                 </p>
                 <p className="text-xs text-emerald-800/80">
-                  มีลูกหมีอยู่ในห้องแล้ว {liveQuiz.playerCount.toLocaleString()} คน • กดเพื่อเข้าร่วมทันที
+                  มีคนดูอยู่ในห้องแล้ว {liveQuiz.playerCount.toLocaleString()} คน • กดเพื่อเข้าร่วมทันที
                 </p>
               </div>
             </div>
@@ -169,7 +169,7 @@ export default function HomePage() {
           <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-xl space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-pink-200 bg-pink-50 px-3 py-1 text-xs font-semibold text-pink-600">
-                <span>✨ พื้นที่ของลูกหมี</span>
+                <span>✨ พื้นที่ของชาวแชท</span>
                 <span>•</span>
                 <span>Kick & TikTok : MeekorMeekor</span>
               </div>
@@ -196,7 +196,7 @@ export default function HomePage() {
                     maxLength={24}
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="เช่น ลูกหมีเบอร์ 1, NongMee..."
+                    placeholder="เช่น ชาวแชทเบอร์ 1, NongChat..."
                     className="w-full rounded-xl border border-pink-300 bg-white px-4 py-2.5 text-sm text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none focus:ring-2 focus:ring-pink-200"
                     required
                   />
@@ -208,7 +208,7 @@ export default function HomePage() {
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2.5 text-sm font-semibold text-white shadow-neon-pink transition hover:brightness-105 disabled:opacity-50"
                     >
                       <Check className="h-4 w-4" />
-                      {saving ? 'กำลังบันทึก...' : 'เข้าสู่พื้นที่ของลูกหมี'}
+                      {saving ? 'กำลังบันทึก...' : 'เข้าสู่เว็บเลย! ✨'}
                     </button>
                     {guest && (
                       <button
@@ -224,7 +224,7 @@ export default function HomePage() {
               ) : (
                 <div className="space-y-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-pink-500">
-                    ยินดีต้อนรับลูกหมี
+                    ยินดีต้อนรับชาวแชท
                   </p>
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-xl font-bold text-meekor-ink">

@@ -191,7 +191,7 @@ function QuizPlayerContent() {
             </span>
             <h1 className="text-2xl font-bold text-meekor-ink">{quizState.quizTitle}</h1>
             <p className="text-xs text-meekor-ink/70">
-              มีลูกหมีเข้าห้องแล้ว {quizState.playerCount.toLocaleString()} คน
+              มีคนดูเข้าห้องแล้ว {quizState.playerCount.toLocaleString()} คน
             </p>
 
             {!guest && (
@@ -204,7 +204,7 @@ function QuizPlayerContent() {
                   maxLength={24}
                   value={quickName}
                   onChange={(e) => setQuickName(e.target.value)}
-                  placeholder="ตั้งชื่อเล่นลูกหมี..."
+                  placeholder="ตั้งชื่อเล่นของคุณ..."
                   className="w-full rounded-xl border border-meekor-pink/40 bg-meekor-bg px-4 py-2.5 text-sm text-meekor-ink focus:border-meekor-pink focus:outline-none"
                   required
                 />
@@ -327,7 +327,7 @@ function QuizPlayerContent() {
             {playerStatus.lastCorrect ? (
               <>
                 <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" />
-                <h2 className="mt-3 text-2xl font-bold text-emerald-700">ถูกต้อง! เก่งมากลูกหมี 🎉</h2>
+                <h2 className="mt-3 text-2xl font-bold text-emerald-700">ถูกต้อง! เก่งมาก 🎉</h2>
                 <p className="mt-2 text-3xl font-extrabold text-meekor-ink neon-text-pink">
                   +{playerStatus.lastScoreDelta.toLocaleString()} คะแนน
                 </p>
@@ -371,7 +371,7 @@ function QuizPlayerContent() {
                   #{playerStatus.rank ?? '-'}
                 </p>
                 <p className="text-sm text-meekor-ink/75">
-                  จากลูกหมีทั้งหมด {playerStatus.totalPlayers.toLocaleString()} คน • คะแนนรวม{' '}
+                  จากผู้เล่นทั้งหมด {playerStatus.totalPlayers.toLocaleString()} คน • คะแนนรวม{' '}
                   {playerStatus.totalScore.toLocaleString()}
                 </p>
 

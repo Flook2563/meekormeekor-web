@@ -316,24 +316,32 @@ export default function HomePage() {
               <div className="flex flex-wrap gap-2">
                 <Link
                   href="/stage/quiz"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-pink-300 bg-pink-50 px-3 py-2 text-xs font-semibold text-pink-700 hover:bg-pink-100"
                 >
                   <Tv className="h-3.5 w-3.5" /> OBS: Quiz Stage
                 </Link>
                 <Link
                   href="/stage/wall"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-purple-300 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100"
                 >
                   <Tv className="h-3.5 w-3.5" /> OBS: Message Wall
                 </Link>
                 <Link
                   href="/stage/qa"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                 >
                   <Tv className="h-3.5 w-3.5" /> OBS: Q&A & Polls
                 </Link>
                 <Link
                   href="/stage/wheel"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100"
                 >
                   <Tv className="h-3.5 w-3.5" /> OBS: วงล้อสุ่ม

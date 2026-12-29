@@ -40,6 +40,7 @@ export default function AdminFunPage() {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [pTitle, setPTitle] = useState('');
   const [pCaption, setPCaption] = useState('');
+  const [pUploader, setPUploader] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Doodles
@@ -49,6 +50,7 @@ export default function AdminFunPage() {
   const [clips, setClips] = useState<ClipItem[]>([]);
   const [cTitle, setCTitle] = useState('');
   const [cCaption, setCCaption] = useState('');
+  const [cUploader, setCUploader] = useState('');
   const [cUrl, setCUrl] = useState('');
   const [addingClip, setAddingClip] = useState(false);
 
@@ -115,11 +117,13 @@ export default function AdminFunPage() {
         body: JSON.stringify({
           title: pTitle.trim(),
           caption: pCaption.trim(),
-          imageUrl: up.url
+          imageUrl: up.url,
+          uploadedBy: pUploader.trim() || undefined
         })
       });
       setPTitle('');
       setPCaption('');
+      setPUploader('');
       await loadAll();
     } finally {
       setUploadingPhoto(false);
@@ -156,11 +160,13 @@ export default function AdminFunPage() {
         body: JSON.stringify({
           title: cTitle.trim(),
           caption: cCaption.trim(),
-          tiktokUrl: cUrl.trim()
+          tiktokUrl: cUrl.trim(),
+          uploadedBy: cUploader.trim() || undefined
         })
       });
       setCTitle('');
       setCCaption('');
+      setCUploader('');
       setCUrl('');
       await loadAll();
     } finally {
@@ -217,7 +223,7 @@ export default function AdminFunPage() {
             <Clapperboard className="h-5 w-5 text-pink-500" /> คลิปแห่งปีจาก TikTok ({clips.length})
           </h2>
           <form onSubmit={handleAddClip} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <input
                 type="text"
                 value={cTitle}
@@ -231,6 +237,13 @@ export default function AdminFunPage() {
                 value={cCaption}
                 onChange={(e) => setCCaption(e.target.value)}
                 placeholder="คำอธิบายสั้นๆ (ไม่ใส่ก็ได้)..."
+                className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+              />
+              <input
+                type="text"
+                value={cUploader}
+                onChange={(e) => setCUploader(e.target.value)}
+                placeholder="ชื่อคนอัปโหลด / เครดิต (ไม่ใส่ก็ได้)..."
                 className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
               />
             </div>
@@ -286,7 +299,7 @@ export default function AdminFunPage() {
           <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
             <Camera className="h-5 w-5 text-pink-500" /> แกลเลอรีโหวตภาพ & มีมแห่งปี ({photos.length})
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <input
               type="text"
               value={pTitle}
@@ -299,6 +312,13 @@ export default function AdminFunPage() {
               value={pCaption}
               onChange={(e) => setPCaption(e.target.value)}
               placeholder="คำอธิบายสั้นๆ (ไม่ใส่ก็ได้)..."
+              className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+            />
+            <input
+              type="text"
+              value={pUploader}
+              onChange={(e) => setPUploader(e.target.value)}
+              placeholder="ชื่อคนอัปโหลด / เครดิต (ไม่ใส่ก็ได้)..."
               className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
             />
           </div>

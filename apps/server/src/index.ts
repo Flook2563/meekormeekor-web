@@ -750,11 +750,15 @@ app.post('/api/admin/gallery', { preHandler: requireAdmin }, async (req, reply) 
   const schema = z.object({
     title: z.string().min(1).max(120),
     caption: z.string().max(240).default(''),
-    imageUrl: z.string().min(1)
+    imageUrl: z.string().min(1),
+    uploadedBy: z.string().max(60).optional()
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return reply.code(400).send({ error: 'ข้อมูลรูปภาพไม่ถูกต้อง' });
-  const created = store.addGalleryPhoto(parsed.data);
+  const created = store.addGalleryPhoto({
+    ...parsed.data,
+    uploadedBy: parsed.data.uploadedBy?.trim() || undefined
+  });
   io.emit('gallery:updated', store.listGalleryPhotos());
   return created;
 });
@@ -813,7 +817,8 @@ app.post('/api/admin/clips', { preHandler: requireAdmin }, async (req, reply) =>
   const schema = z.object({
     title: z.string().min(1).max(120),
     caption: z.string().max(240).default(''),
-    tiktokUrl: z.string().min(5).max(500)
+    tiktokUrl: z.string().min(5).max(500),
+    uploadedBy: z.string().max(60).optional()
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return reply.code(400).send({ error: 'กรุณากรอกชื่อคลิปและลิงก์ TikTok' });
@@ -822,7 +827,8 @@ app.post('/api/admin/clips', { preHandler: requireAdmin }, async (req, reply) =>
     title: parsed.data.title.trim(),
     caption: parsed.data.caption.trim(),
     tiktokUrl: parsed.data.tiktokUrl.trim(),
-    videoId
+    videoId,
+    uploadedBy: parsed.data.uploadedBy?.trim() || undefined
   });
   io.emit('clips:updated', store.listClips());
   return created;

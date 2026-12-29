@@ -159,6 +159,7 @@ export interface GalleryPhoto {
   title: string;
   caption: string;
   imageUrl: string;
+  uploadedBy?: string;
   likesCount: number;
   createdAt: string;
 }
@@ -169,6 +170,7 @@ export interface ClipItem {
   caption: string;
   tiktokUrl: string;
   videoId: string | null;
+  uploadedBy?: string;
   likesCount: number;
   createdAt: string;
 }

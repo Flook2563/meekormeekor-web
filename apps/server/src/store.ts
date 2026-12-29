@@ -867,12 +867,18 @@ export class AppStore {
     });
   }
 
-  addGalleryPhoto(input: { title: string; caption: string; imageUrl: string }): GalleryPhoto {
+  addGalleryPhoto(input: {
+    title: string;
+    caption: string;
+    imageUrl: string;
+    uploadedBy?: string;
+  }): GalleryPhoto {
     const item: GalleryPhoto = {
       id: crypto.randomUUID(),
       title: input.title,
       caption: input.caption,
       imageUrl: input.imageUrl,
+      uploadedBy: input.uploadedBy || undefined,
       likesCount: 0,
       createdAt: new Date().toISOString()
     };
@@ -910,6 +916,7 @@ export class AppStore {
     caption: string;
     tiktokUrl: string;
     videoId: string | null;
+    uploadedBy?: string;
   }): ClipItem {
     const item: ClipItem = {
       id: crypto.randomUUID(),
@@ -917,6 +924,7 @@ export class AppStore {
       caption: input.caption,
       tiktokUrl: input.tiktokUrl,
       videoId: input.videoId,
+      uploadedBy: input.uploadedBy || undefined,
       likesCount: 0,
       createdAt: new Date().toISOString()
     };

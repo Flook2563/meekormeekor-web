@@ -136,6 +136,11 @@ export default function ClipsOfTheYearPage() {
                       {clip.caption && (
                         <p className="mt-1 text-xs text-meekor-ink/70">{clip.caption}</p>
                       )}
+                      {clip.uploadedBy && (
+                        <p className="mt-1 text-[11px] text-pink-500/80">
+                          อัปโหลดโดย: {clip.uploadedBy}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between border-t border-pink-100 pt-3">

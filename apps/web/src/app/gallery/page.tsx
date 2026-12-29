@@ -100,6 +100,11 @@ export default function MemeGalleryPage() {
                     {photo.caption && (
                       <p className="mt-1 text-xs text-meekor-ink/70">{photo.caption}</p>
                     )}
+                    {photo.uploadedBy && (
+                      <p className="mt-1 text-[11px] text-pink-500/80">
+                        อัปโหลดโดย: {photo.uploadedBy}
+                      </p>
+                    )}
                   </div>
 
                   <div className="mt-4 flex items-center justify-between border-t border-pink-100 pt-3">

@@ -70,14 +70,96 @@ const LOG_BADGE: Record<ActivityLogType, { label: string; cls: string }> = {
   QUIZ_FINISH: { label: '🏆 จบ Quiz', cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' }
 };
 
+const PAGE_SIZE = 30;
+const QUIZ_RUNS_PER_PAGE = 10;
+
+function PaginationBar({
+  page,
+  totalItems,
+  pageSize,
+  onPageChange
+}: {
+  page: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (next: number) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  if (totalPages <= 1) return null;
+
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * pageSize + 1;
+  const end = Math.min(totalItems, safePage * pageSize);
+
+  const pages: Array<number | '...'> = [];
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === 1 || p === totalPages || Math.abs(p - safePage) <= 1) {
+      pages.push(p);
+    } else if (pages[pages.length - 1] !== '...') {
+      pages.push('...');
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
+      <p className="text-xs font-semibold text-meekor-ink/60">
+        แสดง {start.toLocaleString()}–{end.toLocaleString()} จาก {totalItems.toLocaleString()} รายการ
+        (หน้า {safePage} / {totalPages})
+      </p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+          className="rounded-full border border-pink-200 bg-white px-3 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+        >
+          ← ก่อนหน้า
+        </button>
+        {pages.map((p, idx) =>
+          p === '...' ? (
+            <span key={`dots-${idx}`} className="px-1 text-xs text-meekor-ink/40">
+              ...
+            </span>
+          ) : (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onPageChange(p)}
+              className={`h-8 min-w-[32px] rounded-full px-2.5 text-xs font-extrabold transition ${
+                p === safePage
+                  ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-neon-pink'
+                  : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+              }`}
+            >
+              {p}
+            </button>
+          )
+        )}
+        <button
+          type="button"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+          className="rounded-full border border-pink-200 bg-white px-3 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+        >
+          ถัดไป →
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminHistoryPage() {
   const { adminToken } = useApp();
   const [data, setData] = useState<HistoryPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<'quiz' | 'guests' | 'logs'>('quiz');
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
+  const [quizRunsPage, setQuizRunsPage] = useState(1);
+  const [runRankingPage, setRunRankingPage] = useState<Record<string, number>>({});
   const [guestSearch, setGuestSearch] = useState('');
+  const [guestsPage, setGuestsPage] = useState(1);
   const [logFilter, setLogFilter] = useState<'ALL' | ActivityLogType>('ALL');
+  const [logsPage, setLogsPage] = useState(1);
 
   const loadHistory = useCallback(async () => {
     if (!adminToken) return;
@@ -119,6 +201,29 @@ export default function AdminHistoryPage() {
     if (logFilter === 'ALL') return data.activityLogs;
     return data.activityLogs.filter((l) => l.type === logFilter);
   }, [data, logFilter]);
+
+  const quizHistory = data?.quizHistory ?? [];
+  const safeQuizRunsPage = Math.min(
+    quizRunsPage,
+    Math.max(1, Math.ceil(quizHistory.length / QUIZ_RUNS_PER_PAGE))
+  );
+  const visibleQuizRuns = quizHistory.slice(
+    (safeQuizRunsPage - 1) * QUIZ_RUNS_PER_PAGE,
+    safeQuizRunsPage * QUIZ_RUNS_PER_PAGE
+  );
+
+  const safeGuestsPage = Math.min(
+    guestsPage,
+    Math.max(1, Math.ceil(filteredGuests.length / PAGE_SIZE))
+  );
+  const guestsStartIdx = (safeGuestsPage - 1) * PAGE_SIZE;
+  const visibleGuests = filteredGuests.slice(guestsStartIdx, guestsStartIdx + PAGE_SIZE);
+
+  const safeLogsPage = Math.min(
+    logsPage,
+    Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE))
+  );
+  const visibleLogs = filteredLogs.slice((safeLogsPage - 1) * PAGE_SIZE, safeLogsPage * PAGE_SIZE);
 
   if (!adminToken) {
     return (
@@ -239,117 +344,147 @@ export default function AdminHistoryPage() {
         {/* TAB 1: Quiz History per Run */}
         {tab === 'quiz' && (
           <section className="space-y-4">
-            {!data || data.quizHistory.length === 0 ? (
+            {!data || quizHistory.length === 0 ? (
               <div className="glass-card rounded-3xl p-12 text-center text-sm text-meekor-ink/60">
                 ยังไม่มีประวัติการเล่น Live Quiz ที่จบเกม (เมื่อกด &quot;จบเกม (Podium)&quot; ระบบจะบันทึกผลของแต่ละรอบไว้ที่นี่อัตโนมัติ)
               </div>
             ) : (
-              data.quizHistory.map((run, idx) => {
-                const isOpen = expandedRunId === run.runId;
-                return (
-                  <div
-                    key={run.runId}
-                    className="glass-card neon-border overflow-hidden rounded-3xl p-5 space-y-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-pink-100 px-2.5 py-0.5 text-[11px] font-black text-pink-700">
-                            รอบที่ #{data.quizHistory.length - idx}
-                          </span>
-                          <h2 className="text-base font-extrabold text-meekor-ink">
-                            {run.quizTitle}
-                          </h2>
+              <>
+                {visibleQuizRuns.map((run, i) => {
+                  const idx = (safeQuizRunsPage - 1) * QUIZ_RUNS_PER_PAGE + i;
+                  const isOpen = expandedRunId === run.runId;
+                  const currentRankPage = Math.min(
+                    runRankingPage[run.runId] ?? 1,
+                    Math.max(1, Math.ceil(run.rankings.length / PAGE_SIZE))
+                  );
+                  const visibleRankings = run.rankings.slice(
+                    (currentRankPage - 1) * PAGE_SIZE,
+                    currentRankPage * PAGE_SIZE
+                  );
+                  return (
+                    <div
+                      key={run.runId}
+                      className="glass-card neon-border overflow-hidden rounded-3xl p-5 space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-pink-100 px-2.5 py-0.5 text-[11px] font-black text-pink-700">
+                              รอบที่ #{quizHistory.length - idx}
+                            </span>
+                            <h2 className="text-base font-extrabold text-meekor-ink">
+                              {run.quizTitle}
+                            </h2>
+                          </div>
+                          <p className="text-xs text-meekor-ink/65">
+                            จบเกมเมื่อ {formatDateTime(run.finishedAt)} • ผู้เล่น{' '}
+                            <strong className="text-pink-600">{run.playerCount}</strong> คน
+                          </p>
                         </div>
-                        <p className="text-xs text-meekor-ink/65">
-                          จบเกมเมื่อ {formatDateTime(run.finishedAt)} • ผู้เล่น{' '}
-                          <strong className="text-pink-600">{run.playerCount}</strong> คน
-                        </p>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadCsv(
+                                `quiz-${run.quizTitle.slice(0, 20)}-${run.finishedAt.slice(0, 10)}.csv`,
+                                ['อันดับ', 'ชื่อผู้เล่น', 'คะแนนรวม', 'ตอบถูก (ข้อ)', 'Streak สูงสุด'],
+                                run.rankings.map((r) => [
+                                  r.rank,
+                                  r.displayName,
+                                  r.score,
+                                  r.correctCount,
+                                  r.maxStreak
+                                ])
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-3 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50"
+                          >
+                            <Download className="h-3.5 w-3.5" /> Export CSV
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedRunId(isOpen ? null : run.runId)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-pink-100 px-3 py-1.5 text-xs font-bold text-pink-700 hover:bg-pink-200"
+                          >
+                            {isOpen ? (
+                              <>
+                                ซ่อนอันดับ <ChevronUp className="h-3.5 w-3.5" />
+                              </>
+                            ) : (
+                              <>
+                                ดูอันดับทั้งหมด <ChevronDown className="h-3.5 w-3.5" />
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            downloadCsv(
-                              `quiz-${run.quizTitle.slice(0, 20)}-${run.finishedAt.slice(0, 10)}.csv`,
-                              ['อันดับ', 'ชื่อผู้เล่น', 'คะแนนรวม', 'ตอบถูก (ข้อ)', 'Streak สูงสุด'],
-                              run.rankings.map((r) => [
-                                r.rank,
-                                r.displayName,
-                                r.score,
-                                r.correctCount,
-                                r.maxStreak
-                              ])
-                            )
-                          }
-                          className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-3 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50"
-                        >
-                          <Download className="h-3.5 w-3.5" /> Export CSV
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setExpandedRunId(isOpen ? null : run.runId)}
-                          className="inline-flex items-center gap-1 rounded-xl bg-pink-100 px-3 py-1.5 text-xs font-bold text-pink-700 hover:bg-pink-200"
-                        >
-                          {isOpen ? (
-                            <>
-                              ซ่อนอันดับ <ChevronUp className="h-3.5 w-3.5" />
-                            </>
-                          ) : (
-                            <>
-                              ดูอันดับทั้งหมด <ChevronDown className="h-3.5 w-3.5" />
-                            </>
-                          )}
-                        </button>
-                      </div>
+                      {isOpen && (
+                        <>
+                          <div className="overflow-x-auto rounded-2xl border border-pink-100 bg-white">
+                            <table className="w-full text-left text-xs">
+                              <thead className="bg-pink-50/80 text-pink-700">
+                                <tr>
+                                  <th className="px-4 py-2.5 font-extrabold">อันดับ</th>
+                                  <th className="px-4 py-2.5 font-extrabold">ชื่อผู้เล่น</th>
+                                  <th className="px-4 py-2.5 font-extrabold text-right">คะแนนรวม</th>
+                                  <th className="px-4 py-2.5 font-extrabold text-right">ตอบถูก</th>
+                                  <th className="px-4 py-2.5 font-extrabold text-right">Max Streak</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-pink-100">
+                                {visibleRankings.map((r) => (
+                                  <tr
+                                    key={`${run.runId}-${r.guestId}`}
+                                    className="hover:bg-pink-50/40"
+                                  >
+                                    <td className="px-4 py-2 font-black text-pink-600">
+                                      {r.rank === 1
+                                        ? '🥇 #1'
+                                        : r.rank === 2
+                                          ? '🥈 #2'
+                                          : r.rank === 3
+                                            ? '🥉 #3'
+                                            : `#${r.rank}`}
+                                    </td>
+                                    <td className="px-4 py-2 font-bold text-meekor-ink">
+                                      {r.displayName}
+                                    </td>
+                                    <td className="px-4 py-2 text-right font-extrabold text-pink-700">
+                                      {r.score.toLocaleString()}
+                                    </td>
+                                    <td className="px-4 py-2 text-right text-meekor-ink/75">
+                                      {r.correctCount} ข้อ
+                                    </td>
+                                    <td className="px-4 py-2 text-right text-meekor-ink/75">
+                                      🔥 {r.maxStreak}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                          <PaginationBar
+                            page={currentRankPage}
+                            totalItems={run.rankings.length}
+                            pageSize={PAGE_SIZE}
+                            onPageChange={(next) =>
+                              setRunRankingPage((prev) => ({ ...prev, [run.runId]: next }))
+                            }
+                          />
+                        </>
+                      )}
                     </div>
-
-                    {isOpen && (
-                      <div className="overflow-x-auto rounded-2xl border border-pink-100 bg-white">
-                        <table className="w-full text-left text-xs">
-                          <thead className="bg-pink-50/80 text-pink-700">
-                            <tr>
-                              <th className="px-4 py-2.5 font-extrabold">อันดับ</th>
-                              <th className="px-4 py-2.5 font-extrabold">ชื่อผู้เล่น</th>
-                              <th className="px-4 py-2.5 font-extrabold text-right">คะแนนรวม</th>
-                              <th className="px-4 py-2.5 font-extrabold text-right">ตอบถูก</th>
-                              <th className="px-4 py-2.5 font-extrabold text-right">Max Streak</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-pink-100">
-                            {run.rankings.map((r) => (
-                              <tr key={`${run.runId}-${r.guestId}`} className="hover:bg-pink-50/40">
-                                <td className="px-4 py-2 font-black text-pink-600">
-                                  {r.rank === 1
-                                    ? '🥇 #1'
-                                    : r.rank === 2
-                                      ? '🥈 #2'
-                                      : r.rank === 3
-                                        ? '🥉 #3'
-                                        : `#${r.rank}`}
-                                </td>
-                                <td className="px-4 py-2 font-bold text-meekor-ink">
-                                  {r.displayName}
-                                </td>
-                                <td className="px-4 py-2 text-right font-extrabold text-pink-700">
-                                  {r.score.toLocaleString()}
-                                </td>
-                                <td className="px-4 py-2 text-right text-meekor-ink/75">
-                                  {r.correctCount} ข้อ
-                                </td>
-                                <td className="px-4 py-2 text-right text-meekor-ink/75">
-                                  🔥 {r.maxStreak}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+                  );
+                })}
+                <PaginationBar
+                  page={safeQuizRunsPage}
+                  totalItems={quizHistory.length}
+                  pageSize={QUIZ_RUNS_PER_PAGE}
+                  onPageChange={setQuizRunsPage}
+                />
+              </>
             )}
           </section>
         )}
@@ -363,7 +498,10 @@ export default function AdminHistoryPage() {
                 <input
                   type="text"
                   value={guestSearch}
-                  onChange={(e) => setGuestSearch(e.target.value)}
+                  onChange={(e) => {
+                    setGuestSearch(e.target.value);
+                    setGuestsPage(1);
+                  }}
                   placeholder="ค้นหาชื่อ Display Name..."
                   className="w-full rounded-xl border border-pink-200 bg-white py-2 pl-9 pr-4 text-sm text-meekor-ink focus:border-pink-400 focus:outline-none"
                 />
@@ -391,62 +529,70 @@ export default function AdminHistoryPage() {
             {filteredGuests.length === 0 ? (
               <p className="py-10 text-center text-sm text-meekor-ink/60">ไม่พบรายชื่อผู้เข้าร่วม</p>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-pink-100 bg-white">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-pink-50/80 text-pink-700">
-                    <tr>
-                      <th className="px-4 py-2.5 font-extrabold">#</th>
-                      <th className="px-4 py-2.5 font-extrabold">ชื่อ Display Name</th>
-                      <th className="px-4 py-2.5 font-extrabold">เวลาที่เข้าเว็บ</th>
-                      <th className="px-4 py-2.5 font-extrabold">สถานะ</th>
-                      <th className="px-4 py-2.5 font-extrabold text-right">จัดการ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-pink-100">
-                    {filteredGuests.map((g, idx) => (
-                      <tr key={g.id} className="hover:bg-pink-50/40">
-                        <td className="px-4 py-2 text-meekor-ink/50">{idx + 1}</td>
-                        <td className="px-4 py-2 font-bold text-meekor-ink">🐾 {g.displayName}</td>
-                        <td className="px-4 py-2 text-meekor-ink/65">
-                          {formatDateTime(g.createdAt)}
-                        </td>
-                        <td className="px-4 py-2">
-                          {g.isBanned ? (
-                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">
-                              ถูกระงับ
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700">
-                              ปกติ
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleBan(g)}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                              g.isBanned
-                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                : 'bg-rose-50 text-rose-600 hover:bg-rose-100'
-                            }`}
-                          >
-                            {g.isBanned ? (
-                              <>
-                                <CheckCircle2 className="h-3 w-3" /> ปลดแบน
-                              </>
-                            ) : (
-                              <>
-                                <Ban className="h-3 w-3" /> แบน
-                              </>
-                            )}
-                          </button>
-                        </td>
+              <>
+                <div className="overflow-x-auto rounded-2xl border border-pink-100 bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-pink-50/80 text-pink-700">
+                      <tr>
+                        <th className="px-4 py-2.5 font-extrabold">#</th>
+                        <th className="px-4 py-2.5 font-extrabold">ชื่อ Display Name</th>
+                        <th className="px-4 py-2.5 font-extrabold">เวลาที่เข้าเว็บ</th>
+                        <th className="px-4 py-2.5 font-extrabold">สถานะ</th>
+                        <th className="px-4 py-2.5 font-extrabold text-right">จัดการ</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-pink-100">
+                      {visibleGuests.map((g, i) => (
+                        <tr key={g.id} className="hover:bg-pink-50/40">
+                          <td className="px-4 py-2 text-meekor-ink/50">{guestsStartIdx + i + 1}</td>
+                          <td className="px-4 py-2 font-bold text-meekor-ink">🐾 {g.displayName}</td>
+                          <td className="px-4 py-2 text-meekor-ink/65">
+                            {formatDateTime(g.createdAt)}
+                          </td>
+                          <td className="px-4 py-2">
+                            {g.isBanned ? (
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">
+                                ถูกระงับ
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700">
+                                ปกติ
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBan(g)}
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                                g.isBanned
+                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  : 'bg-rose-50 text-rose-600 hover:bg-rose-100'
+                              }`}
+                            >
+                              {g.isBanned ? (
+                                <>
+                                  <CheckCircle2 className="h-3 w-3" /> ปลดแบน
+                                </>
+                              ) : (
+                                <>
+                                  <Ban className="h-3 w-3" /> แบน
+                                </>
+                              )}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  page={safeGuestsPage}
+                  totalItems={filteredGuests.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setGuestsPage}
+                />
+              </>
             )}
           </section>
         )}
@@ -468,7 +614,10 @@ export default function AdminHistoryPage() {
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setLogFilter(key)}
+                  onClick={() => {
+                    setLogFilter(key);
+                    setLogsPage(1);
+                  }}
                   className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                     logFilter === key
                       ? 'bg-pink-500 text-white'
@@ -485,30 +634,38 @@ export default function AdminHistoryPage() {
                 ยังไม่มีบันทึกกิจกรรมในหมวดนี้
               </p>
             ) : (
-              <div className="space-y-2">
-                {filteredLogs.map((log) => {
-                  const badge = LOG_BADGE[log.type];
-                  return (
-                    <div
-                      key={log.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-pink-100 bg-white px-4 py-3 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${badge.cls}`}
-                        >
-                          {badge.label}
+              <>
+                <div className="space-y-2">
+                  {visibleLogs.map((log) => {
+                    const badge = LOG_BADGE[log.type];
+                    return (
+                      <div
+                        key={log.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-pink-100 bg-white px-4 py-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                          <span className="font-extrabold text-pink-700">{log.actorName}</span>
+                          <span className="text-meekor-ink/80">{log.summary}</span>
+                        </div>
+                        <span className="text-[11px] text-meekor-ink/50">
+                          {formatDateTime(log.createdAt)}
                         </span>
-                        <span className="font-extrabold text-pink-700">{log.actorName}</span>
-                        <span className="text-meekor-ink/80">{log.summary}</span>
                       </div>
-                      <span className="text-[11px] text-meekor-ink/50">
-                        {formatDateTime(log.createdAt)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+                <PaginationBar
+                  page={safeLogsPage}
+                  totalItems={filteredLogs.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setLogsPage}
+                />
+              </>
             )}
           </section>
         )}

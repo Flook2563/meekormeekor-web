@@ -12,7 +12,9 @@ import {
   PaintBucket,
   Pencil,
   Highlighter,
-  Sparkles
+  Sparkles,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { DoodleItem } from '@meekor/shared';
@@ -41,6 +43,7 @@ const COLORS = [
 ];
 
 const STAMPS = ['💖', '🐻', '🐥', '🐱', '🎀', '✨', '⭐', '🍓'];
+const DOODLES_PER_PAGE = 12;
 
 function resolveImg(url: string) {
   return url.startsWith('/api/') ? `${API_URL}${url}` : url;
@@ -127,6 +130,8 @@ export default function DoodleBoardPage() {
   const [brushSize, setBrushSize] = useState(5);
   const [canUndo, setCanUndo] = useState(false);
   const [doodles, setDoodles] = useState<DoodleItem[]>([]);
+  const [showGallery, setShowGallery] = useState(true);
+  const [galleryPage, setGalleryPage] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [zoomItem, setZoomItem] = useState<DoodleItem | null>(null);
@@ -493,35 +498,143 @@ export default function DoodleBoardPage() {
           )}
         </section>
 
-        {/* Doodle Gallery */}
+        {/* Doodle Gallery (Collapsible + Paginated) */}
         <section className="space-y-4">
-          <h2 className="text-xl font-bold text-pink-700">
-            🖼️ ผลงานศิลปะของชาวแชท ({doodles.length})
-          </h2>
-          {doodles.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-sm text-meekor-ink/60">
-              ยังไม่มีภาพวาดเลย มาเป็นศิลปินคนแรกของบอร์ดกัน! 🎨
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {doodles.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => setZoomItem(d)}
-                  className="glass-card group overflow-hidden rounded-2xl p-2.5 text-left transition hover:-translate-y-0.5 hover:border-pink-400"
-                >
-                  <img
-                    src={resolveImg(d.imageUrl)}
-                    alt={`Doodle by ${d.authorName}`}
-                    className="aspect-[600/380] w-full rounded-xl border border-pink-100 bg-white object-contain"
-                  />
-                  <p className="mt-2 truncate px-1 text-xs font-bold text-pink-600">
-                    🐾 {d.authorName}
-                  </p>
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold text-pink-700">
+              🖼️ ผลงานศิลปะของชาวแชท ({doodles.length.toLocaleString()})
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setShowGallery((v) => !v);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-white px-4 py-1.5 text-xs font-bold text-pink-600 shadow-sm hover:bg-pink-50"
+            >
+              {showGallery ? (
+                <>
+                  ซ่อนภาพคนอื่น <ChevronUp className="h-4 w-4" />
+                </>
+              ) : (
+                <>
+                  เปิดดูภาพคนอื่น ({doodles.length.toLocaleString()}){' '}
+                  <ChevronDown className="h-4 w-4" />
+                </>
+              )}
+            </button>
+          </div>
+
+          {showGallery && (
+            <>
+              {doodles.length === 0 ? (
+                <div className="glass-card rounded-2xl p-8 text-center text-sm text-meekor-ink/60">
+                  ยังไม่มีภาพวาดเลย มาเป็นศิลปินคนแรกของบอร์ดกัน! 🎨
+                </div>
+              ) : (
+                (() => {
+                  const totalPages = Math.max(1, Math.ceil(doodles.length / DOODLES_PER_PAGE));
+                  const safePage = Math.min(galleryPage, totalPages);
+                  const startIdx = (safePage - 1) * DOODLES_PER_PAGE;
+                  const visibleDoodles = doodles.slice(startIdx, startIdx + DOODLES_PER_PAGE);
+
+                  const pages: Array<number | '...'> = [];
+                  for (let p = 1; p <= totalPages; p++) {
+                    if (p === 1 || p === totalPages || Math.abs(p - safePage) <= 1) {
+                      pages.push(p);
+                    } else if (pages[pages.length - 1] !== '...') {
+                      pages.push('...');
+                    }
+                  }
+
+                  return (
+                    <>
+                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                        {visibleDoodles.map((d) => (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => setZoomItem(d)}
+                            className="glass-card group overflow-hidden rounded-2xl p-2.5 text-left transition hover:-translate-y-0.5 hover:border-pink-400"
+                          >
+                            <img
+                              src={resolveImg(d.imageUrl)}
+                              alt={`Doodle by ${d.authorName}`}
+                              loading="lazy"
+                              className="aspect-[600/380] w-full rounded-xl border border-pink-100 bg-white object-contain"
+                            />
+                            <p className="mt-2 truncate px-1 text-xs font-bold text-pink-600">
+                              🐾 {d.authorName}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+
+                      {totalPages > 1 && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                          <p className="text-xs font-semibold text-meekor-ink/60">
+                            แสดง {(startIdx + 1).toLocaleString()}–
+                            {Math.min(doodles.length, startIdx + DOODLES_PER_PAGE).toLocaleString()}{' '}
+                            จาก {doodles.length.toLocaleString()} ภาพ (หน้า {safePage} /{' '}
+                            {totalPages})
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={safePage <= 1}
+                              onClick={() => {
+                                playClick();
+                                setGalleryPage(safePage - 1);
+                              }}
+                              className="rounded-full border border-pink-200 bg-white px-3.5 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+                            >
+                              ← ก่อนหน้า
+                            </button>
+                            {pages.map((p, idx) =>
+                              p === '...' ? (
+                                <span
+                                  key={`dots-${idx}`}
+                                  className="px-1 text-xs text-meekor-ink/40"
+                                >
+                                  ...
+                                </span>
+                              ) : (
+                                <button
+                                  key={p}
+                                  type="button"
+                                  onClick={() => {
+                                    playClick();
+                                    setGalleryPage(p);
+                                  }}
+                                  className={`h-8 min-w-[32px] rounded-full px-2.5 text-xs font-extrabold transition ${
+                                    p === safePage
+                                      ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-neon-pink'
+                                      : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                                  }`}
+                                >
+                                  {p}
+                                </button>
+                              )
+                            )}
+                            <button
+                              type="button"
+                              disabled={safePage >= totalPages}
+                              onClick={() => {
+                                playClick();
+                                setGalleryPage(safePage + 1);
+                              }}
+                              className="rounded-full border border-pink-200 bg-white px-3.5 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+                            >
+                              ถัดไป →
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()
+              )}
+            </>
           )}
         </section>
 

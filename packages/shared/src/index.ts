@@ -184,6 +184,40 @@ export interface ClipItem {
   createdAt: string;
 }
 
+export interface QuizHistoryEntry {
+  guestId: string;
+  displayName: string;
+  score: number;
+  rank: number;
+  correctCount: number;
+  maxStreak: number;
+}
+
+export interface QuizHistoryRun {
+  runId: string;
+  quizId: string;
+  quizTitle: string;
+  playerCount: number;
+  finishedAt: string;
+  rankings: QuizHistoryEntry[];
+}
+
+export type ActivityLogType =
+  | 'GACHA'
+  | 'CARD_SECRET'
+  | 'CLIP_SUBMIT'
+  | 'PHOTO_SUBMIT'
+  | 'QUIZ_FINISH';
+
+export interface ActivityLogEntry {
+  id: string;
+  type: ActivityLogType;
+  actorName: string;
+  summary: string;
+  meta?: string;
+  createdAt: string;
+}
+
 export interface SiteSettings {
   quizEnabled: boolean;
   wallEnabled: boolean;

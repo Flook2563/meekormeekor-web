@@ -1,0 +1,518 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  Trophy,
+  Users,
+  Activity,
+  Download,
+  RefreshCw,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  Ban,
+  CheckCircle2
+} from 'lucide-react';
+import type { ActivityLogEntry, ActivityLogType, GuestProfile, QuizHistoryRun } from '@meekor/shared';
+import { Navbar } from '@/components/Navbar';
+import { useApp } from '@/context/AppContext';
+import { apiFetch } from '@/lib/api';
+
+interface HistoryPayload {
+  stats: {
+    totalGuests: number;
+    totalQuizRuns: number;
+    totalWallMessages: number;
+    totalQAResponses: number;
+    totalDoodles: number;
+    totalGallery: number;
+    totalClips: number;
+    totalActivityLogs: number;
+  };
+  guests: GuestProfile[];
+  quizHistory: QuizHistoryRun[];
+  activityLogs: ActivityLogEntry[];
+}
+
+function formatDateTime(iso: string) {
+  try {
+    return new Date(iso).toLocaleString('th-TH', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
+  const escape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const LOG_BADGE: Record<ActivityLogType, { label: string; cls: string }> = {
+  GACHA: { label: '🔮 กาชา', cls: 'bg-purple-100 text-purple-700 border-purple-200' },
+  CARD_SECRET: { label: '💎 การ์ด SECRET', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+  CLIP_SUBMIT: { label: '🎬 ส่งคลิป', cls: 'bg-pink-100 text-pink-700 border-pink-200' },
+  PHOTO_SUBMIT: { label: '📸 ส่งภาพ', cls: 'bg-sky-100 text-sky-700 border-sky-200' },
+  QUIZ_FINISH: { label: '🏆 จบ Quiz', cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' }
+};
+
+export default function AdminHistoryPage() {
+  const { adminToken } = useApp();
+  const [data, setData] = useState<HistoryPayload | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState<'quiz' | 'guests' | 'logs'>('quiz');
+  const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
+  const [guestSearch, setGuestSearch] = useState('');
+  const [logFilter, setLogFilter] = useState<'ALL' | ActivityLogType>('ALL');
+
+  const loadHistory = useCallback(async () => {
+    if (!adminToken) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch<HistoryPayload>('/api/admin/history', { adminToken });
+      setData(res);
+      if (res.quizHistory.length > 0) {
+        setExpandedRunId((curr) => curr ?? res.quizHistory[0].runId);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [adminToken]);
+
+  useEffect(() => {
+    loadHistory().catch(() => {});
+  }, [loadHistory]);
+
+  async function handleToggleBan(guest: GuestProfile) {
+    if (!adminToken) return;
+    await apiFetch(`/api/admin/guests/${guest.id}/ban`, {
+      method: 'POST',
+      adminToken,
+      body: JSON.stringify({ isBanned: !guest.isBanned })
+    });
+    await loadHistory();
+  }
+
+  const filteredGuests = useMemo(() => {
+    if (!data) return [];
+    const q = guestSearch.trim().toLowerCase();
+    if (!q) return data.guests;
+    return data.guests.filter((g) => g.displayName.toLowerCase().includes(q));
+  }, [data, guestSearch]);
+
+  const filteredLogs = useMemo(() => {
+    if (!data) return [];
+    if (logFilter === 'ALL') return data.activityLogs;
+    return data.activityLogs.filter((l) => l.type === logFilter);
+  }, [data, logFilter]);
+
+  if (!adminToken) {
+    return (
+      <div className="min-h-screen">
+        <Navbar />
+        <div className="p-16 text-center">
+          <Link
+            href="/admin"
+            className="rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-sm font-bold text-white"
+          >
+            ไปหน้า Admin Login
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen pb-16">
+      <Navbar />
+      <main className="mx-auto max-w-6xl px-4 pt-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin"
+              className="rounded-xl border border-pink-200 bg-white p-2 text-pink-600 hover:bg-pink-50"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div>
+              <h1 className="text-2xl font-bold text-pink-700">
+                📊 ประวัติ & สถิติกิจกรรม (Activity History)
+              </h1>
+              <p className="text-xs text-meekor-ink/65">
+                ดูผลคะแนน Live Quiz แยกทุกรอบ, รายชื่อผู้เล่นทั้งหมด และบันทึกกิจกรรมย้อนหลัง
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => loadHistory()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            รีเฟรชข้อมูล
+          </button>
+        </div>
+
+        {/* Overview Stats */}
+        {data && (
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            {[
+              ['👥 ผู้เล่นทั้งหมด', data.stats.totalGuests],
+              ['🏆 รอบ Quiz ที่จบ', data.stats.totalQuizRuns],
+              ['💌 ข้อความ Wall', data.stats.totalWallMessages],
+              ['💬 คำตอบ Q&A', data.stats.totalQAResponses],
+              ['🎨 ภาพวาด', data.stats.totalDoodles],
+              ['📸 รูปแกลเลอรี', data.stats.totalGallery],
+              ['🎬 คลิป TikTok', data.stats.totalClips]
+            ].map(([label, val]) => (
+              <div
+                key={String(label)}
+                className="glass-card rounded-2xl border border-pink-200/80 p-3.5 text-center"
+              >
+                <p className="text-[11px] font-semibold text-meekor-ink/65">{label}</p>
+                <p className="mt-1 text-2xl font-black text-pink-700">
+                  {Number(val).toLocaleString()}
+                </p>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* Tab Switcher */}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('quiz')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+              tab === 'quiz'
+                ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-neon-pink'
+                : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+            }`}
+          >
+            <Trophy className="h-3.5 w-3.5" />
+            ประวัติ Live Quiz แยกตามรอบ ({data?.quizHistory.length ?? 0})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('guests')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+              tab === 'guests'
+                ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-neon-pink'
+                : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            รายชื่อผู้เข้าร่วมทั้งหมด ({data?.guests.length ?? 0})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('logs')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+              tab === 'logs'
+                ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-neon-pink'
+                : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5" />
+            บันทึกกิจกรรมล่าสุด ({data?.activityLogs.length ?? 0})
+          </button>
+        </div>
+
+        {/* TAB 1: Quiz History per Run */}
+        {tab === 'quiz' && (
+          <section className="space-y-4">
+            {!data || data.quizHistory.length === 0 ? (
+              <div className="glass-card rounded-3xl p-12 text-center text-sm text-meekor-ink/60">
+                ยังไม่มีประวัติการเล่น Live Quiz ที่จบเกม (เมื่อกด &quot;จบเกม (Podium)&quot; ระบบจะบันทึกผลของแต่ละรอบไว้ที่นี่อัตโนมัติ)
+              </div>
+            ) : (
+              data.quizHistory.map((run, idx) => {
+                const isOpen = expandedRunId === run.runId;
+                return (
+                  <div
+                    key={run.runId}
+                    className="glass-card neon-border overflow-hidden rounded-3xl p-5 space-y-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-pink-100 px-2.5 py-0.5 text-[11px] font-black text-pink-700">
+                            รอบที่ #{data.quizHistory.length - idx}
+                          </span>
+                          <h2 className="text-base font-extrabold text-meekor-ink">
+                            {run.quizTitle}
+                          </h2>
+                        </div>
+                        <p className="text-xs text-meekor-ink/65">
+                          จบเกมเมื่อ {formatDateTime(run.finishedAt)} • ผู้เล่น{' '}
+                          <strong className="text-pink-600">{run.playerCount}</strong> คน
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadCsv(
+                              `quiz-${run.quizTitle.slice(0, 20)}-${run.finishedAt.slice(0, 10)}.csv`,
+                              ['อันดับ', 'ชื่อผู้เล่น', 'คะแนนรวม', 'ตอบถูก (ข้อ)', 'Streak สูงสุด'],
+                              run.rankings.map((r) => [
+                                r.rank,
+                                r.displayName,
+                                r.score,
+                                r.correctCount,
+                                r.maxStreak
+                              ])
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-3 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50"
+                        >
+                          <Download className="h-3.5 w-3.5" /> Export CSV
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedRunId(isOpen ? null : run.runId)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-pink-100 px-3 py-1.5 text-xs font-bold text-pink-700 hover:bg-pink-200"
+                        >
+                          {isOpen ? (
+                            <>
+                              ซ่อนอันดับ <ChevronUp className="h-3.5 w-3.5" />
+                            </>
+                          ) : (
+                            <>
+                              ดูอันดับทั้งหมด <ChevronDown className="h-3.5 w-3.5" />
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isOpen && (
+                      <div className="overflow-x-auto rounded-2xl border border-pink-100 bg-white">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-pink-50/80 text-pink-700">
+                            <tr>
+                              <th className="px-4 py-2.5 font-extrabold">อันดับ</th>
+                              <th className="px-4 py-2.5 font-extrabold">ชื่อผู้เล่น</th>
+                              <th className="px-4 py-2.5 font-extrabold text-right">คะแนนรวม</th>
+                              <th className="px-4 py-2.5 font-extrabold text-right">ตอบถูก</th>
+                              <th className="px-4 py-2.5 font-extrabold text-right">Max Streak</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-pink-100">
+                            {run.rankings.map((r) => (
+                              <tr key={`${run.runId}-${r.guestId}`} className="hover:bg-pink-50/40">
+                                <td className="px-4 py-2 font-black text-pink-600">
+                                  {r.rank === 1
+                                    ? '🥇 #1'
+                                    : r.rank === 2
+                                      ? '🥈 #2'
+                                      : r.rank === 3
+                                        ? '🥉 #3'
+                                        : `#${r.rank}`}
+                                </td>
+                                <td className="px-4 py-2 font-bold text-meekor-ink">
+                                  {r.displayName}
+                                </td>
+                                <td className="px-4 py-2 text-right font-extrabold text-pink-700">
+                                  {r.score.toLocaleString()}
+                                </td>
+                                <td className="px-4 py-2 text-right text-meekor-ink/75">
+                                  {r.correctCount} ข้อ
+                                </td>
+                                <td className="px-4 py-2 text-right text-meekor-ink/75">
+                                  🔥 {r.maxStreak}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </section>
+        )}
+
+        {/* TAB 2: All Guests */}
+        {tab === 'guests' && (
+          <section className="glass-card rounded-3xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-pink-400" />
+                <input
+                  type="text"
+                  value={guestSearch}
+                  onChange={(e) => setGuestSearch(e.target.value)}
+                  placeholder="ค้นหาชื่อ Display Name..."
+                  className="w-full rounded-xl border border-pink-200 bg-white py-2 pl-9 pr-4 text-sm text-meekor-ink focus:border-pink-400 focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={!filteredGuests.length}
+                onClick={() =>
+                  downloadCsv(
+                    `meekor-guests-${new Date().toISOString().slice(0, 10)}.csv`,
+                    ['ชื่อผู้เล่น', 'สถานะ', 'เวลาเข้าใช้งานครั้งแรก'],
+                    filteredGuests.map((g) => [
+                      g.displayName,
+                      g.isBanned ? 'ถูกระงับ' : 'ปกติ',
+                      formatDateTime(g.createdAt)
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+              >
+                <Download className="h-3.5 w-3.5" /> Export รายชื่อ CSV
+              </button>
+            </div>
+
+            {filteredGuests.length === 0 ? (
+              <p className="py-10 text-center text-sm text-meekor-ink/60">ไม่พบรายชื่อผู้เข้าร่วม</p>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-pink-100 bg-white">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-pink-50/80 text-pink-700">
+                    <tr>
+                      <th className="px-4 py-2.5 font-extrabold">#</th>
+                      <th className="px-4 py-2.5 font-extrabold">ชื่อ Display Name</th>
+                      <th className="px-4 py-2.5 font-extrabold">เวลาที่เข้าเว็บ</th>
+                      <th className="px-4 py-2.5 font-extrabold">สถานะ</th>
+                      <th className="px-4 py-2.5 font-extrabold text-right">จัดการ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-pink-100">
+                    {filteredGuests.map((g, idx) => (
+                      <tr key={g.id} className="hover:bg-pink-50/40">
+                        <td className="px-4 py-2 text-meekor-ink/50">{idx + 1}</td>
+                        <td className="px-4 py-2 font-bold text-meekor-ink">🐾 {g.displayName}</td>
+                        <td className="px-4 py-2 text-meekor-ink/65">
+                          {formatDateTime(g.createdAt)}
+                        </td>
+                        <td className="px-4 py-2">
+                          {g.isBanned ? (
+                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">
+                              ถูกระงับ
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700">
+                              ปกติ
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBan(g)}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                              g.isBanned
+                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                : 'bg-rose-50 text-rose-600 hover:bg-rose-100'
+                            }`}
+                          >
+                            {g.isBanned ? (
+                              <>
+                                <CheckCircle2 className="h-3 w-3" /> ปลดแบน
+                              </>
+                            ) : (
+                              <>
+                                <Ban className="h-3 w-3" /> แบน
+                              </>
+                            )}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 3: Activity Logs */}
+        {tab === 'logs' && (
+          <section className="glass-card rounded-3xl p-5 space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ['ALL', 'ทั้งหมด'],
+                  ['GACHA', '🔮 กาชา'],
+                  ['CARD_SECRET', '💎 การ์ด SECRET'],
+                  ['CLIP_SUBMIT', '🎬 ส่งคลิป'],
+                  ['PHOTO_SUBMIT', '📸 ส่งภาพ'],
+                  ['QUIZ_FINISH', '🏆 จบ Quiz']
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setLogFilter(key)}
+                  className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                    logFilter === key
+                      ? 'bg-pink-500 text-white'
+                      : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {filteredLogs.length === 0 ? (
+              <p className="py-10 text-center text-sm text-meekor-ink/60">
+                ยังไม่มีบันทึกกิจกรรมในหมวดนี้
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {filteredLogs.map((log) => {
+                  const badge = LOG_BADGE[log.type];
+                  return (
+                    <div
+                      key={log.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-pink-100 bg-white px-4 py-3 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${badge.cls}`}
+                        >
+                          {badge.label}
+                        </span>
+                        <span className="font-extrabold text-pink-700">{log.actorName}</span>
+                        <span className="text-meekor-ink/80">{log.summary}</span>
+                      </div>
+                      <span className="text-[11px] text-meekor-ink/50">
+                        {formatDateTime(log.createdAt)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

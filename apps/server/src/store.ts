@@ -4,6 +4,8 @@ import path from 'node:path';
 import { getPrisma, initPrisma, isPostgresActive } from './db.js';
 import {
   DEFAULT_SITE_SETTINGS,
+  type ActivityLogEntry,
+  type ActivityLogType,
   type ClipItem,
   type DoodleItem,
   type GachaFortune,
@@ -15,6 +17,7 @@ import {
   type QAPromptType,
   type QAResponse,
   type Quiz,
+  type QuizHistoryRun,
   type QuizQuestion,
   type RecapItem,
   type RecapSection,
@@ -38,6 +41,8 @@ interface PersistedData {
     string,
     Record<string, { score: number; rank: number; correctCount: number; maxStreak: number; quizTitle: string }>
   >;
+  quizHistory: QuizHistoryRun[];
+  activityLogs: ActivityLogEntry[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -277,7 +282,9 @@ function createSeedData(): PersistedData {
     ],
     clips: [],
     siteSettings: { ...DEFAULT_SITE_SETTINGS },
-    quizFinalResults: {}
+    quizFinalResults: {},
+    quizHistory: [],
+    activityLogs: []
   };
 }
 
@@ -340,7 +347,9 @@ export class AppStore {
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
-          quizFinalResults: parsed.quizFinalResults ?? {}
+          quizFinalResults: parsed.quizFinalResults ?? {},
+          quizHistory: parsed.quizHistory ?? [],
+          activityLogs: parsed.activityLogs ?? []
         };
         this.rebuildGuestIndexes();
         console.log('🐘 [PostgreSQL] Hydrated state from database');
@@ -385,7 +394,9 @@ export class AppStore {
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
-          quizFinalResults: parsed.quizFinalResults ?? {}
+          quizFinalResults: parsed.quizFinalResults ?? {},
+          quizHistory: parsed.quizHistory ?? [],
+          activityLogs: parsed.activityLogs ?? []
         };
       }
     } catch (err) {
@@ -546,6 +557,7 @@ export class AppStore {
     quizTitle: string,
     results: Array<{
       guestId: string;
+      displayName?: string;
       score: number;
       rank: number;
       correctCount: number;
@@ -553,7 +565,8 @@ export class AppStore {
     }>
   ): void {
     this.data.quizFinalResults[quizId] = {};
-    for (const r of results) {
+    const rankings = results.map((r) => {
+      const displayName = r.displayName || this.guestsById.get(r.guestId)?.displayName || 'ผู้เล่น';
       this.data.quizFinalResults[quizId][r.guestId] = {
         score: r.score,
         rank: r.rank,
@@ -561,8 +574,70 @@ export class AppStore {
         maxStreak: r.maxStreak,
         quizTitle
       };
+      return {
+        guestId: r.guestId,
+        displayName,
+        score: r.score,
+        rank: r.rank,
+        correctCount: r.correctCount,
+        maxStreak: r.maxStreak
+      };
+    });
+
+    const run: QuizHistoryRun = {
+      runId: crypto.randomUUID(),
+      quizId,
+      quizTitle,
+      playerCount: rankings.length,
+      finishedAt: new Date().toISOString(),
+      rankings
+    };
+    this.data.quizHistory.unshift(run);
+    if (this.data.quizHistory.length > 50) {
+      this.data.quizHistory.length = 50;
+    }
+
+    const winner = rankings[0];
+    this.addActivityLog({
+      type: 'QUIZ_FINISH',
+      actorName: winner ? winner.displayName : 'Live Quiz',
+      summary: `จบเกม "${quizTitle}" (ผู้เล่น ${rankings.length} คน${winner ? ` • แชมป์: ${winner.displayName} ${winner.score} คะแนน` : ''})`
+    });
+    this.scheduleSave();
+  }
+
+  listGuests(): GuestProfile[] {
+    return [...this.data.guests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  listQuizHistory(): QuizHistoryRun[] {
+    return this.data.quizHistory;
+  }
+
+  addActivityLog(input: {
+    type: ActivityLogType;
+    actorName: string;
+    summary: string;
+    meta?: string;
+  }): ActivityLogEntry {
+    const entry: ActivityLogEntry = {
+      id: crypto.randomUUID(),
+      type: input.type,
+      actorName: input.actorName,
+      summary: input.summary,
+      meta: input.meta,
+      createdAt: new Date().toISOString()
+    };
+    this.data.activityLogs.unshift(entry);
+    if (this.data.activityLogs.length > 500) {
+      this.data.activityLogs.length = 500;
     }
     this.scheduleSave();
+    return entry;
+  }
+
+  listActivityLogs(): ActivityLogEntry[] {
+    return this.data.activityLogs;
   }
 
   getLatestGuestQuizResult(guestId: string) {
@@ -1130,6 +1205,8 @@ export class AppStore {
     this.data.doodles = [];
     this.data.qaResponses = [];
     this.data.quizFinalResults = {};
+    this.data.quizHistory = [];
+    this.data.activityLogs = [];
     // Reset test vote counts on photos, clips & recap without deleting uploaded items
     for (const p of this.data.galleryPhotos) {
       p.likesCount = 0;

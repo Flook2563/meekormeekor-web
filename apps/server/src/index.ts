@@ -167,6 +167,11 @@ io.on('connection', (socket) => {
     if (!guest || guest.isBanned) return;
     if (announcedCardSecrets.has(guest.id)) return;
     announcedCardSecrets.add(guest.id);
+    store.addActivityLog({
+      type: 'CARD_SECRET',
+      actorName: guest.displayName,
+      summary: 'เปิดได้การ์ด VIP SECRET 1% 💎'
+    });
     io.emit('jackpot:announce', {
       authorName: guest.displayName,
       source: 'card',
@@ -727,6 +732,12 @@ app.post('/api/gacha/draw', async (req, reply) => {
   if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนสุ่มกาชา' });
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
   const drawn = store.drawGachaFortune();
+  store.addActivityLog({
+    type: 'GACHA',
+    actorName: guest.displayName,
+    summary: `สุ่มกาชาได้ [${drawn.rarity}] ${drawn.title}`,
+    meta: drawn.rarity
+  });
   if (drawn.rarity === 'SECRET') {
     io.emit('jackpot:announce', {
       authorName: guest.displayName,
@@ -803,6 +814,11 @@ app.post('/api/gallery', async (req, reply) => {
     imageUrl: `/api/uploads/${filename}`,
     uploadedBy: guest.displayName,
     status: 'PENDING'
+  });
+  store.addActivityLog({
+    type: 'PHOTO_SUBMIT',
+    actorName: guest.displayName,
+    summary: `ส่งรูปภาพ "${created.title}" เข้าคิวอนุมัติ`
   });
   io.to('admin:room').emit('gallery:pending', created);
   return created;
@@ -1034,6 +1050,11 @@ app.post('/api/clips', async (req, reply) => {
     uploadedBy: guest.displayName,
     status: 'PENDING'
   });
+  store.addActivityLog({
+    type: 'CLIP_SUBMIT',
+    actorName: guest.displayName,
+    summary: `เสนอคลิป TikTok "${created.title}" เข้าคิวอนุมัติ`
+  });
   io.to('admin:room').emit('clips:pending', created);
   return created;
 });
@@ -1105,6 +1126,34 @@ app.get('/api/admin/pending-counts', { preHandler: requireAdmin }, async () => {
     clipsPending,
     galleryPending,
     funPending: clipsPending + galleryPending
+  };
+});
+
+// ---- Admin History & Activity Analytics ----
+app.get('/api/admin/history', { preHandler: requireAdmin }, async () => {
+  const guests = store.listGuests();
+  const quizHistory = store.listQuizHistory();
+  const activityLogs = store.listActivityLogs();
+  const wallMessages = store.listWallMessages(true);
+  const qaResponses = store.listQAResponses(undefined, true);
+  const doodles = store.listDoodles();
+  const gallery = store.listGalleryPhotos(true);
+  const clips = store.listClips(true);
+
+  return {
+    stats: {
+      totalGuests: guests.length,
+      totalQuizRuns: quizHistory.length,
+      totalWallMessages: wallMessages.length,
+      totalQAResponses: qaResponses.length,
+      totalDoodles: doodles.length,
+      totalGallery: gallery.length,
+      totalClips: clips.length,
+      totalActivityLogs: activityLogs.length
+    },
+    guests,
+    quizHistory,
+    activityLogs
   };
 });
 

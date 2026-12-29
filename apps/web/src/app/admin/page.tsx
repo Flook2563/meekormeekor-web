@@ -14,7 +14,8 @@ import {
   Plus,
   Trash2,
   Copy,
-  Check
+  Check,
+  History
 } from 'lucide-react';
 import type { SiteSettings } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
@@ -305,6 +306,17 @@ export default function AdminOverviewPage() {
                 <h2 className="mt-3 text-lg font-bold text-meekor-ink">Fun CMS (คลิป/ภาพ/กาชา)</h2>
                 <p className="mt-1 text-xs text-meekor-ink/70">
                   อนุมัติคลิปและรูปที่ชาวแชทส่งมา จัดการตู้กาชา และกระดานวาดรูป
+                </p>
+              </Link>
+
+              <Link
+                href="/admin/history"
+                className="glass-card rounded-2xl border border-sky-300/70 p-5 transition hover:-translate-y-0.5 hover:border-sky-400"
+              >
+                <History className="h-7 w-7 text-sky-500" />
+                <h2 className="mt-3 text-lg font-bold text-meekor-ink">ประวัติ & สถิติกิจกรรม</h2>
+                <p className="mt-1 text-xs text-meekor-ink/70">
+                  ดูผล Quiz ย้อนหลังแยกทุกรอบ, รายชื่อผู้เล่น และบันทึกกิจกรรม + Export CSV
                 </p>
               </Link>
             </div>

@@ -337,6 +337,7 @@ export class QuizEngine {
       this.activeQuiz.title,
       sorted.map((p, idx) => ({
         guestId: p.guestId,
+        displayName: p.displayName,
         score: p.score,
         rank: idx + 1,
         correctCount: p.correctCount,

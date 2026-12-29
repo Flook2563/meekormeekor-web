@@ -303,8 +303,23 @@ export class AppStore {
   }
 
   async init(): Promise<void> {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+
     const prisma = await initPrisma();
-    if (!prisma) return;
+    if (!prisma) {
+      if (!fs.existsSync(DATA_FILE)) {
+        try {
+          fs.mkdirSync(DATA_DIR, { recursive: true });
+          fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
+        } catch (err) {
+          console.error('[Store] Failed to write initial JSON:', err);
+        }
+      }
+      return;
+    }
 
     try {
       const snapshotRow = await prisma.siteSetting.findUnique({
@@ -376,16 +391,14 @@ export class AppStore {
     } catch (err) {
       console.warn('[Store] Failed to load persisted JSON, using seed data:', err);
     }
-    const seed = createSeedData();
-    this.scheduleSave(seed);
-    return seed;
+    return createSeedData();
   }
 
-  private scheduleSave(target?: PersistedData): void {
-    const snapshot = target ?? this.data;
+  private scheduleSave(): void {
     if (this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
+      const snapshot = this.data;
       if (isPostgresActive()) {
         this.persistToPostgres(snapshot).catch(() => {});
         return;

@@ -569,6 +569,7 @@ export class AppStore {
       cardTheme: input.cardTheme,
       status: input.status,
       isPinned: false,
+      likesCount: 0,
       createdAt: new Date().toISOString()
     };
     this.data.wallMessages.unshift(msg);
@@ -599,6 +600,14 @@ export class AppStore {
   clearWallMessages(): void {
     this.data.wallMessages = [];
     this.scheduleSave();
+  }
+
+  likeWallMessage(id: string): WallMessage | undefined {
+    const msg = this.data.wallMessages.find((m) => m.id === id);
+    if (!msg) return undefined;
+    msg.likesCount = (msg.likesCount ?? 0) + 1;
+    this.scheduleSave();
+    return msg;
   }
 
   // ---- Q&A & Polls ----

@@ -100,6 +100,7 @@ export interface WallMessage {
   cardTheme: 'pink' | 'purple' | 'midnight' | 'gold' | 'mint';
   status: ModerationStatus;
   isPinned: boolean;
+  likesCount?: number;
   createdAt: string;
 }
 

@@ -12,7 +12,9 @@ import {
   Save,
   Tv,
   Plus,
-  Trash2
+  Trash2,
+  Copy,
+  Check
 } from 'lucide-react';
 import type { SiteSettings } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
@@ -28,6 +30,18 @@ export default function AdminOverviewPage() {
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState('');
   const [cleanupMsg, setCleanupMsg] = useState('');
+  const [copiedPath, setCopiedPath] = useState<string | null>(null);
+
+  async function copyObsUrl(stagePath: string) {
+    const fullUrl = `${window.location.origin}${stagePath}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedPath(stagePath);
+      setTimeout(() => setCopiedPath((c) => (c === stagePath ? null : c)), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
   const [draftTitle, setDraftTitle] = useState(settings.eventTitle);
   const [draftDescription, setDraftDescription] = useState(settings.eventDescription);
   const [draftNotes, setDraftNotes] = useState<string[]>(
@@ -224,41 +238,49 @@ export default function AdminOverviewPage() {
               </Link>
             </div>
 
-            {/* OBS Stage Quick Links */}
+            {/* OBS Stage Quick Links + 1-Click Copy */}
             <section className="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-meekor-ink">📺 หน้าจอ OBS Stage (16:9)</h2>
-                <p className="text-xs text-meekor-ink/60">เปิดในแท็บใหม่หรือใส่เป็น Browser Source ใน OBS</p>
+                <p className="text-xs text-meekor-ink/60">
+                  กดเปิดแท็บใหม่ หรือกดปุ่ม 📋 เพื่อคัดลอกลิงก์ไปวางใน OBS Browser Source ได้ทันที
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Link
-                  href="/stage/quiz"
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-meekor-pink/40 bg-meekor-pink/15 px-3 py-2 text-xs font-semibold text-meekor-pastel hover:bg-meekor-pink/25"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: Quiz Stage
-                </Link>
-                <Link
-                  href="/stage/wall"
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-meekor-purple/40 bg-meekor-purple/15 px-3 py-2 text-xs font-semibold text-meekor-pastel hover:bg-meekor-purple/25"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: Message Wall
-                </Link>
-                <Link
-                  href="/stage/qa"
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-400/15 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-400/25"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: Q&A & Polls
-                </Link>
-                <Link
-                  href="/stage/wheel"
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: วงล้อสุ่ม
-                </Link>
+                {(
+                  [
+                    ['/stage/quiz', 'OBS: Quiz Stage', 'border-meekor-pink/40 bg-meekor-pink/15 text-meekor-pastel hover:bg-meekor-pink/25'],
+                    ['/stage/wall', 'OBS: Message Wall', 'border-meekor-purple/40 bg-meekor-purple/15 text-meekor-pastel hover:bg-meekor-purple/25'],
+                    ['/stage/qa', 'OBS: Q&A & Polls', 'border-sky-400/40 bg-sky-400/15 text-sky-700 hover:bg-sky-400/25'],
+                    ['/stage/wheel', 'OBS: วงล้อสุ่ม', 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100']
+                  ] as const
+                ).map(([path, label, cls]) => (
+                  <div key={path} className="inline-flex items-center overflow-hidden rounded-xl border border-pink-200 bg-white shadow-sm">
+                    <Link
+                      href={path}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold ${cls} border-0`}
+                    >
+                      <Tv className="h-3.5 w-3.5" /> {label}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => copyObsUrl(path)}
+                      title={`คัดลอกลิงก์ ${path}`}
+                      className="inline-flex items-center gap-1 border-l border-pink-200 bg-white px-2.5 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
+                    >
+                      {copiedPath === path ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          <span className="text-[10px] text-emerald-600">คัดลอกแล้ว</span>
+                        </>
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                ))}
               </div>
             </section>
 

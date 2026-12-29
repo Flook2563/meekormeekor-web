@@ -146,6 +146,16 @@ io.on('connection', (socket) => {
     io.emit('reaction:burst', { emoji: payload.emoji, ts: now });
   });
 
+  socket.on('jackpot:cardSecret', () => {
+    if (!guest || guest.isBanned) return;
+    io.emit('jackpot:announce', {
+      authorName: guest.displayName,
+      source: 'card',
+      title: 'การ์ด VIP SECRET 1% 💎',
+      ts: Date.now()
+    });
+  });
+
   socket.on('disconnect', () => {
     onlineUsers = Math.max(0, onlineUsers - 1);
     onlineBroadcastDirty = true;
@@ -491,6 +501,18 @@ app.delete('/api/admin/wall', { preHandler: requireAdmin }, async () => {
   return { ok: true };
 });
 
+app.post('/api/wall/:id/like', async (req, reply) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนกดหัวใจ' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+  const { id } = req.params as { id: string };
+  const updated = store.likeWallMessage(id);
+  if (!updated) return reply.code(404).send({ error: 'Message not found' });
+  io.emit('wall:liked', { id: updated.id, likesCount: updated.likesCount ?? 1 });
+  return updated;
+});
+
 // ---- Q&A & Community Awards Polls ----
 app.get('/api/qa/prompts', async () => store.listQAPrompts(false));
 app.get('/api/qa/responses', async (req) => {
@@ -680,7 +702,16 @@ app.post('/api/gacha/draw', async (req, reply) => {
   const guest = store.getGuestByToken(token);
   if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนสุ่มกาชา' });
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
-  return store.drawGachaFortune();
+  const drawn = store.drawGachaFortune();
+  if (drawn.rarity === 'SECRET') {
+    io.emit('jackpot:announce', {
+      authorName: guest.displayName,
+      source: 'gacha',
+      title: drawn.title,
+      ts: Date.now()
+    });
+  }
+  return drawn;
 });
 
 app.post('/api/admin/gacha/fortunes', { preHandler: requireAdmin }, async (req, reply) => {

@@ -15,6 +15,13 @@ interface FloatingReaction {
   left: number;
 }
 
+interface JackpotToast {
+  id: string;
+  authorName: string;
+  source: 'card' | 'gacha';
+  title: string;
+}
+
 interface AppContextValue {
   guest: GuestProfile | null;
   guestHydrated: boolean;
@@ -47,6 +54,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [onlineUsers, setOnlineUsers] = useState<number>(1);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
+  const [jackpot, setJackpot] = useState<JackpotToast | null>(null);
 
   useEffect(() => {
     try {
@@ -143,6 +151,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }, 2300);
     });
 
+    s.on(
+      'jackpot:announce',
+      (payload: { authorName: string; source: 'card' | 'gacha'; title: string; ts: number }) => {
+        const id = `${payload.ts}-${Math.random().toString(36).slice(2, 6)}`;
+        setJackpot({ id, authorName: payload.authorName, source: payload.source, title: payload.title });
+        setTimeout(() => {
+          setJackpot((curr) => (curr?.id === id ? null : curr));
+        }, 5500);
+      }
+    );
+
     setSocket(s);
     return () => {
       s.disconnect();
@@ -235,6 +254,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      {/* Global SECRET Jackpot Announcement Banner */}
+      {jackpot && (
+        <div className="pointer-events-none fixed left-1/2 top-16 z-50 w-[92%] max-w-xl -translate-x-1/2">
+          <div className="animate-card-reveal flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-amber-100 via-yellow-50 to-pink-100 px-5 py-3 text-center shadow-neon-pink">
+            <span className="text-xl">👑</span>
+            <p className="text-xs font-extrabold text-amber-900 sm:text-sm">
+              แจ็คพอตแตก!! <span className="text-pink-600">{jackpot.authorName}</span> เพิ่งสุ่มได้{' '}
+              <span className="text-purple-700">{jackpot.title}</span>!! 🎉
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Floating live reactions overlay */}
       <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
         {reactions.map((r) => (

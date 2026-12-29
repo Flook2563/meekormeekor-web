@@ -126,7 +126,7 @@ function getStorageKey(guestId: string) {
 }
 
 export default function SouvenirCardPage() {
-  const { guest, settings } = useApp();
+  const { guest, settings, socket } = useApp();
   const exportRef = useRef<HTMLDivElement | null>(null);
   const [quizSummary, setQuizSummary] = useState<QuizSummary | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -231,6 +231,7 @@ export default function SouvenirCardPage() {
               : ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A', '#FFFFFF']
       });
       if (rarity === 'SECRET') {
+        socket?.emit('jackpot:cardSecret');
         setTimeout(() => {
           confetti({
             particleCount: 150,

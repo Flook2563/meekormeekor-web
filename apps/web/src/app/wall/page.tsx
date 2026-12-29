@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Send, Pin, Sparkles } from 'lucide-react';
+import { Send, Pin, Heart, Flame, Clock } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { WallMessage } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
-import { playClick, playSendSuccess, playTypePop } from '@/lib/sfx';
+import { playClick, playLike, playSendSuccess, playTypePop } from '@/lib/sfx';
 
 const THEMES: Record<WallMessage['cardTheme'], { label: string; cls: string }> = {
   pink: { label: 'ชมพูสตรอว์เบอร์รี', cls: 'border-pink-300 bg-pink-50/90' },
@@ -25,6 +25,8 @@ export default function MessageWallPage() {
   const [cardTheme, setCardTheme] = useState<WallMessage['cardTheme']>('pink');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [sortBy, setSortBy] = useState<'latest' | 'popular'>('latest');
+  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     apiFetch<WallMessage[]>('/api/wall').then(setMessages).catch(() => {});
@@ -34,11 +36,18 @@ export default function MessageWallPage() {
     if (!socket) return;
     const onNew = (msg: WallMessage) => setMessages((prev) => [msg, ...prev]);
     const onUpdated = (all: WallMessage[]) => setMessages(all);
+    const onLiked = (payload: { id: string; likesCount: number }) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === payload.id ? { ...m, likesCount: payload.likesCount } : m))
+      );
+    };
     socket.on('wall:new', onNew);
     socket.on('wall:updated', onUpdated);
+    socket.on('wall:liked', onLiked);
     return () => {
       socket.off('wall:new', onNew);
       socket.off('wall:updated', onUpdated);
+      socket.off('wall:liked', onLiked);
     };
   }, [socket]);
 
@@ -72,6 +81,29 @@ export default function MessageWallPage() {
       setSubmitting(false);
     }
   }
+
+  async function handleLike(id: string) {
+    if (!guest || likedIds[id]) return;
+    playLike();
+    setLikedIds((prev) => ({ ...prev, [id]: true }));
+    try {
+      await apiFetch(`/api/wall/${id}/like`, {
+        method: 'POST',
+        guestToken: guest.sessionToken
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  const displayedMessages = [...messages].sort((a, b) => {
+    if (sortBy === 'popular') {
+      const diff = (b.likesCount ?? 0) - (a.likesCount ?? 0);
+      if (diff !== 0) return diff;
+    }
+    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
 
   return (
     <div className="min-h-screen pb-16">
@@ -152,30 +184,83 @@ export default function MessageWallPage() {
           )}
         </section>
 
-        {/* Wall Grid */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {messages.map((msg) => {
-            const theme = THEMES[msg.cardTheme] ?? THEMES.pink;
-            return (
-              <article
-                key={msg.id}
-                className={`relative rounded-2xl border p-5 shadow-sm transition hover:-translate-y-0.5 ${theme.cls}`}
+        {/* Sort Bar + Wall Grid */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-pink-700">
+              ข้อความทั้งหมด ({messages.length.toLocaleString()})
+            </h2>
+            <div className="inline-flex items-center gap-1 rounded-2xl border border-pink-200 bg-white/90 p-1 shadow-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setSortBy('latest');
+                }}
+                className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  sortBy === 'latest'
+                    ? 'bg-pink-100 text-pink-700'
+                    : 'text-meekor-ink/65 hover:bg-pink-50'
+                }`}
               >
-                {msg.isPinned && (
-                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-pink-500 px-2 py-0.5 text-[10px] font-bold text-white">
-                    <Pin className="h-3 w-3" /> ปักหมุด
-                  </span>
-                )}
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-meekor-ink">
-                  “{msg.content}”
-                </p>
-                <div className="mt-4 flex items-center justify-between text-xs text-pink-600">
-                  <span className="font-bold">🐾 {msg.authorName}</span>
-                  <Sparkles className="h-3.5 w-3.5 opacity-60" />
-                </div>
-              </article>
-            );
-          })}
+                <Clock className="h-3.5 w-3.5" /> ล่าสุด
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setSortBy('popular');
+                }}
+                className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  sortBy === 'popular'
+                    ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                    : 'text-meekor-ink/65 hover:bg-pink-50'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" /> ข้อความยอดฮิต
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {displayedMessages.map((msg) => {
+              const theme = THEMES[msg.cardTheme] ?? THEMES.pink;
+              const isLiked = Boolean(likedIds[msg.id]);
+              return (
+                <article
+                  key={msg.id}
+                  className={`relative flex flex-col justify-between rounded-2xl border p-5 shadow-sm transition hover:-translate-y-0.5 ${theme.cls}`}
+                >
+                  {msg.isPinned && (
+                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-pink-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <Pin className="h-3 w-3" /> ปักหมุด
+                    </span>
+                  )}
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-meekor-ink">
+                    “{msg.content}”
+                  </p>
+                  <div className="mt-4 flex items-center justify-between text-xs text-pink-600">
+                    <span className="font-bold">🐾 {msg.authorName}</span>
+                    <button
+                      type="button"
+                      disabled={!guest}
+                      onClick={() => handleLike(msg.id)}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold transition active:scale-95 ${
+                        isLiked
+                          ? 'border-pink-400 bg-pink-100 text-pink-700'
+                          : 'border-pink-200 bg-white/90 text-pink-600 hover:bg-pink-50'
+                      }`}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${isLiked ? 'fill-pink-500 text-pink-500' : ''}`}
+                      />
+                      {(msg.likesCount ?? 0).toLocaleString()}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </section>
       </main>
     </div>

@@ -204,6 +204,7 @@ export interface SiteSettings {
   coupleGirlNickname: string;
   coupleBoyName: string;
   coupleBoyNickname: string;
+  firstMetDate: string;
   talkingStartDate: string;
   datingStartDate: string;
   coupleQuote: string;
@@ -240,8 +241,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   coupleGirlNickname: 'ลูกหมี 🐻',
   coupleBoyName: 'Lee Sawada',
   coupleBoyNickname: 'เป็ด 🐥',
-  talkingStartDate: '2025-06-15',
-  datingStartDate: '2025-10-20',
+  firstMetDate: '2026-08-12',
+  talkingStartDate: '2026-09-14',
+  datingStartDate: '2026-09-27',
   coupleQuote: 'ขอบคุณที่เข้ามาเป็นเรื่องราวดีๆ ในทุกวันของกันและกันนะ 🐻💖🐥',
   coupleImageUrl: '/images/relationship/couple-illustration.jpg',
   coupleSongYoutubeUrl: '',

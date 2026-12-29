@@ -146,13 +146,18 @@ export default function RelationshipPage() {
       .catch(() => {});
   }, []);
 
+  const firstMet = useMemo(
+    () => computeDuration(settings.firstMetDate || '2026-08-12', nowMs),
+    [settings.firstMetDate, nowMs]
+  );
+
   const talking = useMemo(
-    () => computeDuration(settings.talkingStartDate || '2025-06-15', nowMs),
+    () => computeDuration(settings.talkingStartDate || '2026-09-14', nowMs),
     [settings.talkingStartDate, nowMs]
   );
 
   const dating = useMemo(
-    () => computeDuration(settings.datingStartDate || '2025-10-20', nowMs),
+    () => computeDuration(settings.datingStartDate || '2026-09-27', nowMs),
     [settings.datingStartDate, nowMs]
   );
 
@@ -298,23 +303,72 @@ export default function RelationshipPage() {
           </div>
         </section>
 
-        {/* Two Live Day Counter Cards */}
-        <section className="grid gap-6 md:grid-cols-2">
-          {/* Talking Counter */}
-          <div className="glass-card relative overflow-hidden rounded-3xl border border-purple-200 p-6 sm:p-7">
+        {/* Three Live Day Counter Cards */}
+        <section className="grid gap-5 md:grid-cols-3">
+          {/* 1. First Met Counter */}
+          <div className="glass-card relative overflow-hidden rounded-3xl border border-sky-200 p-6">
+            <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-sky-200/50 blur-2xl" />
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-700">
+                  <CalendarHeart className="h-3.5 w-3.5" /> วันที่พบกันครั้งแรก
+                </span>
+                <span className="text-[11px] font-semibold text-meekor-ink/60">
+                  {firstMet.formattedThaiDate}
+                </span>
+              </div>
+
+              <div className="py-2 text-center">
+                <p className="text-xs font-semibold text-sky-600">รู้จักกันมาแล้ว</p>
+                <p className="mt-1 text-5xl font-black tracking-tight text-sky-700">
+                  {firstMet.totalDays.toLocaleString()}{' '}
+                  <span className="text-xl font-bold text-sky-500">วัน</span>
+                </p>
+                <p className="mt-2 text-xs font-medium text-meekor-ink/70">
+                  {firstMet.years > 0 ? `${firstMet.years} ปี ` : ''}
+                  {firstMet.months} เดือน {firstMet.days} วัน
+                </p>
+              </div>
+
+              <div className="flex items-center justify-center gap-2 rounded-2xl bg-sky-50/90 px-4 py-2.5 text-xs font-bold text-sky-700">
+                <Clock className="h-3.5 w-3.5" />
+                <span>
+                  {String(firstMet.hours).padStart(2, '0')} ชม. :{' '}
+                  {String(firstMet.minutes).padStart(2, '0')} นาที :{' '}
+                  {String(firstMet.seconds).padStart(2, '0')} วิ
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[11px] font-semibold text-sky-600">
+                  <span>เป้าหมายถัดไป: {firstMet.nextMilestone} วัน</span>
+                  <span>อีก {firstMet.daysUntilNext} วัน</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-sky-100">
+                  <div
+                    style={{ width: `${firstMet.progressPct}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Talking Counter */}
+          <div className="glass-card relative overflow-hidden rounded-3xl border border-purple-200 p-6">
             <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-purple-200/50 blur-2xl" />
             <div className="relative z-10 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-3 py-1 text-xs font-bold text-purple-700">
                   <Sparkles className="h-3.5 w-3.5" /> วันที่เริ่มเป็นคนคุย
                 </span>
-                <span className="text-xs font-semibold text-meekor-ink/60">
+                <span className="text-[11px] font-semibold text-meekor-ink/60">
                   {talking.formattedThaiDate}
                 </span>
               </div>
 
               <div className="py-2 text-center">
-                <p className="text-xs font-semibold text-purple-600">เจอกันและคุยกันมาแล้ว</p>
+                <p className="text-xs font-semibold text-purple-600">คุยกันมาแล้ว</p>
                 <p className="mt-1 text-5xl font-black tracking-tight text-purple-700">
                   {talking.totalDays.toLocaleString()}{' '}
                   <span className="text-xl font-bold text-purple-500">วัน</span>

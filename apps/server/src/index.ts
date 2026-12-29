@@ -231,6 +231,7 @@ const SUPER_ADMIN_ONLY_SETTING_KEYS = new Set([
   'coupleGirlNickname',
   'coupleBoyName',
   'coupleBoyNickname',
+  'firstMetDate',
   'talkingStartDate',
   'datingStartDate',
   'coupleQuote',

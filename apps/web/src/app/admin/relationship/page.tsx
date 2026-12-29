@@ -23,6 +23,7 @@ export default function AdminRelationshipPage() {
   const [girlNick, setGirlNick] = useState(settings.coupleGirlNickname);
   const [boyName, setBoyName] = useState(settings.coupleBoyName);
   const [boyNick, setBoyNick] = useState(settings.coupleBoyNickname);
+  const [firstMetDate, setFirstMetDate] = useState(settings.firstMetDate || '2026-08-12');
   const [talkingDate, setTalkingDate] = useState(settings.talkingStartDate);
   const [datingDate, setDatingDate] = useState(settings.datingStartDate);
   const [quote, setQuote] = useState(settings.coupleQuote);
@@ -48,6 +49,7 @@ export default function AdminRelationshipPage() {
     setGirlNick(settings.coupleGirlNickname);
     setBoyName(settings.coupleBoyName);
     setBoyNick(settings.coupleBoyNickname);
+    setFirstMetDate(settings.firstMetDate || '2026-08-12');
     setTalkingDate(settings.talkingStartDate);
     setDatingDate(settings.datingStartDate);
     setQuote(settings.coupleQuote);
@@ -134,6 +136,7 @@ export default function AdminRelationshipPage() {
           coupleGirlNickname: girlNick,
           coupleBoyName: boyName,
           coupleBoyNickname: boyNick,
+          firstMetDate,
           talkingStartDate: talkingDate,
           datingStartDate: datingDate,
           coupleQuote: quote,
@@ -313,29 +316,43 @@ export default function AdminRelationshipPage() {
                 required
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-purple-600">
-                วันที่เริ่มเป็นคนคุย (เจอกันครั้งแรก)
-              </label>
-              <input
-                type="date"
-                value={talkingDate}
-                onChange={(e) => setTalkingDate(e.target.value)}
-                className="w-full rounded-xl border border-purple-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
-                required
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-pink-600">
-                วันที่เป็นแฟนกัน (Anniversary)
-              </label>
-              <input
-                type="date"
-                value={datingDate}
-                onChange={(e) => setDatingDate(e.target.value)}
-                className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
-                required
-              />
+            <div className="sm:col-span-2 grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-sky-600">
+                  วันที่พบกันครั้งแรก
+                </label>
+                <input
+                  type="date"
+                  value={firstMetDate}
+                  onChange={(e) => setFirstMetDate(e.target.value)}
+                  className="w-full rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-purple-600">
+                  วันที่เริ่มเป็นคนคุย
+                </label>
+                <input
+                  type="date"
+                  value={talkingDate}
+                  onChange={(e) => setTalkingDate(e.target.value)}
+                  className="w-full rounded-xl border border-purple-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-pink-600">
+                  วันที่เป็นแฟนกัน (Anniversary)
+                </label>
+                <input
+                  type="date"
+                  value={datingDate}
+                  onChange={(e) => setDatingDate(e.target.value)}
+                  className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                  required
+                />
+              </div>
             </div>
           </div>
 

@@ -26,6 +26,7 @@ export default function ClipsOfTheYearPage() {
   const { guest, socket } = useApp();
   const [clips, setClips] = useState<ClipItem[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [likingIds, setLikingIds] = useState<Record<string, boolean>>({});
   const [activeClipId, setActiveClipId] = useState<string | null>(null);
   const [fallbackThumbs, setFallbackThumbs] = useState<Record<string, string>>({});
 
@@ -69,8 +70,17 @@ export default function ClipsOfTheYearPage() {
   const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
-    apiFetch<ClipItem[]>('/api/clips').then(setClips).catch(() => {});
-  }, []);
+    apiFetch<ClipItem[]>('/api/clips', { guestToken: guest?.sessionToken })
+      .then((all) => {
+        setClips(all);
+        const initial: Record<string, boolean> = {};
+        for (const c of all) {
+          if (c.likedByMe) initial[c.id] = true;
+        }
+        setLikedIds(initial);
+      })
+      .catch(() => {});
+  }, [guest?.sessionToken]);
 
   useEffect(() => {
     if (!socket) return;
@@ -84,16 +94,19 @@ export default function ClipsOfTheYearPage() {
   const activeClip = activeClipId ? clips.find((c) => c.id === activeClipId) ?? null : null;
 
   async function handleLike(id: string) {
-    if (!guest) return;
+    if (!guest || likingIds[id]) return;
     playLike();
-    setLikedIds((prev) => ({ ...prev, [id]: true }));
+    setLikingIds((prev) => ({ ...prev, [id]: true }));
     try {
-      await apiFetch<ClipItem>(`/api/clips/${id}/like`, {
+      const updated = await apiFetch<ClipItem>(`/api/clips/${id}/like`, {
         method: 'POST',
         guestToken: guest.sessionToken
       });
+      setLikedIds((prev) => ({ ...prev, [id]: Boolean(updated.likedByMe) }));
     } catch {
       // ignore
+    } finally {
+      setLikingIds((prev) => ({ ...prev, [id]: false }));
     }
   }
 

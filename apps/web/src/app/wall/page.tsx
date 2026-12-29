@@ -27,10 +27,20 @@ export default function MessageWallPage() {
   const [feedback, setFeedback] = useState('');
   const [sortBy, setSortBy] = useState<'latest' | 'popular'>('latest');
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [likingIds, setLikingIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    apiFetch<WallMessage[]>('/api/wall').then(setMessages).catch(() => {});
-  }, []);
+    apiFetch<WallMessage[]>('/api/wall', { guestToken: guest?.sessionToken })
+      .then((all) => {
+        setMessages(all);
+        const initial: Record<string, boolean> = {};
+        for (const m of all) {
+          if (m.likedByMe) initial[m.id] = true;
+        }
+        setLikedIds(initial);
+      })
+      .catch(() => {});
+  }, [guest?.sessionToken]);
 
   useEffect(() => {
     if (!socket) return;
@@ -83,16 +93,19 @@ export default function MessageWallPage() {
   }
 
   async function handleLike(id: string) {
-    if (!guest || likedIds[id]) return;
+    if (!guest || likingIds[id]) return;
     playLike();
-    setLikedIds((prev) => ({ ...prev, [id]: true }));
+    setLikingIds((prev) => ({ ...prev, [id]: true }));
     try {
-      await apiFetch(`/api/wall/${id}/like`, {
+      const updated = await apiFetch<WallMessage>(`/api/wall/${id}/like`, {
         method: 'POST',
         guestToken: guest.sessionToken
       });
+      setLikedIds((prev) => ({ ...prev, [id]: Boolean(updated.likedByMe) }));
     } catch {
       // ignore
+    } finally {
+      setLikingIds((prev) => ({ ...prev, [id]: false }));
     }
   }
 

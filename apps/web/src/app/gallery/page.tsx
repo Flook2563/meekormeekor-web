@@ -16,6 +16,7 @@ export default function MemeGalleryPage() {
   const { guest, socket } = useApp();
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [likingIds, setLikingIds] = useState<Record<string, boolean>>({});
   const [zoomPhoto, setZoomPhoto] = useState<GalleryPhoto | null>(null);
 
   // Guest submission form
@@ -28,8 +29,17 @@ export default function MemeGalleryPage() {
   const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
-    apiFetch<GalleryPhoto[]>('/api/gallery').then(setPhotos).catch(() => {});
-  }, []);
+    apiFetch<GalleryPhoto[]>('/api/gallery', { guestToken: guest?.sessionToken })
+      .then((all) => {
+        setPhotos(all);
+        const initial: Record<string, boolean> = {};
+        for (const p of all) {
+          if (p.likedByMe) initial[p.id] = true;
+        }
+        setLikedIds(initial);
+      })
+      .catch(() => {});
+  }, [guest?.sessionToken]);
 
   useEffect(() => {
     if (!socket) return;
@@ -41,16 +51,19 @@ export default function MemeGalleryPage() {
   }, [socket]);
 
   async function handleLike(id: string) {
-    if (!guest) return;
+    if (!guest || likingIds[id]) return;
     playLike();
-    setLikedIds((prev) => ({ ...prev, [id]: true }));
+    setLikingIds((prev) => ({ ...prev, [id]: true }));
     try {
-      await apiFetch<GalleryPhoto>(`/api/gallery/${id}/like`, {
+      const updated = await apiFetch<GalleryPhoto>(`/api/gallery/${id}/like`, {
         method: 'POST',
         guestToken: guest.sessionToken
       });
+      setLikedIds((prev) => ({ ...prev, [id]: Boolean(updated.likedByMe) }));
     } catch {
       // ignore
+    } finally {
+      setLikingIds((prev) => ({ ...prev, [id]: false }));
     }
   }
 

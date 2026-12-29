@@ -101,6 +101,8 @@ export interface WallMessage {
   status: ModerationStatus;
   isPinned: boolean;
   likesCount?: number;
+  likedBy?: string[];
+  likedByMe?: boolean;
   createdAt: string;
 }
 
@@ -162,6 +164,8 @@ export interface GalleryPhoto {
   uploadedBy?: string;
   status?: ModerationStatus;
   likesCount: number;
+  likedBy?: string[];
+  likedByMe?: boolean;
   createdAt: string;
 }
 
@@ -175,6 +179,8 @@ export interface ClipItem {
   uploadedBy?: string;
   status?: ModerationStatus;
   likesCount: number;
+  likedBy?: string[];
+  likedByMe?: boolean;
   createdAt: string;
 }
 

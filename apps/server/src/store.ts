@@ -549,14 +549,19 @@ export class AppStore {
   }
 
   // ---- Message Wall ----
-  listWallMessages(includeAll = false): WallMessage[] {
+  listWallMessages(includeAll = false, viewerGuestId?: string): WallMessage[] {
     const items = includeAll
       ? this.data.wallMessages
       : this.data.wallMessages.filter((m) => m.status === 'APPROVED');
-    return [...items].sort((a, b) => {
-      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-      return b.createdAt.localeCompare(a.createdAt);
-    });
+    return [...items]
+      .sort((a, b) => {
+        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+        return b.createdAt.localeCompare(a.createdAt);
+      })
+      .map(({ likedBy, ...rest }) => ({
+        ...rest,
+        likedByMe: viewerGuestId ? Boolean(likedBy?.includes(viewerGuestId)) : undefined
+      }));
   }
 
   addWallMessage(input: {
@@ -607,12 +612,27 @@ export class AppStore {
     this.scheduleSave();
   }
 
-  likeWallMessage(id: string): WallMessage | undefined {
+  toggleLikeWallMessage(
+    id: string,
+    guestId: string
+  ): { item: WallMessage; liked: boolean } | undefined {
     const msg = this.data.wallMessages.find((m) => m.id === id);
     if (!msg) return undefined;
-    msg.likesCount = (msg.likesCount ?? 0) + 1;
+    const set = new Set(msg.likedBy ?? []);
+    let liked: boolean;
+    if (set.has(guestId)) {
+      set.delete(guestId);
+      msg.likesCount = Math.max(0, (msg.likesCount ?? 0) - 1);
+      liked = false;
+    } else {
+      set.add(guestId);
+      msg.likesCount = (msg.likesCount ?? 0) + 1;
+      liked = true;
+    }
+    msg.likedBy = Array.from(set);
     this.scheduleSave();
-    return msg;
+    const { likedBy: _omit, ...publicMsg } = msg;
+    return { item: { ...publicMsg, likedByMe: liked }, liked };
   }
 
   // ---- Q&A & Polls ----
@@ -860,21 +880,26 @@ export class AppStore {
   }
 
   // ---- Memory & Meme Gallery ----
-  listGalleryPhotos(includeAll = false): GalleryPhoto[] {
+  listGalleryPhotos(includeAll = false, viewerGuestId?: string): GalleryPhoto[] {
     const items = includeAll
       ? [...this.data.galleryPhotos]
       : this.data.galleryPhotos.filter((p) => (p.status ?? 'APPROVED') === 'APPROVED');
 
-    return items.sort((a, b) => {
-      if (includeAll) {
-        const order = { PENDING: 0, APPROVED: 1, HIDDEN: 2 } as const;
-        const sa = order[a.status ?? 'APPROVED'];
-        const sb = order[b.status ?? 'APPROVED'];
-        if (sa !== sb) return sa - sb;
-      }
-      if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
-      return a.createdAt.localeCompare(b.createdAt);
-    });
+    return items
+      .sort((a, b) => {
+        if (includeAll) {
+          const order = { PENDING: 0, APPROVED: 1, HIDDEN: 2 } as const;
+          const sa = order[a.status ?? 'APPROVED'];
+          const sb = order[b.status ?? 'APPROVED'];
+          if (sa !== sb) return sa - sb;
+        }
+        if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
+        return a.createdAt.localeCompare(b.createdAt);
+      })
+      .map(({ likedBy, ...rest }) => ({
+        ...rest,
+        likedByMe: viewerGuestId ? Boolean(likedBy?.includes(viewerGuestId)) : undefined
+      }));
   }
 
   addGalleryPhoto(input: {
@@ -907,12 +932,27 @@ export class AppStore {
     return item;
   }
 
-  likeGalleryPhoto(id: string): GalleryPhoto | undefined {
+  toggleLikeGalleryPhoto(
+    id: string,
+    guestId: string
+  ): { item: GalleryPhoto; liked: boolean } | undefined {
     const item = this.data.galleryPhotos.find((p) => p.id === id);
     if (!item) return undefined;
-    item.likesCount += 1;
+    const set = new Set(item.likedBy ?? []);
+    let liked: boolean;
+    if (set.has(guestId)) {
+      set.delete(guestId);
+      item.likesCount = Math.max(0, item.likesCount - 1);
+      liked = false;
+    } else {
+      set.add(guestId);
+      item.likesCount += 1;
+      liked = true;
+    }
+    item.likedBy = Array.from(set);
     this.scheduleSave();
-    return item;
+    const { likedBy: _omit, ...publicItem } = item;
+    return { item: { ...publicItem, likedByMe: liked }, liked };
   }
 
   deleteGalleryPhoto(id: string): boolean {
@@ -924,21 +964,26 @@ export class AppStore {
   }
 
   // ---- TikTok Clips of the Year ----
-  listClips(includeAll = false): ClipItem[] {
+  listClips(includeAll = false, viewerGuestId?: string): ClipItem[] {
     const items = includeAll
       ? [...this.data.clips]
       : this.data.clips.filter((c) => (c.status ?? 'APPROVED') === 'APPROVED');
 
-    return items.sort((a, b) => {
-      if (includeAll) {
-        const order = { PENDING: 0, APPROVED: 1, HIDDEN: 2 } as const;
-        const sa = order[a.status ?? 'APPROVED'];
-        const sb = order[b.status ?? 'APPROVED'];
-        if (sa !== sb) return sa - sb;
-      }
-      if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
-      return a.createdAt.localeCompare(b.createdAt);
-    });
+    return items
+      .sort((a, b) => {
+        if (includeAll) {
+          const order = { PENDING: 0, APPROVED: 1, HIDDEN: 2 } as const;
+          const sa = order[a.status ?? 'APPROVED'];
+          const sb = order[b.status ?? 'APPROVED'];
+          if (sa !== sb) return sa - sb;
+        }
+        if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
+        return a.createdAt.localeCompare(b.createdAt);
+      })
+      .map(({ likedBy, ...rest }) => ({
+        ...rest,
+        likedByMe: viewerGuestId ? Boolean(likedBy?.includes(viewerGuestId)) : undefined
+      }));
   }
 
   addClip(input: {
@@ -982,12 +1027,24 @@ export class AppStore {
     return item;
   }
 
-  likeClip(id: string): ClipItem | undefined {
+  toggleLikeClip(id: string, guestId: string): { item: ClipItem; liked: boolean } | undefined {
     const item = this.data.clips.find((c) => c.id === id);
     if (!item) return undefined;
-    item.likesCount += 1;
+    const set = new Set(item.likedBy ?? []);
+    let liked: boolean;
+    if (set.has(guestId)) {
+      set.delete(guestId);
+      item.likesCount = Math.max(0, item.likesCount - 1);
+      liked = false;
+    } else {
+      set.add(guestId);
+      item.likesCount += 1;
+      liked = true;
+    }
+    item.likedBy = Array.from(set);
     this.scheduleSave();
-    return item;
+    const { likedBy: _omit, ...publicItem } = item;
+    return { item: { ...publicItem, likedByMe: liked }, liked };
   }
 
   deleteClip(id: string): boolean {

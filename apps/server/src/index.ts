@@ -427,7 +427,11 @@ app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, re
 });
 
 // ---- Message Wall ----
-app.get('/api/wall', async () => store.listWallMessages(false));
+app.get('/api/wall', async (req) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  return store.listWallMessages(false, guest?.id);
+});
 
 app.get('/api/admin/wall', { preHandler: requireAdmin }, async () => store.listWallMessages(true));
 
@@ -507,10 +511,10 @@ app.post('/api/wall/:id/like', async (req, reply) => {
   if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนกดหัวใจ' });
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
   const { id } = req.params as { id: string };
-  const updated = store.likeWallMessage(id);
-  if (!updated) return reply.code(404).send({ error: 'Message not found' });
-  io.emit('wall:liked', { id: updated.id, likesCount: updated.likesCount ?? 1 });
-  return updated;
+  const result = store.toggleLikeWallMessage(id, guest.id);
+  if (!result) return reply.code(404).send({ error: 'Message not found' });
+  io.emit('wall:liked', { id: result.item.id, likesCount: result.item.likesCount ?? 0 });
+  return result.item;
 });
 
 // ---- Q&A & Community Awards Polls ----
@@ -732,7 +736,11 @@ app.delete('/api/admin/gacha/fortunes/:id', { preHandler: requireAdmin }, async 
 });
 
 // ---- Memory & Meme Gallery ----
-app.get('/api/gallery', async () => store.listGalleryPhotos(false));
+app.get('/api/gallery', async (req) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  return store.listGalleryPhotos(false, guest?.id);
+});
 
 app.post('/api/gallery', async (req, reply) => {
   const settings = store.getSettings();
@@ -786,10 +794,10 @@ app.post('/api/gallery/:id/like', async (req, reply) => {
   if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนกดโหวต' });
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
   const { id } = req.params as { id: string };
-  const updated = store.likeGalleryPhoto(id);
-  if (!updated) return reply.code(404).send({ error: 'Photo not found' });
+  const result = store.toggleLikeGalleryPhoto(id, guest.id);
+  if (!result) return reply.code(404).send({ error: 'Photo not found' });
   io.emit('gallery:updated', store.listGalleryPhotos(false));
-  return updated;
+  return result.item;
 });
 
 app.get('/api/admin/gallery', { preHandler: requireAdmin }, async () =>
@@ -962,7 +970,11 @@ async function resolveTikTokMeta(rawUrl: string): Promise<{
   return { videoId, thumbnailUrl };
 }
 
-app.get('/api/clips', async () => store.listClips(false));
+app.get('/api/clips', async (req) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  return store.listClips(false, guest?.id);
+});
 
 app.post('/api/clips', async (req, reply) => {
   const settings = store.getSettings();
@@ -1014,10 +1026,10 @@ app.post('/api/clips/:id/like', async (req, reply) => {
   if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนกดโหวตคลิป' });
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
   const { id } = req.params as { id: string };
-  const updated = store.likeClip(id);
-  if (!updated) return reply.code(404).send({ error: 'Clip not found' });
+  const result = store.toggleLikeClip(id, guest.id);
+  if (!result) return reply.code(404).send({ error: 'Clip not found' });
   io.emit('clips:updated', store.listClips(false));
-  return updated;
+  return result.item;
 });
 
 app.get('/api/admin/clips', { preHandler: requireAdmin }, async () => store.listClips(true));

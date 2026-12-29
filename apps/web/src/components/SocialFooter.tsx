@@ -100,10 +100,6 @@ export function SocialFooter() {
           </a>
         ))}
       </div>
-
-      <p className="mt-5 border-t border-pink-100/80 pt-3 text-center text-[11px] text-meekor-ink/40">
-        Created with 💖 by BOTFlook
-      </p>
     </section>
   );
 }

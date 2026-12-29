@@ -840,6 +840,28 @@ function extractTikTokVideoId(rawUrl: string): string | null {
   return null;
 }
 
+async function fetchTikTokOembedThumb(targetUrl: string): Promise<string | null> {
+  try {
+    const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(targetUrl)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(oembedUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'application/json'
+      }
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { thumbnail_url?: string };
+    return data.thumbnail_url || null;
+  } catch {
+    return null;
+  }
+}
+
 async function resolveTikTokMeta(rawUrl: string): Promise<{
   videoId: string | null;
   thumbnailUrl: string | null;
@@ -850,12 +872,15 @@ async function resolveTikTokMeta(rawUrl: string): Promise<{
   if (!videoId) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4000);
+      const timer = setTimeout(() => controller.abort(), 5000);
       const res = await fetch(finalUrl, {
         method: 'GET',
         redirect: 'follow',
         signal: controller.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0' }
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+        }
       });
       clearTimeout(timer);
       if (res.url) finalUrl = res.url;
@@ -865,49 +890,46 @@ async function resolveTikTokMeta(rawUrl: string): Promise<{
     }
   }
 
+  // Strip tracking query params for cleaner oEmbed lookup
+  const cleanCanonical = finalUrl.split('?')[0];
+  let remoteThumb = await fetchTikTokOembedThumb(cleanCanonical);
+  if (!remoteThumb && videoId) {
+    remoteThumb = await fetchTikTokOembedThumb(`https://www.tiktok.com/@tiktok/video/${videoId}`);
+  }
+
   let thumbnailUrl: string | null = null;
-  try {
-    const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(finalUrl)}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
-    const res = await fetch(oembedUrl, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'Mozilla/5.0' }
-    });
-    clearTimeout(timer);
-    if (res.ok) {
-      const data = (await res.json()) as { thumbnail_url?: string };
-      if (data.thumbnail_url) {
-        // Cache thumbnail locally so TikTok CDN signed URLs never expire
-        try {
-          const imgCtrl = new AbortController();
-          const imgTimer = setTimeout(() => imgCtrl.abort(), 4500);
-          const imgRes = await fetch(data.thumbnail_url, {
-            signal: imgCtrl.signal,
-            headers: { 'User-Agent': 'Mozilla/5.0' }
-          });
-          clearTimeout(imgTimer);
-          if (imgRes.ok) {
-            const arrBuf = await imgRes.arrayBuffer();
-            if (arrBuf.byteLength > 0 && arrBuf.byteLength <= 3 * 1024 * 1024) {
-              const contentType = imgRes.headers.get('content-type') || '';
-              const ext = contentType.includes('webp')
-                ? 'webp'
-                : contentType.includes('png')
-                  ? 'png'
-                  : 'jpg';
-              const filename = `clip-thumb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
-              fs.writeFileSync(path.join(UPLOAD_DIR, filename), Buffer.from(arrBuf));
-              thumbnailUrl = `/api/uploads/${filename}`;
-            }
-          }
-        } catch {
-          thumbnailUrl = data.thumbnail_url;
+  if (remoteThumb) {
+    // Cache thumbnail locally so TikTok CDN signed URLs never expire; fallback to remoteThumb if download fails
+    thumbnailUrl = remoteThumb;
+    try {
+      const imgCtrl = new AbortController();
+      const imgTimer = setTimeout(() => imgCtrl.abort(), 5000);
+      const imgRes = await fetch(remoteThumb, {
+        signal: imgCtrl.signal,
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Referer: 'https://www.tiktok.com/'
+        }
+      });
+      clearTimeout(imgTimer);
+      if (imgRes.ok) {
+        const arrBuf = await imgRes.arrayBuffer();
+        if (arrBuf.byteLength > 0 && arrBuf.byteLength <= 3 * 1024 * 1024) {
+          const contentType = imgRes.headers.get('content-type') || '';
+          const ext = contentType.includes('webp')
+            ? 'webp'
+            : contentType.includes('png')
+              ? 'png'
+              : 'jpg';
+          const filename = `clip-thumb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+          fs.writeFileSync(path.join(UPLOAD_DIR, filename), Buffer.from(arrBuf));
+          thumbnailUrl = `/api/uploads/${filename}`;
         }
       }
+    } catch {
+      // keep remoteThumb fallback
     }
-  } catch {
-    // ignore oembed failure
   }
 
   return { videoId, thumbnailUrl };
@@ -1052,11 +1074,16 @@ await store.init();
 // Backfill thumbnails in background for any existing clips that don't have one yet
 void (async () => {
   const existing = store.listClips(true).filter((c) => !c.thumbnailUrl);
+  let updatedAny = false;
   for (const clip of existing) {
     const meta = await resolveTikTokMeta(clip.tiktokUrl);
     if (meta.thumbnailUrl) {
       store.updateClipThumbnail(clip.id, meta.thumbnailUrl);
+      updatedAny = true;
     }
+  }
+  if (updatedAny) {
+    io.emit('clips:updated', store.listClips(false));
   }
 })();
 

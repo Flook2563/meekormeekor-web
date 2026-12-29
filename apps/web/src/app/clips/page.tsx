@@ -27,6 +27,33 @@ export default function ClipsOfTheYearPage() {
   const [clips, setClips] = useState<ClipItem[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [activeClipId, setActiveClipId] = useState<string | null>(null);
+  const [fallbackThumbs, setFallbackThumbs] = useState<Record<string, string>>({});
+
+  // Client-side oEmbed fallback if a clip has no server-cached thumbnail yet
+  useEffect(() => {
+    const missing = clips.filter((c) => !c.thumbnailUrl && !fallbackThumbs[c.id]);
+    if (missing.length === 0) return;
+    let cancelled = false;
+    missing.forEach(async (clip) => {
+      try {
+        const cleanUrl = clip.tiktokUrl.split('?')[0];
+        const target = clip.videoId
+          ? `https://www.tiktok.com/@tiktok/video/${clip.videoId}`
+          : cleanUrl;
+        const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(target)}`);
+        if (!res.ok) return;
+        const data = (await res.json()) as { thumbnail_url?: string };
+        if (!cancelled && data.thumbnail_url) {
+          setFallbackThumbs((prev) => ({ ...prev, [clip.id]: data.thumbnail_url! }));
+        }
+      } catch {
+        // ignore
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [clips, fallbackThumbs]);
 
   // Guest submission form
   const [showSubmitForm, setShowSubmitForm] = useState(false);
@@ -261,35 +288,41 @@ export default function ClipsOfTheYearPage() {
                   </div>
 
                   {/* Compact Playable Preview Card with Thumbnail */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playClick();
-                      setActiveClipId(clip.id);
-                    }}
-                    className="group relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-100 via-rose-50 to-purple-100 text-center transition hover:border-pink-400 hover:shadow-md"
-                  >
-                    {clip.thumbnailUrl && (
-                      <img
-                        src={resolveImg(clip.thumbnailUrl)}
-                        alt={clip.title}
-                        className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    )}
-                    <div
-                      className={`absolute inset-0 transition ${
-                        clip.thumbnailUrl
-                          ? 'bg-black/25 group-hover:bg-black/35'
-                          : ''
-                      }`}
-                    />
-                    <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-neon-pink transition group-hover:scale-110">
-                      <Play className="h-5 w-5 translate-x-0.5 fill-white" />
-                    </span>
-                    <span className="relative z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-pink-600 shadow-sm">
-                      ▶ กดเล่นคลิป
-                    </span>
-                  </button>
+                  {(() => {
+                    const thumbSrc = clip.thumbnailUrl
+                      ? resolveImg(clip.thumbnailUrl)
+                      : fallbackThumbs[clip.id] || null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setActiveClipId(clip.id);
+                        }}
+                        className="group relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-100 via-rose-50 to-purple-100 text-center transition hover:border-pink-400 hover:shadow-md"
+                      >
+                        {thumbSrc && (
+                          <img
+                            src={thumbSrc}
+                            alt={clip.title}
+                            referrerPolicy="no-referrer"
+                            className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                        )}
+                        <div
+                          className={`absolute inset-0 transition ${
+                            thumbSrc ? 'bg-black/25 group-hover:bg-black/35' : ''
+                          }`}
+                        />
+                        <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-neon-pink transition group-hover:scale-110">
+                          <Play className="h-5 w-5 translate-x-0.5 fill-white" />
+                        </span>
+                        <span className="relative z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-pink-600 shadow-sm">
+                          ▶ กดเล่นคลิป
+                        </span>
+                      </button>
+                    );
+                  })()}
 
                   {/* Title, Caption & Live Vote Button */}
                   <div className="mt-3 flex flex-1 flex-col justify-between space-y-3">

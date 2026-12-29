@@ -27,6 +27,7 @@ export default function AdminOverviewPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState('');
+  const [cleanupMsg, setCleanupMsg] = useState('');
   const [draftTitle, setDraftTitle] = useState(settings.eventTitle);
   const [draftDescription, setDraftDescription] = useState(settings.eventDescription);
   const [draftNotes, setDraftNotes] = useState<string[]>(
@@ -76,6 +77,31 @@ export default function AdminOverviewPage() {
       setSavedToast('บันทึกการตั้งค่าแล้ว!');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function runSuperCleanup(
+    endpoint: '/api/admin/reset/guests' | '/api/admin/reset/bots' | '/api/admin/reset/activity',
+    confirmText: string
+  ) {
+    if (!adminToken || !isSuperAdmin || !confirm(confirmText)) return;
+    setCleanupMsg('');
+    try {
+      const res = await apiFetch<Record<string, unknown>>(endpoint, {
+        method: 'DELETE',
+        adminToken
+      });
+      if (endpoint === '/api/admin/reset/bots') {
+        setCleanupMsg(`ล้างบอท Load Test ออกแล้ว ${res.removedBots ?? 0} ตัว ✅`);
+      } else if (endpoint === '/api/admin/reset/guests') {
+        setCleanupMsg(`ล้างรายชื่อ Guest และคะแนน Quiz ทดสอบออกแล้ว ${res.removedGuests ?? 0} รายชื่อ ✅`);
+      } else {
+        setCleanupMsg(
+          `เคลียร์ก่อนเปิดไลฟ์เรียบร้อย! (Guest ${res.removedGuests ?? 0}, Wall ${res.removedWall ?? 0}, วาดรูป ${res.removedDoodles ?? 0}, คำตอบ Q&A ${res.removedQAResponses ?? 0}) ✅`
+        );
+      }
+    } catch (err) {
+      setCleanupMsg((err as Error).message);
     }
   }
 
@@ -399,6 +425,68 @@ export default function AdminOverviewPage() {
                 </button>
               </div>
             </section>
+
+            {/* Super Admin Only: Pre-Live Cleanup Zone */}
+            {isSuperAdmin && (
+              <section className="glass-card rounded-3xl border border-rose-300 bg-rose-50/40 p-6 space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-rose-700">
+                    🧹 ล้างข้อมูลทดสอบก่อนเปิดไลฟ์ (Super Admin เท่านั้น)
+                  </h2>
+                  <p className="mt-1 text-xs text-meekor-ink/70">
+                    ใช้เคลียร์ชื่อ Display ที่ลองเทส (`Flook`, บอท ฯลฯ) ไม่ให้ไปโผล่ในวงล้อสุ่มผู้โชคดี —{' '}
+                    <strong>ไม่ลบชุดคำถาม Quiz, ข้อมูล Relationship, รูปแกลเลอรี, คำทำนายกาชา และการตั้งค่า</strong>
+                  </p>
+                </div>
+
+                {cleanupMsg && (
+                  <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700">
+                    {cleanupMsg}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runSuperCleanup(
+                        '/api/admin/reset/bots',
+                        'ยืนยันลบเฉพาะรายชื่อบอท LookMee_Bot_* ออกจาก Database?'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> ล้างเฉพาะบอท Load Test
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runSuperCleanup(
+                        '/api/admin/reset/guests',
+                        'ยืนยันล้างรายชื่อ Guest และผลคะแนน Quiz ทดสอบทั้งหมดออกจาก Database?'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> ล้างรายชื่อ Guest & คะแนน Quiz ทั้งหมด
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runSuperCleanup(
+                        '/api/admin/reset/activity',
+                        'ยืนยันล้างข้อมูลกิจกรรมทดสอบทั้งหมด (Guest + Wall + วาดรูป + คำตอบ Q&A + คะแนน Quiz)? ชุดคำถาม/Relationship/แกลเลอรีจะยังอยู่ครบ'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> เคลียร์ข้อมูลทดสอบทั้งหมด (Pre-Live Reset)
+                  </button>
+                </div>
+              </section>
+            )}
           </>
         )}
       </main>

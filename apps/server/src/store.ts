@@ -879,4 +879,48 @@ export class AppStore {
     this.scheduleSave();
     return true;
   }
+
+  // ---- Super Admin Cleanup Helpers ----
+  clearGuestsAndQuizResults(): { removedGuests: number } {
+    const removedGuests = this.data.guests.length;
+    this.data.guests = [];
+    this.data.quizFinalResults = {};
+    this.scheduleSave();
+    return { removedGuests };
+  }
+
+  clearLoadTestBots(): { removedBots: number } {
+    const botIds = new Set(
+      this.data.guests.filter((g) => g.displayName.startsWith('LookMee_Bot_')).map((g) => g.id)
+    );
+    this.data.guests = this.data.guests.filter((g) => !botIds.has(g.id));
+    for (const qId of Object.keys(this.data.quizFinalResults)) {
+      for (const bId of botIds) {
+        delete this.data.quizFinalResults[qId][bId];
+      }
+    }
+    this.scheduleSave();
+    return { removedBots: botIds.size };
+  }
+
+  clearAllActivityForPreLive(): {
+    removedGuests: number;
+    removedWall: number;
+    removedDoodles: number;
+    removedQAResponses: number;
+  } {
+    const summary = {
+      removedGuests: this.data.guests.length,
+      removedWall: this.data.wallMessages.length,
+      removedDoodles: this.data.doodles.length,
+      removedQAResponses: this.data.qaResponses.length
+    };
+    this.data.guests = [];
+    this.data.wallMessages = [];
+    this.data.doodles = [];
+    this.data.qaResponses = [];
+    this.data.quizFinalResults = {};
+    this.scheduleSave();
+    return summary;
+  }
 }

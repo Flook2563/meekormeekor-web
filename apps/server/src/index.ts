@@ -735,6 +735,23 @@ app.delete('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, r
   return { ok: true };
 });
 
+// ---- Super Admin Only: Pre-Live Cleanup Endpoints ----
+app.delete('/api/admin/reset/guests', { preHandler: requireSuperAdmin }, async () => {
+  return { ok: true, ...store.clearGuestsAndQuizResults() };
+});
+
+app.delete('/api/admin/reset/bots', { preHandler: requireSuperAdmin }, async () => {
+  return { ok: true, ...store.clearLoadTestBots() };
+});
+
+app.delete('/api/admin/reset/activity', { preHandler: requireSuperAdmin }, async () => {
+  const summary = store.clearAllActivityForPreLive();
+  io.emit('wall:updated', []);
+  io.emit('doodle:updated', []);
+  io.emit('qa:updated', store.listQAPrompts(false));
+  return { ok: true, ...summary };
+});
+
 // ==========================================
 // Start Server
 // ==========================================

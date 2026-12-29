@@ -2,7 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Eraser, Trash2, Send, Palette, X } from 'lucide-react';
+import {
+  Eraser,
+  Trash2,
+  Send,
+  Palette,
+  X,
+  Undo2,
+  PaintBucket,
+  Pencil,
+  Highlighter,
+  Sparkles
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { DoodleItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
@@ -10,18 +21,97 @@ import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
 import { playClick, playDrawDot, playSendSuccess } from '@/lib/sfx';
 
+type DrawTool = 'pen' | 'highlighter' | 'fill' | 'stamp' | 'eraser';
+
 const COLORS = [
-  { name: 'ชมพู', hex: '#EC4899' },
-  { name: 'น้ำตาลหมี', hex: '#78350F' },
-  { name: 'ม่วงพาสเทล', hex: '#A855F7' },
-  { name: 'ฟ้าสดใส', hex: '#38BDF8' },
+  { name: 'ชมพูเข้ม', hex: '#EC4899' },
+  { name: 'ชมพูพาสเทล', hex: '#F9A8D4' },
+  { name: 'แดงสตรอว์เบอร์รี', hex: '#EF4444' },
+  { name: 'ส้มพีช', hex: '#FB923C' },
+  { name: 'สีผิว / ครีม', hex: '#FDE6C4' },
   { name: 'เหลืองเป็ด', hex: '#FACC15' },
-  { name: 'เขียวมิ้นต์', hex: '#10B981' },
+  { name: 'เขียวมิ้นต์', hex: '#34D399' },
+  { name: 'เขียวเข้ม', hex: '#16A34A' },
+  { name: 'ฟ้าสดใส', hex: '#38BDF8' },
+  { name: 'น้ำเงิน', hex: '#3B82F6' },
+  { name: 'ม่วงลาเวนเดอร์', hex: '#A855F7' },
+  { name: 'น้ำตาลหมี', hex: '#78350F' },
+  { name: 'เทา', hex: '#9CA3AF' },
   { name: 'ดำ', hex: '#1F2937' }
 ];
 
+const STAMPS = ['💖', '🐻', '🐥', '🐱', '🎀', '✨', '⭐', '🍓'];
+
 function resolveImg(url: string) {
   return url.startsWith('/api/') ? `${API_URL}${url}` : url;
+}
+
+function hexToRgba(hex: string): [number, number, number, number] {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const num = parseInt(full, 16);
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255, 255];
+}
+
+function floodFillCanvas(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  startY: number,
+  fillHex: string
+) {
+  const { width, height } = ctx.canvas;
+  const sx = Math.floor(startX);
+  const sy = Math.floor(startY);
+  if (sx < 0 || sy < 0 || sx >= width || sy >= height) return;
+
+  const img = ctx.getImageData(0, 0, width, height);
+  const data = img.data;
+  const startIdx = (sy * width + sx) * 4;
+  const sr = data[startIdx];
+  const sg = data[startIdx + 1];
+  const sb = data[startIdx + 2];
+  const sa = data[startIdx + 3];
+
+  const [fr, fg, fb, fa] = hexToRgba(fillHex);
+  if (Math.abs(sr - fr) < 4 && Math.abs(sg - fg) < 4 && Math.abs(sb - fb) < 4 && sa === fa) {
+    return;
+  }
+
+  const tolerance = 32;
+  const matchesStart = (idx: number) =>
+    Math.abs(data[idx] - sr) <= tolerance &&
+    Math.abs(data[idx + 1] - sg) <= tolerance &&
+    Math.abs(data[idx + 2] - sb) <= tolerance &&
+    Math.abs(data[idx + 3] - sa) <= tolerance;
+
+  const visited = new Uint8Array(width * height);
+  const stack: number[] = [sx, sy];
+
+  while (stack.length > 0) {
+    const y = stack.pop()!;
+    const x = stack.pop()!;
+    if (x < 0 || x >= width || y < 0 || y >= height) continue;
+    const p = y * width + x;
+    if (visited[p]) continue;
+    const idx = p * 4;
+    if (!matchesStart(idx)) continue;
+
+    visited[p] = 1;
+    data[idx] = fr;
+    data[idx + 1] = fg;
+    data[idx + 2] = fb;
+    data[idx + 3] = fa;
+
+    stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+  }
+
+  ctx.putImageData(img, 0, 0);
 }
 
 export default function DoodleBoardPage() {
@@ -29,17 +119,20 @@ export default function DoodleBoardPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
+  const historyRef = useRef<ImageData[]>([]);
 
   const [color, setColor] = useState('#EC4899');
-  const [isEraser, setIsEraser] = useState(false);
+  const [tool, setTool] = useState<DrawTool>('pen');
+  const [activeStamp, setActiveStamp] = useState('💖');
   const [brushSize, setBrushSize] = useState(5);
+  const [canUndo, setCanUndo] = useState(false);
   const [doodles, setDoodles] = useState<DoodleItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [zoomItem, setZoomItem] = useState<DoodleItem | null>(null);
 
   useEffect(() => {
-    clearCanvas();
+    clearCanvas(false);
     apiFetch<DoodleItem[]>('/api/doodles').then(setDoodles).catch(() => {});
   }, []);
 
@@ -55,13 +148,39 @@ export default function DoodleBoardPage() {
     };
   }, [socket]);
 
-  function clearCanvas() {
+  function pushUndoSnapshot() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    historyRef.current.push(snap);
+    if (historyRef.current.length > 20) {
+      historyRef.current.shift();
+    }
+    setCanUndo(historyRef.current.length > 0);
+  }
+
+  function handleUndo() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx || historyRef.current.length === 0) return;
+    playClick();
+    const prev = historyRef.current.pop()!;
+    ctx.putImageData(prev, 0, 0);
+    setCanUndo(historyRef.current.length > 0);
+  }
+
+  function clearCanvas(saveUndo = true) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    if (saveUndo) pushUndoSnapshot();
+    ctx.save();
+    ctx.globalAlpha = 1;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
   }
 
   function getPoint(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -75,18 +194,45 @@ export default function DoodleBoardPage() {
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    const pt = getPoint(e);
+
+    pushUndoSnapshot();
+
+    if (tool === 'fill') {
+      playClick();
+      floodFillCanvas(ctx, pt.x, pt.y, color);
+      return;
+    }
+
+    if (tool === 'stamp') {
+      playClick();
+      ctx.save();
+      ctx.globalAlpha = 1;
+      const fontSize = Math.max(24, brushSize * 3 + 18);
+      ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(activeStamp, pt.x, pt.y);
+      ctx.restore();
+      return;
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId);
     drawingRef.current = true;
-    const pt = getPoint(e);
     lastPosRef.current = pt;
     playDrawDot(brushSize);
 
-    const ctx = canvasRef.current?.getContext('2d');
-    if (!ctx) return;
+    ctx.save();
+    ctx.globalAlpha = tool === 'highlighter' ? 0.28 : 1;
     ctx.beginPath();
-    ctx.fillStyle = isEraser ? '#FFFFFF' : color;
-    ctx.arc(pt.x, pt.y, (isEraser ? brushSize * 2.5 : brushSize) / 2, 0, Math.PI * 2);
+    ctx.fillStyle = tool === 'eraser' ? '#FFFFFF' : color;
+    const width =
+      tool === 'eraser' ? brushSize * 2.5 : tool === 'highlighter' ? brushSize * 2.2 : brushSize;
+    ctx.arc(pt.x, pt.y, width / 2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -95,14 +241,18 @@ export default function DoodleBoardPage() {
     if (!ctx || !lastPosRef.current) return;
     const pt = getPoint(e);
 
+    ctx.save();
+    ctx.globalAlpha = tool === 'highlighter' ? 0.22 : 1;
     ctx.beginPath();
-    ctx.strokeStyle = isEraser ? '#FFFFFF' : color;
-    ctx.lineWidth = isEraser ? brushSize * 2.5 : brushSize;
+    ctx.strokeStyle = tool === 'eraser' ? '#FFFFFF' : color;
+    ctx.lineWidth =
+      tool === 'eraser' ? brushSize * 2.5 : tool === 'highlighter' ? brushSize * 2.2 : brushSize;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.moveTo(lastPosRef.current.x, lastPosRef.current.y);
     ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
+    ctx.restore();
 
     lastPosRef.current = pt;
     playDrawDot(brushSize);
@@ -124,7 +274,9 @@ export default function DoodleBoardPage() {
         guestToken: guest.sessionToken,
         body: JSON.stringify({ dataUrl })
       });
-      clearCanvas();
+      historyRef.current = [];
+      setCanUndo(false);
+      clearCanvas(false);
       playSendSuccess();
       confetti({
         particleCount: 55,
@@ -154,7 +306,7 @@ export default function DoodleBoardPage() {
         </div>
 
         {/* Drawing Pad */}
-        <section className="glass-card neon-border mx-auto max-w-2xl rounded-3xl p-5 sm:p-6 space-y-4">
+        <section className="glass-card neon-border mx-auto max-w-2xl rounded-3xl p-5 sm:p-6 space-y-3.5">
           {!guest ? (
             <div className="py-6 text-center">
               <p className="text-sm text-meekor-ink/80">ตั้งชื่อเล่นก่อนวาดรูปนะ 🎨</p>
@@ -167,70 +319,145 @@ export default function DoodleBoardPage() {
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Palette className="h-4 w-4 text-pink-500 mr-1" />
-                  {COLORS.map((c) => (
-                    <button
-                      key={c.hex}
-                      type="button"
-                      title={c.name}
-                      onClick={() => {
-                        playClick();
-                        setColor(c.hex);
-                        setIsEraser(false);
-                      }}
-                      style={{ backgroundColor: c.hex }}
-                      className={`h-7 w-7 rounded-full border-2 transition ${
-                        !isEraser && color === c.hex
-                          ? 'scale-110 border-meekor-ink ring-2 ring-pink-300'
-                          : 'border-white shadow-sm'
-                      }`}
-                    />
-                  ))}
+              {/* Row 1: Color Palette (14 shades + Custom Color Wheel) */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Palette className="mr-1 h-4 w-4 text-pink-500" />
+                {COLORS.map((c) => (
                   <button
+                    key={c.hex}
                     type="button"
+                    title={c.name}
                     onClick={() => {
                       playClick();
-                      setIsEraser((v) => !v);
+                      setColor(c.hex);
+                      if (tool === 'eraser' || tool === 'stamp') setTool('pen');
                     }}
-                    className={`ml-1 inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold ${
-                      isEraser
-                        ? 'border-pink-400 bg-pink-100 text-pink-700'
-                        : 'border-pink-200 bg-white text-meekor-ink/70'
+                    style={{ backgroundColor: c.hex }}
+                    className={`h-6 w-6 rounded-full border-2 transition ${
+                      tool !== 'eraser' && tool !== 'stamp' && color.toLowerCase() === c.hex.toLowerCase()
+                        ? 'scale-110 border-meekor-ink ring-2 ring-pink-300'
+                        : 'border-white shadow-sm hover:scale-105'
                     }`}
-                  >
-                    <Eraser className="h-3.5 w-3.5" /> ยางลบ
-                  </button>
+                  />
+                ))}
+                {/* Custom Color Picker */}
+                <label
+                  title="เลือกเฉดสีเองตามใจชอบ"
+                  className="ml-1 inline-flex cursor-pointer items-center gap-1 rounded-full border border-pink-200 bg-white px-2.5 py-1 text-[11px] font-bold text-pink-600 shadow-sm hover:bg-pink-50"
+                >
+                  <span
+                    style={{ backgroundColor: color }}
+                    className="h-3.5 w-3.5 rounded-full border border-pink-300"
+                  />
+                  สีอื่น
+                  <input
+                    type="color"
+                    value={color}
+                    onChange={(e) => {
+                      setColor(e.target.value);
+                      if (tool === 'eraser' || tool === 'stamp') setTool('pen');
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+
+              {/* Row 2: Tools + Brush Sizes + Undo/Clear */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-pink-100 pt-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ['pen', 'ปากกา', Pencil],
+                      ['highlighter', 'พาสเทล', Highlighter],
+                      ['fill', 'เทสี', PaintBucket],
+                      ['stamp', 'สติกเกอร์', Sparkles],
+                      ['eraser', 'ยางลบ', Eraser]
+                    ] as const
+                  ).map(([id, label, Icon]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setTool(id);
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                        tool === id
+                          ? 'border-pink-400 bg-pink-100 text-pink-700 shadow-sm'
+                          : 'border-pink-200 bg-white text-meekor-ink/70 hover:bg-pink-50'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" /> {label}
+                    </button>
+                  ))}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {[3, 6, 12].map((sz) => (
+                <div className="flex items-center gap-1.5">
+                  {[2, 5, 10, 18].map((sz) => (
                     <button
                       key={sz}
                       type="button"
+                      title={`ขนาดเส้น ${sz}px`}
                       onClick={() => setBrushSize(sz)}
-                      className={`flex h-7 w-7 items-center justify-center rounded-full border ${
+                      className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
                         brushSize === sz
                           ? 'border-pink-400 bg-pink-100'
-                          : 'border-pink-200 bg-white'
+                          : 'border-pink-200 bg-white hover:bg-pink-50'
                       }`}
                     >
                       <span
-                        style={{ width: sz + 3, height: sz + 3 }}
+                        style={{
+                          width: Math.min(18, sz + 2),
+                          height: Math.min(18, sz + 2)
+                        }}
                         className="rounded-full bg-meekor-ink"
                       />
                     </button>
                   ))}
+
                   <button
                     type="button"
-                    onClick={clearCanvas}
-                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                    disabled={!canUndo}
+                    onClick={handleUndo}
+                    title="ย้อนกลับ 1 ขั้น"
+                    className="ml-1 inline-flex items-center gap-1 rounded-xl border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-xs font-bold text-purple-700 hover:bg-purple-100 disabled:opacity-35"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" /> ย้อนกลับ
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => clearCanvas(true)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> ล้างจอ
                   </button>
                 </div>
               </div>
+
+              {/* Stamp Picker (shows when Stamp tool is active) */}
+              {tool === 'stamp' && (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-pink-200 bg-pink-50/70 px-3.5 py-2">
+                  <span className="text-[11px] font-bold text-pink-600">เลือกสติกเกอร์แล้วจิ้มบนกระดาน:</span>
+                  {STAMPS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setActiveStamp(emoji);
+                      }}
+                      className={`flex h-8 w-8 items-center justify-center rounded-xl border text-lg transition ${
+                        activeStamp === emoji
+                          ? 'border-pink-400 bg-white scale-110 shadow-sm'
+                          : 'border-transparent hover:bg-white/70'
+                      }`}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="overflow-hidden rounded-2xl border-2 border-pink-200 bg-white shadow-inner">
                 <canvas
@@ -241,7 +468,9 @@ export default function DoodleBoardPage() {
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
-                  className="block w-full cursor-crosshair touch-none"
+                  className={`block w-full touch-none ${
+                    tool === 'fill' ? 'cursor-pointer' : 'cursor-crosshair'
+                  }`}
                 />
               </div>
 

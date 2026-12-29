@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Check, Sparkles } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
-const REQUIRE_NAME_ROUTES = ['/wall', '/doodle', '/gacha', '/gallery', '/qa', '/card'];
+const REQUIRE_NAME_ROUTES = ['/wall', '/doodle', '/gacha', '/gallery', '/clips', '/qa', '/card'];
 
 export function GuestNameModal() {
   const pathname = usePathname();

@@ -15,6 +15,7 @@ import {
   Heart,
   Palette,
   Camera,
+  Clapperboard,
   ChevronDown,
   Volume2,
   VolumeX
@@ -35,6 +36,7 @@ const MORE_NAV = [
   { href: '/doodle', label: 'กระดานวาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const },
   { href: '/gacha', label: 'ตู้กาชาเซียมซี', icon: Sparkles, settingKey: 'gachaEnabled' as const },
   { href: '/gallery', label: 'แกลเลอรีมีม', icon: Camera, settingKey: 'galleryEnabled' as const },
+  { href: '/clips', label: 'คลิปแห่งปี', icon: Clapperboard, settingKey: 'clipsEnabled' as const },
   { href: '/qa', label: 'Q&A & โหวต', icon: HelpCircle, settingKey: 'qaEnabled' as const }
 ];
 
@@ -45,6 +47,7 @@ const ALL_MOBILE_NAV = [
   { href: '/doodle', label: 'วาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const },
   { href: '/gacha', label: 'กาชา', icon: Sparkles, settingKey: 'gachaEnabled' as const },
   { href: '/gallery', label: 'แกลเลอรี', icon: Camera, settingKey: 'galleryEnabled' as const },
+  { href: '/clips', label: 'คลิปแห่งปี', icon: Clapperboard, settingKey: 'clipsEnabled' as const },
   { href: '/qa', label: 'Q&A', icon: HelpCircle, settingKey: 'qaEnabled' as const },
   { href: '/relationship', label: 'Relationship', icon: Heart, settingKey: 'recapEnabled' as const },
   { href: '/card', label: 'การ์ด', icon: CreditCard, settingKey: 'cardEnabled' as const }

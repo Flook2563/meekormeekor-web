@@ -16,7 +16,8 @@ import {
   Heart,
   LogOut,
   Palette,
-  Camera
+  Camera,
+  Clapperboard
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { ReactionBar } from '@/components/ReactionBar';
@@ -130,6 +131,15 @@ export default function HomePage() {
       icon: Camera,
       badge: 'Gallery',
       accent: 'from-rose-400 to-sky-400'
+    },
+    {
+      href: '/clips',
+      enabled: settings.clipsEnabled ?? true,
+      title: 'โหวตคลิปแห่งปี (TikTok) 🎬',
+      desc: 'ดูพรีวิวคลิปฮาๆ จาก TikTok ได้ในเว็บเลย พร้อมโหวตจัดอันดับ #1 สดๆ!',
+      icon: Clapperboard,
+      badge: 'Top Clips',
+      accent: 'from-fuchsia-400 to-rose-400'
     }
   ];
 

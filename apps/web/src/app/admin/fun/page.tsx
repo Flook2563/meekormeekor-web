@@ -9,9 +9,11 @@ import {
   Upload,
   Sparkles,
   Camera,
-  Palette
+  Palette,
+  Clapperboard
 } from 'lucide-react';
 import type {
+  ClipItem,
   DoodleItem,
   GachaFortune,
   GachaRarity,
@@ -43,15 +45,24 @@ export default function AdminFunPage() {
   // Doodles
   const [doodles, setDoodles] = useState<DoodleItem[]>([]);
 
+  // TikTok Clips
+  const [clips, setClips] = useState<ClipItem[]>([]);
+  const [cTitle, setCTitle] = useState('');
+  const [cCaption, setCCaption] = useState('');
+  const [cUrl, setCUrl] = useState('');
+  const [addingClip, setAddingClip] = useState(false);
+
   async function loadAll() {
-    const [f, p, d] = await Promise.all([
+    const [f, p, d, c] = await Promise.all([
       apiFetch<GachaFortune[]>('/api/gacha/fortunes'),
       apiFetch<GalleryPhoto[]>('/api/gallery'),
-      apiFetch<DoodleItem[]>('/api/doodles')
+      apiFetch<DoodleItem[]>('/api/doodles'),
+      apiFetch<ClipItem[]>('/api/clips')
     ]);
     setFortunes(f);
     setPhotos(p);
     setDoodles(d);
+    setClips(c);
   }
 
   useEffect(() => {
@@ -134,6 +145,35 @@ export default function AdminFunPage() {
     await loadAll();
   }
 
+  async function handleAddClip(e: React.FormEvent) {
+    e.preventDefault();
+    if (!adminToken || !cTitle.trim() || !cUrl.trim()) return;
+    setAddingClip(true);
+    try {
+      await apiFetch('/api/admin/clips', {
+        method: 'POST',
+        adminToken,
+        body: JSON.stringify({
+          title: cTitle.trim(),
+          caption: cCaption.trim(),
+          tiktokUrl: cUrl.trim()
+        })
+      });
+      setCTitle('');
+      setCCaption('');
+      setCUrl('');
+      await loadAll();
+    } finally {
+      setAddingClip(false);
+    }
+  }
+
+  async function handleDeleteClip(id: string) {
+    if (!adminToken) return;
+    await apiFetch(`/api/admin/clips/${id}`, { method: 'DELETE', adminToken });
+    await loadAll();
+  }
+
   if (!adminToken) {
     return (
       <div className="min-h-screen">
@@ -171,7 +211,77 @@ export default function AdminFunPage() {
           </div>
         </div>
 
-        {/* 1. Memory & Meme Gallery Upload */}
+        {/* 1. TikTok Clips of the Year */}
+        <section className="glass-card neon-border rounded-3xl p-6 space-y-4">
+          <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
+            <Clapperboard className="h-5 w-5 text-pink-500" /> คลิปแห่งปีจาก TikTok ({clips.length})
+          </h2>
+          <form onSubmit={handleAddClip} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={cTitle}
+                onChange={(e) => setCTitle(e.target.value)}
+                placeholder="ชื่อคลิป เช่น ช็อตฮาหลุดขำทั้งแชท..."
+                className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                required
+              />
+              <input
+                type="text"
+                value={cCaption}
+                onChange={(e) => setCCaption(e.target.value)}
+                placeholder="คำอธิบายสั้นๆ (ไม่ใส่ก็ได้)..."
+                className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="url"
+                value={cUrl}
+                onChange={(e) => setCUrl(e.target.value)}
+                placeholder="วางลิงก์ TikTok เช่น https://www.tiktok.com/@meekormeekor/video/..."
+                className="flex-1 rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
+                required
+              />
+              <button
+                type="submit"
+                disabled={addingClip}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" />
+                {addingClip ? 'กำลังเพิ่ม...' : 'เพิ่มคลิป TikTok'}
+              </button>
+            </div>
+          </form>
+
+          {clips.length > 0 && (
+            <div className="space-y-2 pt-2">
+              {clips.map((c, idx) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-pink-100 bg-white px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <span className="mr-2 rounded-full bg-pink-100 px-2 py-0.5 text-[10px] font-black text-pink-700">
+                      #{idx + 1} • ❤️ {c.likesCount}
+                    </span>
+                    <span className="text-sm font-bold text-meekor-ink">{c.title}</span>
+                    <p className="truncate text-xs text-meekor-ink/60">{c.tiktokUrl}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteClip(c.id)}
+                    className="rounded-lg bg-rose-50 p-1.5 text-rose-500 hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* 2. Memory & Meme Gallery Upload */}
         <section className="glass-card rounded-3xl p-6 space-y-4">
           <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
             <Camera className="h-5 w-5 text-pink-500" /> แกลเลอรีโหวตภาพ & มีมแห่งปี ({photos.length})

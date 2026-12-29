@@ -302,6 +302,7 @@ export default function AdminOverviewPage() {
                     ['doodleEnabled', 'เปิดเมนู กระดานวาดรูป'],
                     ['gachaEnabled', 'เปิดเมนู ตู้กาชาเซียมซี'],
                     ['galleryEnabled', 'เปิดเมนู แกลเลอรีมีม'],
+                    ['clipsEnabled', 'เปิดเมนู คลิปแห่งปี (TikTok)'],
                     ['wallAutoApprove', 'Wall: อนุมัติข้อความอัตโนมัติ']
                   ] as const
                 ).map(([key, label]) => {

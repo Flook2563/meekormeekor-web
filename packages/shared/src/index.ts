@@ -163,6 +163,16 @@ export interface GalleryPhoto {
   createdAt: string;
 }
 
+export interface ClipItem {
+  id: string;
+  title: string;
+  caption: string;
+  tiktokUrl: string;
+  videoId: string | null;
+  likesCount: number;
+  createdAt: string;
+}
+
 export interface SiteSettings {
   quizEnabled: boolean;
   wallEnabled: boolean;
@@ -172,6 +182,7 @@ export interface SiteSettings {
   doodleEnabled: boolean;
   gachaEnabled: boolean;
   galleryEnabled: boolean;
+  clipsEnabled: boolean;
   wallAutoApprove: boolean;
   qaAutoApprove: boolean;
   eventTitle: string;
@@ -200,6 +211,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   doodleEnabled: true,
   gachaEnabled: true,
   galleryEnabled: true,
+  clipsEnabled: true,
   wallAutoApprove: false,
   qaAutoApprove: true,
   eventTitle: 'MeekorMeekor Year-End Recap 2026',

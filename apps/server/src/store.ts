@@ -4,6 +4,7 @@ import path from 'node:path';
 import { getPrisma, initPrisma, isPostgresActive } from './db.js';
 import {
   DEFAULT_SITE_SETTINGS,
+  type ClipItem,
   type DoodleItem,
   type GachaFortune,
   type GachaRarity,
@@ -31,6 +32,7 @@ interface PersistedData {
   doodles: DoodleItem[];
   gachaFortunes: GachaFortune[];
   galleryPhotos: GalleryPhoto[];
+  clips: ClipItem[];
   siteSettings: SiteSettings;
   quizFinalResults: Record<
     string,
@@ -273,6 +275,7 @@ function createSeedData(): PersistedData {
         createdAt: now
       }
     ],
+    clips: [],
     siteSettings: { ...DEFAULT_SITE_SETTINGS },
     quizFinalResults: {}
   };
@@ -308,6 +311,7 @@ export class AppStore {
           doodles: parsed.doodles ?? seed.doodles,
           gachaFortunes: parsed.gachaFortunes ?? seed.gachaFortunes,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
+          clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
           quizFinalResults: parsed.quizFinalResults ?? {}
         };
@@ -351,6 +355,7 @@ export class AppStore {
           doodles: parsed.doodles ?? seed.doodles,
           gachaFortunes: parsed.gachaFortunes ?? seed.gachaFortunes,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
+          clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
           quizFinalResults: parsed.quizFinalResults ?? {}
         };
@@ -856,7 +861,10 @@ export class AppStore {
 
   // ---- Memory & Meme Gallery ----
   listGalleryPhotos(): GalleryPhoto[] {
-    return [...this.data.galleryPhotos].sort((a, b) => b.likesCount - a.likesCount);
+    return [...this.data.galleryPhotos].sort((a, b) => {
+      if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
+      return a.createdAt.localeCompare(b.createdAt);
+    });
   }
 
   addGalleryPhoto(input: { title: string; caption: string; imageUrl: string }): GalleryPhoto {
@@ -868,7 +876,7 @@ export class AppStore {
       likesCount: 0,
       createdAt: new Date().toISOString()
     };
-    this.data.galleryPhotos.unshift(item);
+    this.data.galleryPhotos.push(item);
     this.scheduleSave();
     return item;
   }
@@ -885,6 +893,50 @@ export class AppStore {
     const idx = this.data.galleryPhotos.findIndex((p) => p.id === id);
     if (idx === -1) return false;
     this.data.galleryPhotos.splice(idx, 1);
+    this.scheduleSave();
+    return true;
+  }
+
+  // ---- TikTok Clips of the Year ----
+  listClips(): ClipItem[] {
+    return [...this.data.clips].sort((a, b) => {
+      if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
+      return a.createdAt.localeCompare(b.createdAt);
+    });
+  }
+
+  addClip(input: {
+    title: string;
+    caption: string;
+    tiktokUrl: string;
+    videoId: string | null;
+  }): ClipItem {
+    const item: ClipItem = {
+      id: crypto.randomUUID(),
+      title: input.title,
+      caption: input.caption,
+      tiktokUrl: input.tiktokUrl,
+      videoId: input.videoId,
+      likesCount: 0,
+      createdAt: new Date().toISOString()
+    };
+    this.data.clips.push(item);
+    this.scheduleSave();
+    return item;
+  }
+
+  likeClip(id: string): ClipItem | undefined {
+    const item = this.data.clips.find((c) => c.id === id);
+    if (!item) return undefined;
+    item.likesCount += 1;
+    this.scheduleSave();
+    return item;
+  }
+
+  deleteClip(id: string): boolean {
+    const idx = this.data.clips.findIndex((c) => c.id === id);
+    if (idx === -1) return false;
+    this.data.clips.splice(idx, 1);
     this.scheduleSave();
     return true;
   }

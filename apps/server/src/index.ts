@@ -766,6 +766,75 @@ app.delete('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, r
   return { ok: true };
 });
 
+// ---- TikTok Clips of the Year ----
+function extractTikTokVideoId(rawUrl: string): string | null {
+  const match = rawUrl.match(/\/(?:video|photo)\/(\d{10,25})/);
+  if (match) return match[1];
+  if (/^\d{10,25}$/.test(rawUrl.trim())) return rawUrl.trim();
+  return null;
+}
+
+async function resolveTikTokVideoId(rawUrl: string): Promise<string | null> {
+  const direct = extractTikTokVideoId(rawUrl);
+  if (direct) return direct;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch(rawUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+    clearTimeout(timer);
+    return extractTikTokVideoId(res.url);
+  } catch {
+    return null;
+  }
+}
+
+app.get('/api/clips', async () => store.listClips());
+
+app.post('/api/clips/:id/like', async (req, reply) => {
+  const settings = store.getSettings();
+  if (settings.clipsEnabled === false) return reply.code(403).send({ error: 'เมนูคลิปแห่งปีปิดชั่วคราว' });
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนกดโหวตคลิป' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+  const { id } = req.params as { id: string };
+  const updated = store.likeClip(id);
+  if (!updated) return reply.code(404).send({ error: 'Clip not found' });
+  io.emit('clips:updated', store.listClips());
+  return updated;
+});
+
+app.post('/api/admin/clips', { preHandler: requireAdmin }, async (req, reply) => {
+  const schema = z.object({
+    title: z.string().min(1).max(120),
+    caption: z.string().max(240).default(''),
+    tiktokUrl: z.string().min(5).max(500)
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return reply.code(400).send({ error: 'กรุณากรอกชื่อคลิปและลิงก์ TikTok' });
+  const videoId = await resolveTikTokVideoId(parsed.data.tiktokUrl.trim());
+  const created = store.addClip({
+    title: parsed.data.title.trim(),
+    caption: parsed.data.caption.trim(),
+    tiktokUrl: parsed.data.tiktokUrl.trim(),
+    videoId
+  });
+  io.emit('clips:updated', store.listClips());
+  return created;
+});
+
+app.delete('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  if (!store.deleteClip(id)) return reply.code(404).send({ error: 'Clip not found' });
+  io.emit('clips:updated', store.listClips());
+  return { ok: true };
+});
+
 // ---- Super Admin Only: Pre-Live Cleanup Endpoints ----
 app.delete('/api/admin/reset/guests', { preHandler: requireSuperAdmin }, async () => {
   return { ok: true, ...store.clearGuestsAndQuizResults() };

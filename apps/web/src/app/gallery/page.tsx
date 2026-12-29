@@ -118,102 +118,128 @@ export default function MemeGalleryPage() {
               disabled={!guest}
               onClick={() => {
                 playClick();
-                setShowSubmitForm((v) => !v);
+                setShowSubmitForm(true);
                 setSubmitError('');
                 setSubmitNotice('');
               }}
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2 text-xs font-bold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95 disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
-              {showSubmitForm ? 'ปิดฟอร์มส่งรูป' : 'ส่งรูปภาพ / มีมเข้าชิง'}
+              ส่งรูปภาพ / มีมเข้าชิง
             </button>
           </div>
         </div>
 
-        {/* Guest Photo Submission Form */}
+        {/* Guest Photo Submission Popup Modal */}
         {showSubmitForm && guest && (
-          <section className="mx-auto max-w-2xl glass-card neon-border rounded-3xl p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-pink-700">
-                📸 ส่งรูปภาพ / มีมเข้าชิง (ในชื่อ {guest.displayName})
-              </h2>
-              <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
-                รอ Mod อนุมัติก่อนขึ้นหน้าเว็บ
-              </span>
-            </div>
+          <div
+            onClick={() => setShowSubmitForm(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/50 p-4 backdrop-blur-sm"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border-2 border-pink-300 bg-white p-6 shadow-neon-pink space-y-4"
+            >
+              <button
+                type="button"
+                onClick={() => setShowSubmitForm(false)}
+                className="absolute right-4 top-4 rounded-full bg-pink-100 p-2 text-pink-600 hover:bg-pink-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
 
-            <form onSubmit={handleSubmitPhoto} className="space-y-3">
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="ชื่อภาพ / ช็อตฮา..."
-                maxLength={120}
-                required
-                className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink focus:border-pink-400 focus:outline-none"
-              />
-              <input
-                type="text"
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder="คำอธิบายสั้นๆ (ไม่ใส่ก็ได้)..."
-                maxLength={240}
-                className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink focus:border-pink-400 focus:outline-none"
-              />
+              <div className="space-y-1 pr-8">
+                <h2 className="text-base font-extrabold text-pink-700">
+                  📸 ส่งรูปภาพ / มีมเข้าชิง
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-meekor-ink/70">
+                  <span>ส่งในชื่อ: <strong className="text-pink-600">{guest.displayName}</strong></span>
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
+                    รอ Mod อนุมัติก่อนขึ้นหน้าเว็บ
+                  </span>
+                </div>
+              </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-pink-200 bg-pink-50 px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-100">
-                  <Upload className="h-4 w-4" />
-                  {previewDataUrl ? 'เปลี่ยนไฟล์รูปภาพ' : 'เลือกไฟล์รูปภาพ (ไม่เกิน 8 MB)'}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
-                    onChange={handleSelectFile}
-                    className="hidden"
-                  />
-                </label>
+              <form onSubmit={handleSubmitPhoto} className="space-y-3">
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="ชื่อภาพ / ช็อตฮา..."
+                  maxLength={120}
+                  required
+                  className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink focus:border-pink-400 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  placeholder="คำอธิบายสั้นๆ (ไม่ใส่ก็ได้)..."
+                  maxLength={240}
+                  className="w-full rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink focus:border-pink-400 focus:outline-none"
+                />
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-pink-200 bg-pink-50 px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-100">
+                    <Upload className="h-4 w-4" />
+                    {previewDataUrl ? 'เปลี่ยนไฟล์รูปภาพ' : 'เลือกไฟล์รูปภาพ (ไม่เกิน 8 MB)'}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      onChange={handleSelectFile}
+                      className="hidden"
+                    />
+                  </label>
+                  {previewDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDataUrl('')}
+                      className="text-xs font-semibold text-rose-500 hover:underline"
+                    >
+                      ลบรูปที่เลือก
+                    </button>
+                  )}
+                </div>
+
                 {previewDataUrl && (
+                  <div className="overflow-hidden rounded-2xl border border-pink-200 bg-pink-50 p-2">
+                    <img
+                      src={previewDataUrl}
+                      alt="Preview"
+                      className="max-h-52 w-full rounded-xl object-contain"
+                    />
+                  </div>
+                )}
+
+                {submitError && (
+                  <p className="text-xs font-semibold text-rose-600">{submitError}</p>
+                )}
+                {submitNotice && (
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" /> {submitNotice}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => setPreviewDataUrl('')}
-                    className="text-xs font-semibold text-rose-500 hover:underline"
+                    onClick={() => setShowSubmitForm(false)}
+                    className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-xs font-bold text-pink-600 hover:bg-pink-50"
                   >
-                    ลบรูปที่เลือก
+                    ปิด
                   </button>
-                )}
-              </div>
-
-              {previewDataUrl && (
-                <div className="overflow-hidden rounded-2xl border border-pink-200 bg-pink-50 p-2">
-                  <img
-                    src={previewDataUrl}
-                    alt="Preview"
-                    className="max-h-56 w-full rounded-xl object-contain"
-                  />
+                  <button
+                    type="submit"
+                    disabled={submitting || !previewDataUrl}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {submitting ? 'กำลังส่ง...' : 'ส่งรูปเข้าคิวอนุมัติ'}
+                  </button>
                 </div>
-              )}
-
-              {submitError && (
-                <p className="text-xs font-semibold text-rose-600">{submitError}</p>
-              )}
-              {submitNotice && (
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4" /> {submitNotice}
-                </p>
-              )}
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={submitting || !previewDataUrl}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  {submitting ? 'กำลังส่ง...' : 'ส่งรูปเข้าคิวอนุมัติ'}
-                </button>
-              </div>
-            </form>
-          </section>
+              </form>
+            </div>
+          </div>
         )}
 
         {photos.length === 0 ? (

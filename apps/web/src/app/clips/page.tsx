@@ -15,8 +15,12 @@ import {
 import type { ClipItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
-import { apiFetch } from '@/lib/api';
+import { API_URL, apiFetch } from '@/lib/api';
 import { playClick, playLike, playSendSuccess } from '@/lib/sfx';
+
+function resolveImg(url: string) {
+  return url.startsWith('/api/') ? `${API_URL}${url}` : url;
+}
 
 export default function ClipsOfTheYearPage() {
   const { guest, socket } = useApp();
@@ -256,19 +260,33 @@ export default function ClipsOfTheYearPage() {
                     </a>
                   </div>
 
-                  {/* Compact Playable Preview Card */}
+                  {/* Compact Playable Preview Card with Thumbnail */}
                   <button
                     type="button"
                     onClick={() => {
                       playClick();
                       setActiveClipId(clip.id);
                     }}
-                    className="group relative flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-100 via-rose-50 to-purple-100 p-4 text-center transition hover:border-pink-400 hover:shadow-md"
+                    className="group relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-100 via-rose-50 to-purple-100 text-center transition hover:border-pink-400 hover:shadow-md"
                   >
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-neon-pink transition group-hover:scale-110">
+                    {clip.thumbnailUrl && (
+                      <img
+                        src={resolveImg(clip.thumbnailUrl)}
+                        alt={clip.title}
+                        className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    )}
+                    <div
+                      className={`absolute inset-0 transition ${
+                        clip.thumbnailUrl
+                          ? 'bg-black/25 group-hover:bg-black/35'
+                          : ''
+                      }`}
+                    />
+                    <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-neon-pink transition group-hover:scale-110">
                       <Play className="h-5 w-5 translate-x-0.5 fill-white" />
                     </span>
-                    <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-extrabold text-pink-600 shadow-sm">
+                    <span className="relative z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-pink-600 shadow-sm">
                       ▶ กดเล่นคลิป
                     </span>
                   </button>

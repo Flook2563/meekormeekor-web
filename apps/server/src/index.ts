@@ -840,23 +840,77 @@ function extractTikTokVideoId(rawUrl: string): string | null {
   return null;
 }
 
-async function resolveTikTokVideoId(rawUrl: string): Promise<string | null> {
-  const direct = extractTikTokVideoId(rawUrl);
-  if (direct) return direct;
+async function resolveTikTokMeta(rawUrl: string): Promise<{
+  videoId: string | null;
+  thumbnailUrl: string | null;
+}> {
+  let finalUrl = rawUrl.trim();
+  let videoId = extractTikTokVideoId(finalUrl);
+
+  if (!videoId) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(finalUrl, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0' }
+      });
+      clearTimeout(timer);
+      if (res.url) finalUrl = res.url;
+      videoId = extractTikTokVideoId(finalUrl);
+    } catch {
+      // ignore redirect lookup error
+    }
+  }
+
+  let thumbnailUrl: string | null = null;
   try {
+    const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(finalUrl)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(rawUrl, {
-      method: 'GET',
-      redirect: 'follow',
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const res = await fetch(oembedUrl, {
       signal: controller.signal,
       headers: { 'User-Agent': 'Mozilla/5.0' }
     });
     clearTimeout(timer);
-    return extractTikTokVideoId(res.url);
+    if (res.ok) {
+      const data = (await res.json()) as { thumbnail_url?: string };
+      if (data.thumbnail_url) {
+        // Cache thumbnail locally so TikTok CDN signed URLs never expire
+        try {
+          const imgCtrl = new AbortController();
+          const imgTimer = setTimeout(() => imgCtrl.abort(), 4500);
+          const imgRes = await fetch(data.thumbnail_url, {
+            signal: imgCtrl.signal,
+            headers: { 'User-Agent': 'Mozilla/5.0' }
+          });
+          clearTimeout(imgTimer);
+          if (imgRes.ok) {
+            const arrBuf = await imgRes.arrayBuffer();
+            if (arrBuf.byteLength > 0 && arrBuf.byteLength <= 3 * 1024 * 1024) {
+              const contentType = imgRes.headers.get('content-type') || '';
+              const ext = contentType.includes('webp')
+                ? 'webp'
+                : contentType.includes('png')
+                  ? 'png'
+                  : 'jpg';
+              const filename = `clip-thumb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+              fs.writeFileSync(path.join(UPLOAD_DIR, filename), Buffer.from(arrBuf));
+              thumbnailUrl = `/api/uploads/${filename}`;
+            }
+          }
+        } catch {
+          thumbnailUrl = data.thumbnail_url;
+        }
+      }
+    }
   } catch {
-    return null;
+    // ignore oembed failure
   }
+
+  return { videoId, thumbnailUrl };
 }
 
 app.get('/api/clips', async () => store.listClips(false));
@@ -889,12 +943,13 @@ app.post('/api/clips', async (req, reply) => {
     return reply.code(400).send({ error: 'กรุณาวางลิงก์จาก TikTok เท่านั้น (tiktok.com)' });
   }
 
-  const videoId = await resolveTikTokVideoId(cleanUrl);
+  const { videoId, thumbnailUrl } = await resolveTikTokMeta(cleanUrl);
   const created = store.addClip({
     title: parsed.data.title.trim(),
     caption: parsed.data.caption.trim(),
     tiktokUrl: cleanUrl,
     videoId,
+    thumbnailUrl,
     uploadedBy: guest.displayName,
     status: 'PENDING'
   });
@@ -927,12 +982,13 @@ app.post('/api/admin/clips', { preHandler: requireAdmin }, async (req, reply) =>
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return reply.code(400).send({ error: 'กรุณากรอกชื่อคลิปและลิงก์ TikTok' });
-  const videoId = await resolveTikTokVideoId(parsed.data.tiktokUrl.trim());
+  const { videoId, thumbnailUrl } = await resolveTikTokMeta(parsed.data.tiktokUrl.trim());
   const created = store.addClip({
     title: parsed.data.title.trim(),
     caption: parsed.data.caption.trim(),
     tiktokUrl: parsed.data.tiktokUrl.trim(),
     videoId,
+    thumbnailUrl,
     uploadedBy: parsed.data.uploadedBy?.trim() || undefined,
     status: 'APPROVED'
   });
@@ -979,6 +1035,18 @@ app.delete('/api/admin/reset/activity', { preHandler: requireSuperAdmin }, async
 // Start Server
 // ==========================================
 await store.init();
+
+// Backfill thumbnails in background for any existing clips that don't have one yet
+void (async () => {
+  const existing = store.listClips(true).filter((c) => !c.thumbnailUrl);
+  for (const clip of existing) {
+    const meta = await resolveTikTokMeta(clip.tiktokUrl);
+    if (meta.thumbnailUrl) {
+      store.updateClipThumbnail(clip.id, meta.thumbnailUrl);
+    }
+  }
+})();
+
 app.listen({ port: config.port, host: '0.0.0.0' }).then(() => {
   console.log(`🐻 MeekorMeekor Realtime Server listening on http://localhost:${config.port}`);
 });

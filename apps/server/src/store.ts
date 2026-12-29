@@ -946,6 +946,7 @@ export class AppStore {
     caption: string;
     tiktokUrl: string;
     videoId: string | null;
+    thumbnailUrl?: string | null;
     uploadedBy?: string;
     status?: ModerationStatus;
   }): ClipItem {
@@ -955,6 +956,7 @@ export class AppStore {
       caption: input.caption,
       tiktokUrl: input.tiktokUrl,
       videoId: input.videoId,
+      thumbnailUrl: input.thumbnailUrl ?? null,
       uploadedBy: input.uploadedBy || undefined,
       status: input.status ?? 'APPROVED',
       likesCount: 0,
@@ -963,6 +965,13 @@ export class AppStore {
     this.data.clips.push(item);
     this.scheduleSave();
     return item;
+  }
+
+  updateClipThumbnail(id: string, thumbnailUrl: string): void {
+    const item = this.data.clips.find((c) => c.id === id);
+    if (!item) return;
+    item.thumbnailUrl = thumbnailUrl;
+    this.scheduleSave();
   }
 
   updateClipStatus(id: string, status: ModerationStatus): ClipItem | undefined {

@@ -171,6 +171,7 @@ export interface ClipItem {
   caption: string;
   tiktokUrl: string;
   videoId: string | null;
+  thumbnailUrl?: string | null;
   uploadedBy?: string;
   status?: ModerationStatus;
   likesCount: number;

@@ -59,7 +59,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const savedGuest = localStorage.getItem(GUEST_STORAGE_KEY);
-      if (savedGuest) setGuest(JSON.parse(savedGuest) as GuestProfile);
+      if (savedGuest) {
+        const parsedGuest = JSON.parse(savedGuest) as GuestProfile;
+        setGuest(parsedGuest);
+        // Verify guest session still exists on server (handles Pre-Live Reset / Guest clear)
+        apiFetch<{ guest: GuestProfile }>('/api/guest/me', {
+          guestToken: parsedGuest.sessionToken
+        })
+          .then((res) => {
+            if (res?.guest) {
+              setGuest(res.guest);
+              try {
+                localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(res.guest));
+              } catch {
+                // ignore
+              }
+            }
+          })
+          .catch(() => {
+            setGuest(null);
+            try {
+              localStorage.removeItem(GUEST_STORAGE_KEY);
+            } catch {
+              // ignore
+            }
+          });
+      }
       const savedAdmin = localStorage.getItem(ADMIN_STORAGE_KEY);
       if (savedAdmin) {
         setAdminToken(savedAdmin);
@@ -136,6 +161,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     s.on('site:onlineCount', (payload: { count: number }) => {
       setOnlineUsers(payload.count);
+    });
+
+    s.on('guests:cleared', () => {
+      setGuest(null);
+      try {
+        localStorage.removeItem(GUEST_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
     });
 
     s.on('site:settings', (nextSettings: SiteSettings) => {

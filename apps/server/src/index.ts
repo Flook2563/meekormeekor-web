@@ -1090,7 +1090,9 @@ app.get('/api/admin/pending-counts', { preHandler: requireAdmin }, async () => {
 
 // ---- Super Admin Only: Pre-Live Cleanup Endpoints ----
 app.delete('/api/admin/reset/guests', { preHandler: requireSuperAdmin }, async () => {
-  return { ok: true, ...store.clearGuestsAndQuizResults() };
+  const summary = store.clearGuestsAndQuizResults();
+  io.emit('guests:cleared');
+  return { ok: true, ...summary };
 });
 
 app.delete('/api/admin/reset/bots', { preHandler: requireSuperAdmin }, async () => {
@@ -1099,6 +1101,7 @@ app.delete('/api/admin/reset/bots', { preHandler: requireSuperAdmin }, async () 
 
 app.delete('/api/admin/reset/activity', { preHandler: requireSuperAdmin }, async () => {
   const summary = store.clearAllActivityForPreLive();
+  io.emit('guests:cleared');
   io.emit('wall:updated', []);
   io.emit('doodle:updated', []);
   io.emit('qa:updated', store.listQAPrompts(false));

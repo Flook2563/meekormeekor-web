@@ -349,6 +349,14 @@ export default function HomePage() {
                   <Tv className="h-3.5 w-3.5" /> OBS: Q&A & Polls
                 </Link>
                 <Link
+                  href="/stage/doodle"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  <Tv className="h-3.5 w-3.5" /> OBS: กระดานวาดรูป
+                </Link>
+                <Link
                   href="/stage/wheel"
                   target="_blank"
                   rel="noopener noreferrer"

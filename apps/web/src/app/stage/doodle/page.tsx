@@ -1,0 +1,236 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Palette, Shuffle, Users, X, ChevronLeft, ChevronRight, Play, Pause } from 'lucide-react';
+import type { DoodleItem } from '@meekor/shared';
+import { useApp } from '@/context/AppContext';
+import { API_URL, apiFetch } from '@/lib/api';
+
+function resolveImg(url: string) {
+  return url.startsWith('/api/') ? `${API_URL}${url}` : url;
+}
+
+export default function DoodleStagePage() {
+  const { socket, onlineUsers } = useApp();
+  const [doodles, setDoodles] = useState<DoodleItem[]>([]);
+  const [spotlightIndex, setSpotlightIndex] = useState<number | null>(null);
+  const [autoSlide, setAutoSlide] = useState(false);
+
+  useEffect(() => {
+    apiFetch<DoodleItem[]>('/api/doodles').then(setDoodles).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onNew = (item: DoodleItem) => {
+      setDoodles((prev) => [item, ...prev]);
+    };
+    const onUpdated = (all: DoodleItem[]) => {
+      setDoodles(all);
+      setSpotlightIndex(null);
+    };
+    socket.on('doodle:new', onNew);
+    socket.on('doodle:updated', onUpdated);
+    return () => {
+      socket.off('doodle:new', onNew);
+      socket.off('doodle:updated', onUpdated);
+    };
+  }, [socket]);
+
+  useEffect(() => {
+    if (!autoSlide || doodles.length === 0) return;
+    const timer = setInterval(() => {
+      setSpotlightIndex((prev) => {
+        if (prev === null) return 0;
+        return (prev + 1) % doodles.length;
+      });
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [autoSlide, doodles.length]);
+
+  function pickRandomSpotlight() {
+    if (doodles.length === 0) return;
+    if (doodles.length === 1) {
+      setSpotlightIndex(0);
+      return;
+    }
+    let next = Math.floor(Math.random() * doodles.length);
+    if (next === spotlightIndex) {
+      next = (next + 1) % doodles.length;
+    }
+    setSpotlightIndex(next);
+  }
+
+  const spotlight =
+    spotlightIndex !== null && doodles[spotlightIndex] ? doodles[spotlightIndex] : null;
+
+  return (
+    <div className="min-h-screen overflow-hidden px-6 py-5">
+      {/* Top 16:9 Stage Header */}
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/images/brand/meekor-icon.jpg"
+            alt="MeekorMeekor"
+            className="h-12 w-12 rounded-2xl object-cover ring-2 ring-pink-300 shadow-neon-pink"
+          />
+          <div>
+            <h1 className="flex items-center gap-2 text-2xl font-extrabold text-pink-700 neon-text-pink">
+              <Palette className="h-6 w-6 text-pink-500" /> MeekorMeekor Live Doodle Gallery
+            </h1>
+            <p className="text-xs font-semibold text-meekor-ink/70">
+              วาดรูปส่งขึ้นจอสดได้ที่หน้าเว็บ <strong>/doodle</strong> • ภาพทั้งหมด{' '}
+              <strong className="text-pink-600">{doodles.length.toLocaleString()}</strong> รูป
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={doodles.length === 0}
+            onClick={pickRandomSpotlight}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-extrabold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95 disabled:opacity-40"
+          >
+            <Shuffle className="h-4 w-4" /> สุ่มภาพขึ้นจอใหญ่
+          </button>
+
+          <button
+            type="button"
+            disabled={doodles.length === 0}
+            onClick={() => {
+              setAutoSlide((prev) => {
+                const next = !prev;
+                if (next && spotlightIndex === null && doodles.length > 0) {
+                  setSpotlightIndex(0);
+                }
+                return next;
+              });
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-2xl border px-4 py-2 text-xs font-bold transition disabled:opacity-40 ${
+              autoSlide
+                ? 'border-emerald-400 bg-emerald-50 text-emerald-700'
+                : 'border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+            }`}
+          >
+            {autoSlide ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            สไลด์โชว์: {autoSlide ? 'ON' : 'OFF'}
+          </button>
+
+          <div className="flex items-center gap-1.5 rounded-2xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700">
+            <Users className="h-4 w-4" /> {onlineUsers.toLocaleString()} ออนไลน์
+          </div>
+        </div>
+      </header>
+
+      {/* Main 16:9 Doodle Wall Grid */}
+      {doodles.length === 0 ? (
+        <div className="glass-card neon-border mx-auto mt-16 max-w-2xl rounded-3xl p-12 text-center space-y-3">
+          <p className="text-6xl">🎨🐻</p>
+          <h2 className="text-3xl font-extrabold text-pink-700">รอรับผลงานศิลปะจากชาวแชท!</h2>
+          <p className="text-base text-meekor-ink/70">
+            เข้าหน้า <strong>/doodle</strong> แล้ววาดรูปน่ารักๆ ส่งขึ้นมาโชว์บนจอไลฟ์สดได้เลย!
+          </p>
+        </div>
+      ) : (
+        <section className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {doodles.slice(0, 16).map((d, idx) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => setSpotlightIndex(idx)}
+              className="group glass-card flex flex-col overflow-hidden rounded-3xl border-2 border-pink-200/90 bg-white/95 p-3 text-left shadow-sm transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink"
+            >
+              <div className="overflow-hidden rounded-2xl border border-pink-100 bg-white">
+                <img
+                  src={resolveImg(d.imageUrl)}
+                  alt={`วาดโดย ${d.authorName}`}
+                  className="aspect-[600/380] w-full object-contain transition duration-300 group-hover:scale-105"
+                />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between px-1">
+                <span className="truncate text-sm font-extrabold text-pink-700">
+                  🐾 {d.authorName}
+                </span>
+                <span className="text-[10px] font-bold text-pink-400">คลิกขยาย</span>
+              </div>
+            </button>
+          ))}
+        </section>
+      )}
+
+      {/* Fullscreen Spotlight Overlay */}
+      {spotlight && spotlightIndex !== null && (
+        <div
+          onClick={() => {
+            setSpotlightIndex(null);
+            setAutoSlide(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/55 p-6 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-4xl rounded-[2rem] border-4 border-pink-300 bg-white p-6 shadow-neon-pink space-y-4"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setSpotlightIndex(null);
+                setAutoSlide(false);
+              }}
+              className="absolute right-5 top-5 rounded-full bg-pink-100 p-2.5 text-pink-600 hover:bg-pink-200"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-2 pr-12">
+              <span className="rounded-full bg-pink-100 px-3.5 py-1 text-xs font-black text-pink-700">
+                🎨 ผลงานที่ #{spotlightIndex + 1} / {doodles.length}
+              </span>
+              <h2 className="text-xl font-extrabold text-meekor-ink">
+                วาดโดย: <span className="text-pink-600">🐾 {spotlight.authorName}</span>
+              </h2>
+            </div>
+
+            <div className="overflow-hidden rounded-3xl border-2 border-pink-100 bg-white p-2">
+              <img
+                src={resolveImg(spotlight.imageUrl)}
+                alt={spotlight.authorName}
+                className="max-h-[65vh] w-full rounded-2xl object-contain"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSpotlightIndex((spotlightIndex - 1 + doodles.length) % doodles.length)
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
+                >
+                  <ChevronLeft className="h-4 w-4" /> ภาพก่อนหน้า
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSpotlightIndex((spotlightIndex + 1) % doodles.length)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
+                >
+                  ภาพถัดไป <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={pickRandomSpotlight}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2 text-xs font-extrabold text-white shadow-neon-pink"
+              >
+                <Shuffle className="h-4 w-4" /> สุ่มภาพถัดไป
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

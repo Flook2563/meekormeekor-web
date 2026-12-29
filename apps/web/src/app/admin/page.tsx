@@ -335,6 +335,7 @@ export default function AdminOverviewPage() {
                     ['/stage/quiz', 'OBS: Quiz Stage', 'border-meekor-pink/40 bg-meekor-pink/15 text-meekor-pastel hover:bg-meekor-pink/25'],
                     ['/stage/wall', 'OBS: Message Wall', 'border-meekor-purple/40 bg-meekor-purple/15 text-meekor-pastel hover:bg-meekor-purple/25'],
                     ['/stage/qa', 'OBS: Q&A & Polls', 'border-sky-400/40 bg-sky-400/15 text-sky-700 hover:bg-sky-400/25'],
+                    ['/stage/doodle', 'OBS: กระดานวาดรูป', 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'],
                     ['/stage/wheel', 'OBS: วงล้อสุ่ม', 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100']
                   ] as const
                 ).map(([path, label, cls]) => (

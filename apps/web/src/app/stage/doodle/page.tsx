@@ -1,7 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Palette, Shuffle, Users, X, ChevronLeft, ChevronRight, Play, Pause } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Palette,
+  Shuffle,
+  Users,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Pause,
+  RefreshCw
+} from 'lucide-react';
 import type { DoodleItem } from '@meekor/shared';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
@@ -10,24 +20,42 @@ function resolveImg(url: string) {
   return url.startsWith('/api/') ? `${API_URL}${url}` : url;
 }
 
+function pickRandomBoard(all: DoodleItem[], maxCount = 16): DoodleItem[] {
+  const pool = [...all];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, maxCount);
+}
+
 export default function DoodleStagePage() {
   const { socket, onlineUsers } = useApp();
   const [doodles, setDoodles] = useState<DoodleItem[]>([]);
-  const [spotlightIndex, setSpotlightIndex] = useState<number | null>(null);
+  const [boardDoodles, setBoardDoodles] = useState<DoodleItem[]>([]);
+  const [autoRotateBoard, setAutoRotateBoard] = useState(true);
+  const [spotlightId, setSpotlightId] = useState<string | null>(null);
   const [autoSlide, setAutoSlide] = useState(false);
 
   useEffect(() => {
-    apiFetch<DoodleItem[]>('/api/doodles').then(setDoodles).catch(() => {});
+    apiFetch<DoodleItem[]>('/api/doodles')
+      .then((all) => {
+        setDoodles(all);
+        setBoardDoodles(all.slice(0, 16));
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (!socket) return;
     const onNew = (item: DoodleItem) => {
       setDoodles((prev) => [item, ...prev]);
+      setBoardDoodles((prev) => [item, ...prev.filter((d) => d.id !== item.id)].slice(0, 16));
     };
     const onUpdated = (all: DoodleItem[]) => {
       setDoodles(all);
-      setSpotlightIndex(null);
+      setBoardDoodles(all.slice(0, 16));
+      setSpotlightId(null);
     };
     socket.on('doodle:new', onNew);
     socket.on('doodle:updated', onUpdated);
@@ -37,32 +65,52 @@ export default function DoodleStagePage() {
     };
   }, [socket]);
 
+  const shuffleBoard = useCallback(() => {
+    setDoodles((current) => {
+      if (current.length > 0) {
+        setBoardDoodles(pickRandomBoard(current, 16));
+      }
+      return current;
+    });
+  }, []);
+
+  // Auto-rotate 16-card board every 15s when > 16 drawings exist and toggle is ON
+  useEffect(() => {
+    if (!autoRotateBoard || doodles.length <= 16 || spotlightId !== null) return;
+    const timer = setInterval(() => {
+      setBoardDoodles(pickRandomBoard(doodles, 16));
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [autoRotateBoard, doodles, spotlightId]);
+
+  const spotlightIndex = spotlightId ? doodles.findIndex((d) => d.id === spotlightId) : -1;
+  const spotlight = spotlightIndex >= 0 ? doodles[spotlightIndex] : null;
+
   useEffect(() => {
     if (!autoSlide || doodles.length === 0) return;
     const timer = setInterval(() => {
-      setSpotlightIndex((prev) => {
-        if (prev === null) return 0;
-        return (prev + 1) % doodles.length;
+      setSpotlightId((prevId) => {
+        if (!prevId) return doodles[0]?.id ?? null;
+        const idx = doodles.findIndex((d) => d.id === prevId);
+        const nextIdx = idx >= 0 ? (idx + 1) % doodles.length : 0;
+        return doodles[nextIdx]?.id ?? null;
       });
     }, 6000);
     return () => clearInterval(timer);
-  }, [autoSlide, doodles.length]);
+  }, [autoSlide, doodles]);
 
   function pickRandomSpotlight() {
     if (doodles.length === 0) return;
     if (doodles.length === 1) {
-      setSpotlightIndex(0);
+      setSpotlightId(doodles[0].id);
       return;
     }
     let next = Math.floor(Math.random() * doodles.length);
-    if (next === spotlightIndex) {
+    if (doodles[next]?.id === spotlightId) {
       next = (next + 1) % doodles.length;
     }
-    setSpotlightIndex(next);
+    setSpotlightId(doodles[next].id);
   }
-
-  const spotlight =
-    spotlightIndex !== null && doodles[spotlightIndex] ? doodles[spotlightIndex] : null;
 
   return (
     <div className="min-h-screen overflow-hidden px-6 py-5">
@@ -81,11 +129,33 @@ export default function DoodleStagePage() {
             <p className="text-xs font-semibold text-meekor-ink/70">
               วาดรูปส่งขึ้นจอสดได้ที่หน้าเว็บ <strong>/doodle</strong> • ภาพทั้งหมด{' '}
               <strong className="text-pink-600">{doodles.length.toLocaleString()}</strong> รูป
+              {doodles.length > 16 && autoRotateBoard ? ' • สุ่มหมุนกระดานทุก 15 วิ' : ''}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={doodles.length <= 1}
+            onClick={shuffleBoard}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-purple-300 bg-purple-50 px-3.5 py-2 text-xs font-bold text-purple-700 hover:bg-purple-100 active:scale-95 disabled:opacity-40"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> สุ่มชุดบนกระดาน
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAutoRotateBoard((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-xs font-bold transition ${
+              autoRotateBoard
+                ? 'border-sky-300 bg-sky-50 text-sky-700'
+                : 'border-pink-200 bg-white text-meekor-ink/60'
+            }`}
+          >
+            🔄 หมุนกระดานอัตโนมัติ: {autoRotateBoard ? 'ON' : 'OFF'}
+          </button>
+
           <button
             type="button"
             disabled={doodles.length === 0}
@@ -101,13 +171,13 @@ export default function DoodleStagePage() {
             onClick={() => {
               setAutoSlide((prev) => {
                 const next = !prev;
-                if (next && spotlightIndex === null && doodles.length > 0) {
-                  setSpotlightIndex(0);
+                if (next && !spotlightId && doodles.length > 0) {
+                  setSpotlightId(doodles[0].id);
                 }
                 return next;
               });
             }}
-            className={`inline-flex items-center gap-1.5 rounded-2xl border px-4 py-2 text-xs font-bold transition disabled:opacity-40 ${
+            className={`inline-flex items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-xs font-bold transition disabled:opacity-40 ${
               autoSlide
                 ? 'border-emerald-400 bg-emerald-50 text-emerald-700'
                 : 'border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
@@ -124,7 +194,7 @@ export default function DoodleStagePage() {
       </header>
 
       {/* Main 16:9 Doodle Wall Grid */}
-      {doodles.length === 0 ? (
+      {boardDoodles.length === 0 ? (
         <div className="glass-card neon-border mx-auto mt-16 max-w-2xl rounded-3xl p-12 text-center space-y-3">
           <p className="text-6xl">🎨🐻</p>
           <h2 className="text-3xl font-extrabold text-pink-700">รอรับผลงานศิลปะจากชาวแชท!</h2>
@@ -134,11 +204,11 @@ export default function DoodleStagePage() {
         </div>
       ) : (
         <section className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {doodles.slice(0, 16).map((d, idx) => (
+          {boardDoodles.map((d) => (
             <button
               key={d.id}
               type="button"
-              onClick={() => setSpotlightIndex(idx)}
+              onClick={() => setSpotlightId(d.id)}
               className="group glass-card flex flex-col overflow-hidden rounded-3xl border-2 border-pink-200/90 bg-white/95 p-3 text-left shadow-sm transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink"
             >
               <div className="overflow-hidden rounded-2xl border border-pink-100 bg-white">
@@ -160,10 +230,10 @@ export default function DoodleStagePage() {
       )}
 
       {/* Fullscreen Spotlight Overlay */}
-      {spotlight && spotlightIndex !== null && (
+      {spotlight && spotlightIndex >= 0 && (
         <div
           onClick={() => {
-            setSpotlightIndex(null);
+            setSpotlightId(null);
             setAutoSlide(false);
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/55 p-6 backdrop-blur-md"
@@ -175,7 +245,7 @@ export default function DoodleStagePage() {
             <button
               type="button"
               onClick={() => {
-                setSpotlightIndex(null);
+                setSpotlightId(null);
                 setAutoSlide(false);
               }}
               className="absolute right-5 top-5 rounded-full bg-pink-100 p-2.5 text-pink-600 hover:bg-pink-200"
@@ -205,7 +275,9 @@ export default function DoodleStagePage() {
                 <button
                   type="button"
                   onClick={() =>
-                    setSpotlightIndex((spotlightIndex - 1 + doodles.length) % doodles.length)
+                    setSpotlightId(
+                      doodles[(spotlightIndex - 1 + doodles.length) % doodles.length].id
+                    )
                   }
                   className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
                 >
@@ -213,7 +285,9 @@ export default function DoodleStagePage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSpotlightIndex((spotlightIndex + 1) % doodles.length)}
+                  onClick={() =>
+                    setSpotlightId(doodles[(spotlightIndex + 1) % doodles.length].id)
+                  }
                   className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
                 >
                   ภาพถัดไป <ChevronRight className="h-4 w-4" />

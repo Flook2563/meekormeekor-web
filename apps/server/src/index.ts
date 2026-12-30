@@ -536,7 +536,9 @@ app.get('/api/admin/wall', { preHandler: requireAdmin }, async () => store.listW
 
 const wallSchema = z.object({
   content: z.string().min(1).max(320),
-  cardTheme: z.enum(['pink', 'purple', 'midnight', 'gold', 'mint']).default('pink')
+  cardTheme: z
+    .enum(['pink', 'purple', 'midnight', 'gold', 'mint', 'peach', 'lemon', 'rose', 'aurora'])
+    .default('pink')
 });
 
 app.post('/api/wall', async (req, reply) => {

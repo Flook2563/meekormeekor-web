@@ -27,7 +27,11 @@ const CARD_STYLES: Record<WallMessage['cardTheme'], string> = {
   purple: 'border-purple-300 bg-purple-50/95 text-meekor-ink',
   midnight: 'border-sky-300 bg-sky-50/95 text-meekor-ink',
   gold: 'border-amber-300 bg-amber-50/95 text-meekor-ink',
-  mint: 'border-emerald-300 bg-emerald-50/95 text-meekor-ink'
+  mint: 'border-emerald-300 bg-emerald-50/95 text-meekor-ink',
+  peach: 'border-orange-300 bg-orange-50/95 text-meekor-ink',
+  lemon: 'border-yellow-300 bg-yellow-50/95 text-meekor-ink',
+  rose: 'border-rose-300 bg-gradient-to-br from-pink-50 via-rose-50 to-purple-50 text-meekor-ink',
+  aurora: 'border-fuchsia-300 bg-gradient-to-br from-pink-50 via-sky-50 to-emerald-50 text-meekor-ink'
 };
 
 const TILTS = [-3.5, -2, -1, 1, 2, 3.5, -2.5, 2.5];

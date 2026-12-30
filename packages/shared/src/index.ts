@@ -107,12 +107,23 @@ export interface PlayerQuizStatus {
   totalPlayers: number;
 }
 
+export type WallCardTheme =
+  | 'pink'
+  | 'purple'
+  | 'midnight'
+  | 'gold'
+  | 'mint'
+  | 'peach'
+  | 'lemon'
+  | 'rose'
+  | 'aurora';
+
 export interface WallMessage {
   id: string;
   guestId: string;
   authorName: string;
   content: string;
-  cardTheme: 'pink' | 'purple' | 'midnight' | 'gold' | 'mint';
+  cardTheme: WallCardTheme;
   status: ModerationStatus;
   isPinned: boolean;
   likesCount?: number;

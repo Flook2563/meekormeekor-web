@@ -24,12 +24,73 @@ import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { playClick, playLike, playSendSuccess, playTypePop } from '@/lib/sfx';
 
-const THEMES: Record<WallMessage['cardTheme'], { label: string; cls: string }> = {
-  pink: { label: 'ชมพูสตรอว์เบอร์รี', cls: 'border-pink-300 bg-pink-50/90' },
-  purple: { label: 'ม่วงลาเวนเดอร์', cls: 'border-purple-300 bg-purple-50/90' },
-  midnight: { label: 'ฟ้าเบบี้บลู', cls: 'border-sky-300 bg-sky-50/90' },
-  gold: { label: 'ครีมพีช', cls: 'border-amber-300 bg-amber-50/90' },
-  mint: { label: 'เขียวมิ้นต์', cls: 'border-emerald-300 bg-emerald-50/90' }
+const THEMES: Record<
+  WallMessage['cardTheme'],
+  { label: string; cls: string; swatch: string; activeBtn: string; inputBorder: string }
+> = {
+  pink: {
+    label: 'ชมพูสตรอว์เบอร์รี',
+    cls: 'border-pink-300 bg-pink-50/90',
+    swatch: 'bg-pink-300',
+    activeBtn: 'border-pink-400 bg-pink-100 text-pink-800',
+    inputBorder: 'border-pink-200 focus:border-pink-400 focus:ring-pink-200'
+  },
+  purple: {
+    label: 'ม่วงลาเวนเดอร์',
+    cls: 'border-purple-300 bg-purple-50/90',
+    swatch: 'bg-purple-300',
+    activeBtn: 'border-purple-400 bg-purple-100 text-purple-800',
+    inputBorder: 'border-purple-200 focus:border-purple-400 focus:ring-purple-200'
+  },
+  midnight: {
+    label: 'ฟ้าเบบี้บลู',
+    cls: 'border-sky-300 bg-sky-50/90',
+    swatch: 'bg-sky-300',
+    activeBtn: 'border-sky-400 bg-sky-100 text-sky-800',
+    inputBorder: 'border-sky-200 focus:border-sky-400 focus:ring-sky-200'
+  },
+  gold: {
+    label: 'ครีมพีช',
+    cls: 'border-amber-300 bg-amber-50/90',
+    swatch: 'bg-amber-300',
+    activeBtn: 'border-amber-400 bg-amber-100 text-amber-800',
+    inputBorder: 'border-amber-200 focus:border-amber-400 focus:ring-amber-200'
+  },
+  mint: {
+    label: 'เขียวมิ้นต์',
+    cls: 'border-emerald-300 bg-emerald-50/90',
+    swatch: 'bg-emerald-300',
+    activeBtn: 'border-emerald-400 bg-emerald-100 text-emerald-800',
+    inputBorder: 'border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200'
+  },
+  peach: {
+    label: 'ส้มพีชซากุระ',
+    cls: 'border-orange-300 bg-orange-50/90',
+    swatch: 'bg-orange-300',
+    activeBtn: 'border-orange-400 bg-orange-100 text-orange-800',
+    inputBorder: 'border-orange-200 focus:border-orange-400 focus:ring-orange-200'
+  },
+  lemon: {
+    label: 'เหลืองลูกเป็ด 🐥',
+    cls: 'border-yellow-300 bg-yellow-50/90',
+    swatch: 'bg-yellow-300',
+    activeBtn: 'border-yellow-400 bg-yellow-100 text-yellow-800',
+    inputBorder: 'border-yellow-200 focus:border-yellow-400 focus:ring-yellow-200'
+  },
+  rose: {
+    label: 'กุหลาบไล่เฉด ✨',
+    cls: 'border-rose-300 bg-gradient-to-br from-pink-50 via-rose-50 to-purple-50',
+    swatch: 'bg-gradient-to-r from-pink-400 to-purple-400',
+    activeBtn: 'border-rose-400 bg-rose-100 text-rose-800',
+    inputBorder: 'border-rose-200 focus:border-rose-400 focus:ring-rose-200'
+  },
+  aurora: {
+    label: 'พาสเทลสายรุ้ง 🌈',
+    cls: 'border-fuchsia-300 bg-gradient-to-br from-pink-50 via-sky-50 to-emerald-50',
+    swatch: 'bg-gradient-to-r from-pink-400 via-sky-300 to-emerald-300',
+    activeBtn: 'border-fuchsia-400 bg-fuchsia-100 text-fuchsia-800',
+    inputBorder: 'border-fuchsia-200 focus:border-fuchsia-400 focus:ring-fuchsia-200'
+  }
 };
 
 const MESSAGES_PER_PAGE = 18;
@@ -210,8 +271,12 @@ export default function MessageWallPage() {
           </p>
         </div>
 
-        {/* Form */}
-        <section className="glass-card neon-border mx-auto max-w-2xl rounded-3xl p-6">
+        {/* Form (Live Theme Preview!) */}
+        <section
+          className={`mx-auto max-w-2xl rounded-3xl border-2 p-6 shadow-neon-pink transition-all duration-300 ${
+            (THEMES[cardTheme] ?? THEMES.pink).cls
+          }`}
+        >
           {!guest ? (
             <div className="text-center py-4">
               <p className="text-sm text-meekor-ink/80">ตั้งชื่อเล่นก่อนส่งข้อความนะ 💌</p>
@@ -224,8 +289,11 @@ export default function MessageWallPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="flex items-center justify-between text-xs font-medium text-pink-600">
-                <span>ส่งในชื่อ: 🐾 {guest.displayName}</span>
+              <div className="flex items-center justify-between text-xs font-semibold text-meekor-ink/80">
+                <span>
+                  ส่งในชื่อ: 🐾 {guest.displayName} •{' '}
+                  <span className="text-pink-600">ธีม: {(THEMES[cardTheme] ?? THEMES.pink).label}</span>
+                </span>
                 <span>{content.length}/320</span>
               </div>
               <textarea
@@ -237,40 +305,52 @@ export default function MessageWallPage() {
                   setContent(e.target.value);
                 }}
                 placeholder="พิมพ์ความในใจหรือคำอวยพรส่งท้ายปีให้พี่ไมเนอร์..."
-                className="w-full rounded-2xl border border-pink-200 bg-white px-4 py-3 text-sm text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none focus:ring-2 focus:ring-pink-200"
+                className={`w-full rounded-2xl border bg-white/85 px-4 py-3 text-sm text-meekor-ink placeholder:text-meekor-ink/35 backdrop-blur-sm transition focus:outline-none focus:ring-2 ${
+                  (THEMES[cardTheme] ?? THEMES.pink).inputBorder
+                }`}
                 required
               />
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-3">
                 <div className="flex flex-wrap gap-1.5">
-                  {(Object.keys(THEMES) as WallMessage['cardTheme'][]).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        playClick();
-                        setCardTheme(key);
-                      }}
-                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                        cardTheme === key
-                          ? 'border-pink-400 bg-pink-100 text-pink-700 shadow-sm'
-                          : 'border-pink-200 bg-white text-meekor-ink/65 hover:bg-pink-50'
-                      }`}
-                    >
-                      {THEMES[key].label}
-                    </button>
-                  ))}
+                  {(Object.keys(THEMES) as WallMessage['cardTheme'][]).map((key) => {
+                    const t = THEMES[key];
+                    const selected = cardTheme === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setCardTheme(key);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                          selected
+                            ? `${t.activeBtn} scale-[1.03] shadow-sm`
+                            : 'border-white/80 bg-white/80 text-meekor-ink/70 hover:bg-white'
+                        }`}
+                      >
+                        <span className={`h-2.5 w-2.5 rounded-full border border-black/10 ${t.swatch}`} />
+                        {t.label}
+                      </button>
+                    );
+                  })}
                 </div>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-sm font-bold text-white shadow-neon-pink disabled:opacity-50"
-                >
-                  <Send className="h-4 w-4" />
-                  {submitting ? 'กำลังส่ง...' : 'ส่งการ์ดข้อความ'}
-                </button>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-medium text-meekor-ink/55">
+                    สีการ์ดจะแสดงแบบเดียวกับกล่องนี้ตอนขึ้นบอร์ด ✨
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-sm font-bold text-white shadow-neon-pink transition hover:brightness-105 disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" />
+                    {submitting ? 'กำลังส่ง...' : 'ส่งการ์ดข้อความ'}
+                  </button>
+                </div>
               </div>
               {feedback && (
-                <p className="text-xs font-semibold text-pink-600">{feedback}</p>
+                <p className="text-xs font-semibold text-pink-700">{feedback}</p>
               )}
             </form>
           )}

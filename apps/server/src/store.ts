@@ -7,6 +7,7 @@ import {
   type ActivityLogEntry,
   type ActivityLogType,
   type ClipItem,
+  type CoupleWish,
   type DoodleItem,
   type GachaFortune,
   type GachaRarity,
@@ -32,6 +33,8 @@ interface PersistedData {
   qaPrompts: QAPrompt[];
   qaResponses: QAResponse[];
   recapItems: RecapItem[];
+  shipHeartCount: number;
+  coupleWishes: CoupleWish[];
   doodles: DoodleItem[];
   gachaFortunes: GachaFortune[];
   galleryPhotos: GalleryPhoto[];
@@ -232,6 +235,8 @@ function createSeedData(): PersistedData {
       }
     ],
     doodles: [],
+    shipHeartCount: 0,
+    coupleWishes: [],
     gachaFortunes: [
       {
         id: 'gf-1',
@@ -342,6 +347,8 @@ export class AppStore {
           qaPrompts: parsed.qaPrompts ?? seed.qaPrompts,
           qaResponses: parsed.qaResponses ?? seed.qaResponses,
           recapItems: parsed.recapItems ?? seed.recapItems,
+          shipHeartCount: typeof parsed.shipHeartCount === 'number' ? parsed.shipHeartCount : 0,
+          coupleWishes: parsed.coupleWishes ?? [],
           doodles: parsed.doodles ?? seed.doodles,
           gachaFortunes: parsed.gachaFortunes ?? seed.gachaFortunes,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
@@ -389,6 +396,8 @@ export class AppStore {
           qaPrompts: parsed.qaPrompts ?? seed.qaPrompts,
           qaResponses: parsed.qaResponses ?? seed.qaResponses,
           recapItems: parsed.recapItems ?? seed.recapItems,
+          shipHeartCount: typeof parsed.shipHeartCount === 'number' ? parsed.shipHeartCount : 0,
+          coupleWishes: parsed.coupleWishes ?? [],
           doodles: parsed.doodles ?? seed.doodles,
           gachaFortunes: parsed.gachaFortunes ?? seed.gachaFortunes,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
@@ -891,6 +900,50 @@ export class AppStore {
     item.likesCount += 1;
     this.scheduleSave();
     return item;
+  }
+
+  // ---- Relationship Extras (Ship Heart Counter & Couple Wishes) ----
+  getShipHeartCount(): number {
+    return this.data.shipHeartCount ?? 0;
+  }
+
+  addShipHearts(delta: number): number {
+    const safeDelta = Math.max(1, Math.min(10, Math.floor(delta || 1)));
+    this.data.shipHeartCount = (this.data.shipHeartCount ?? 0) + safeDelta;
+    this.scheduleSave();
+    return this.data.shipHeartCount;
+  }
+
+  listCoupleWishes(): CoupleWish[] {
+    return [...(this.data.coupleWishes ?? [])].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt)
+    );
+  }
+
+  addCoupleWish(input: { guestId: string; authorName: string; content: string }): CoupleWish {
+    if (!this.data.coupleWishes) this.data.coupleWishes = [];
+    const wish: CoupleWish = {
+      id: crypto.randomUUID(),
+      guestId: input.guestId,
+      authorName: input.authorName,
+      content: input.content,
+      createdAt: new Date().toISOString()
+    };
+    this.data.coupleWishes.unshift(wish);
+    if (this.data.coupleWishes.length > 500) {
+      this.data.coupleWishes = this.data.coupleWishes.slice(0, 500);
+    }
+    this.scheduleSave();
+    return wish;
+  }
+
+  deleteCoupleWish(id: string): boolean {
+    if (!this.data.coupleWishes) return false;
+    const idx = this.data.coupleWishes.findIndex((w) => w.id === id);
+    if (idx === -1) return false;
+    this.data.coupleWishes.splice(idx, 1);
+    this.scheduleSave();
+    return true;
   }
 
   // ---- Giveaway Pool ----

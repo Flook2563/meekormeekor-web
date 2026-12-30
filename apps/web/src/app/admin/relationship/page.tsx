@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Plus, Trash2, Save, Heart, Upload, Music, RotateCcw } from 'lucide-react';
-import type { RecapItem } from '@meekor/shared';
+import type { CoupleWish, RecapItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
@@ -17,6 +17,8 @@ function resolveMediaUrl(url: string) {
 export default function AdminRelationshipPage() {
   const { adminToken, adminRole, settings, refreshSettings } = useApp();
   const [timeline, setTimeline] = useState<RecapItem[]>([]);
+  const [wishes, setWishes] = useState<CoupleWish[]>([]);
+  const [shipHeartCount, setShipHeartCount] = useState(0);
 
   // Couple settings state
   const [girlName, setGirlName] = useState(settings.coupleGirlName);
@@ -60,8 +62,19 @@ export default function AdminRelationshipPage() {
   }, [settings]);
 
   async function loadTimeline() {
-    const data = await apiFetch<{ wrapped: RecapItem[]; timeline: RecapItem[] }>('/api/recap');
+    const [data, extras] = await Promise.all([
+      apiFetch<{ wrapped: RecapItem[]; timeline: RecapItem[] }>('/api/recap'),
+      apiFetch<{ shipHeartCount: number; wishes: CoupleWish[] }>('/api/relationship/extras')
+    ]);
     setTimeline(data.timeline);
+    setShipHeartCount(extras.shipHeartCount ?? 0);
+    setWishes(extras.wishes ?? []);
+  }
+
+  async function handleDeleteWish(id: string) {
+    if (!adminToken) return;
+    await apiFetch(`/api/admin/relationship/wishes/${id}`, { method: 'DELETE', adminToken });
+    setWishes((prev) => prev.filter((w) => w.id !== id));
   }
 
   useEffect(() => {
@@ -475,6 +488,44 @@ export default function AdminRelationshipPage() {
               </button>
             </div>
           ))}
+        </section>
+        {/* Couple Wishes Moderation */}
+        <section className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-pink-700">
+              💌 คำอวยพรให้คู่นี้ ({wishes.length})
+            </h2>
+            <span className="rounded-full bg-pink-100 px-3 py-1 text-xs font-bold text-pink-700">
+              🐻❤️🐥 ยอดหัวใจเรือสะสม: {shipHeartCount.toLocaleString()} ดวง
+            </span>
+          </div>
+          {wishes.length === 0 ? (
+            <p className="glass-card rounded-2xl p-5 text-center text-xs text-meekor-ink/60">
+              ยังไม่มีคำอวยพรเฉพาะหน้า Relationship
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {wishes.map((w) => (
+                <div
+                  key={w.id}
+                  className="glass-card flex items-start justify-between gap-3 rounded-2xl p-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-pink-600">🐾 {w.authorName}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-meekor-ink">“{w.content}”</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteWish(w.id)}
+                    className="shrink-0 rounded-lg bg-rose-100 p-2 text-rose-600 hover:bg-rose-200"
+                    title="ลบคำอวยพรนี้"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </main>
     </div>

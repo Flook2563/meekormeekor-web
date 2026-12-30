@@ -1,12 +1,32 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Sparkles, CalendarHeart, Clock, Disc3, Play, Pause, Volume2, VolumeX } from 'lucide-react';
-import type { RecapItem } from '@meekor/shared';
+import Link from 'next/link';
+import {
+  Heart,
+  Sparkles,
+  CalendarHeart,
+  Clock,
+  Disc3,
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+  Send,
+  MessageCircleHeart,
+  ChevronDown,
+  ChevronUp,
+  X
+} from 'lucide-react';
+import confetti from 'canvas-confetti';
+import type { CoupleWish, RecapItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
-import { playLike } from '@/lib/sfx';
+import { playClick, playLike, playSendSuccess } from '@/lib/sfx';
+
+const SHIP_EMOJIS = ['🐻', '❤️', '🐥', '💕', '💖', '✨'];
+const WISHES_PER_PAGE = 9;
 
 function extractYoutubeId(input?: string): string | null {
   if (!input) return null;
@@ -99,13 +119,30 @@ function computeDuration(startIso: string, nowMs: number) {
 }
 
 export default function RelationshipPage() {
-  const { settings } = useApp();
+  const { guest, settings, socket } = useApp();
   const [timeline, setTimeline] = useState<RecapItem[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  // Ship Heart Counter state
+  const [shipHeartCount, setShipHeartCount] = useState<number>(0);
+  const [floatingEmojis, setFloatingEmojis] = useState<
+    Array<{ id: number; emoji: string; leftPct: number }>
+  >([]);
+  const pendingHeartsRef = useRef<number>(0);
+  const heartFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Couple Wishes state (dedicated to Relationship page)
+  const [wishes, setWishes] = useState<CoupleWish[]>([]);
+  const [showWishModal, setShowWishModal] = useState(false);
+  const [wishText, setWishText] = useState('');
+  const [submittingWish, setSubmittingWish] = useState(false);
+  const [wishFeedback, setWishFeedback] = useState('');
+  const [showAllWishes, setShowAllWishes] = useState(false);
+  const [wishPage, setWishPage] = useState(1);
 
   const youtubeId = useMemo(
     () => extractYoutubeId(settings.coupleSongYoutubeUrl),
@@ -144,7 +181,102 @@ export default function RelationshipPage() {
     apiFetch<{ wrapped: RecapItem[]; timeline: RecapItem[] }>('/api/recap')
       .then((data) => setTimeline(data.timeline))
       .catch(() => {});
+    apiFetch<{ shipHeartCount: number; wishes: CoupleWish[] }>('/api/relationship/extras')
+      .then((data) => {
+        setShipHeartCount(data.shipHeartCount ?? 0);
+        setWishes(data.wishes ?? []);
+      })
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onHeart = (payload: { shipHeartCount: number }) => {
+      setShipHeartCount((prev) => Math.max(prev, payload.shipHeartCount));
+    };
+    const onWishNew = (wish: CoupleWish) => {
+      setWishes((prev) => (prev.some((w) => w.id === wish.id) ? prev : [wish, ...prev]));
+    };
+    const onWishesUpdated = (list: CoupleWish[]) => setWishes(list);
+
+    socket.on('relationship:heartUpdated', onHeart);
+    socket.on('relationship:wishNew', onWishNew);
+    socket.on('relationship:wishesUpdated', onWishesUpdated);
+    return () => {
+      socket.off('relationship:heartUpdated', onHeart);
+      socket.off('relationship:wishNew', onWishNew);
+      socket.off('relationship:wishesUpdated', onWishesUpdated);
+    };
+  }, [socket]);
+
+  function handleSendShipHeart() {
+    playLike();
+    setShipHeartCount((prev) => prev + 1);
+    pendingHeartsRef.current += 1;
+
+    // Spawn 2 cute floating emojis
+    const nowId = Date.now() + Math.random();
+    const e1 = SHIP_EMOJIS[Math.floor(Math.random() * SHIP_EMOJIS.length)];
+    const e2 = SHIP_EMOJIS[Math.floor(Math.random() * SHIP_EMOJIS.length)];
+    const items = [
+      { id: nowId, emoji: e1, leftPct: 28 + Math.random() * 44 },
+      { id: nowId + 0.1, emoji: e2, leftPct: 25 + Math.random() * 50 }
+    ];
+    setFloatingEmojis((prev) => [...prev.slice(-16), ...items]);
+    setTimeout(() => {
+      setFloatingEmojis((prev) => prev.filter((x) => x.id !== items[0].id && x.id !== items[1].id));
+    }, 950);
+
+    // Batch rapid taps to server every 450ms
+    if (!heartFlushTimerRef.current) {
+      heartFlushTimerRef.current = setTimeout(async () => {
+        const count = Math.min(10, pendingHeartsRef.current);
+        pendingHeartsRef.current = 0;
+        heartFlushTimerRef.current = null;
+        if (count <= 0) return;
+        try {
+          const res = await apiFetch<{ shipHeartCount: number }>('/api/relationship/heart', {
+            method: 'POST',
+            body: JSON.stringify({ count })
+          });
+          setShipHeartCount((prev) => Math.max(prev, res.shipHeartCount));
+        } catch {
+          // ignore
+        }
+      }, 450);
+    }
+  }
+
+  async function handleSubmitWish(e: React.FormEvent) {
+    e.preventDefault();
+    if (!guest || !wishText.trim()) return;
+    setSubmittingWish(true);
+    setWishFeedback('');
+    try {
+      await apiFetch<CoupleWish>('/api/relationship/wishes', {
+        method: 'POST',
+        guestToken: guest.sessionToken,
+        body: JSON.stringify({ content: wishText.trim() })
+      });
+      setWishText('');
+      playSendSuccess();
+      confetti({
+        particleCount: 45,
+        spread: 60,
+        origin: { y: 0.7 },
+        colors: ['#F472B6', '#FBCFE8', '#FDE68A', '#C084FC']
+      });
+      setWishFeedback('ส่งคำอวยพรให้ลูกหมี & เป็ดเรียบร้อยแล้ว! 💕');
+      setTimeout(() => {
+        setShowWishModal(false);
+        setWishFeedback('');
+      }, 1100);
+    } catch (err) {
+      setWishFeedback((err as Error).message);
+    } finally {
+      setSubmittingWish(false);
+    }
+  }
 
   const firstMet = useMemo(
     () => computeDuration(settings.firstMetDate || '2026-08-12', nowMs),
@@ -453,6 +585,47 @@ export default function RelationshipPage() {
           </div>
         </section>
 
+        {/* Ship Heart Counter (🐻❤️🐥 ส่งหัวใจให้เรือลำนี้) */}
+        <section className="glass-card neon-border relative overflow-hidden rounded-3xl bg-gradient-to-r from-pink-50/90 via-white/95 to-amber-50/90 p-5 sm:p-6">
+          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+            <div className="text-center sm:text-left">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-pink-500">
+                💕 Ship Heart Counter
+              </p>
+              <h2 className="mt-0.5 text-lg font-extrabold text-pink-700 sm:text-xl">
+                ชาวแชทส่งหัวใจให้คู่นี้แล้ว{' '}
+                <span className="text-2xl font-black text-rose-500">
+                  {shipHeartCount.toLocaleString()}
+                </span>{' '}
+                ดวง!
+              </h2>
+              <p className="mt-0.5 text-xs text-meekor-ink/65">
+                กดรัวๆ ส่งกำลังใจให้เรือลูกหมี & เป็ดแบบสดๆ ได้เลย 🐻❤️🐥
+              </p>
+            </div>
+
+            <div className="relative">
+              {floatingEmojis.map((item) => (
+                <span
+                  key={item.id}
+                  style={{ left: `${item.leftPct}%` }}
+                  className="animate-ship-float pointer-events-none absolute -top-2 z-20 select-none text-2xl"
+                >
+                  {item.emoji}
+                </span>
+              ))}
+              <button
+                type="button"
+                onClick={handleSendShipHeart}
+                className="relative inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 px-6 py-3.5 text-sm font-extrabold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95"
+              >
+                <span className="text-base">🐻❤️🐥</span>
+                <span>ส่งหัวใจให้คู่นี้</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
         {/* Love Memory Timeline */}
         {timeline.length > 0 && (
           <section className="space-y-6">
@@ -465,18 +638,20 @@ export default function RelationshipPage() {
               {timeline.map((item) => (
                 <article key={item.id} className="glass-card relative rounded-2xl p-5">
                   <span className="absolute -left-[33px] top-6 flex h-4 w-4 items-center justify-center rounded-full bg-pink-400 shadow-sm" />
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
                       <span className="rounded-full bg-pink-100 px-2.5 py-0.5 text-xs font-bold text-pink-700">
                         {item.statValue}
                       </span>
                       <h3 className="mt-2 text-lg font-bold text-meekor-ink">{item.title}</h3>
-                      <p className="mt-1 text-sm text-meekor-ink/70">{item.subtitle}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-meekor-ink/70">
+                        {item.subtitle}
+                      </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleLike(item.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
                         likedIds[item.id]
                           ? 'border-pink-400 bg-pink-100 text-pink-700'
                           : 'border-pink-200 bg-white text-pink-600 hover:border-pink-400'
@@ -493,7 +668,197 @@ export default function RelationshipPage() {
             </div>
           </section>
         )}
+
+        {/* Dedicated Couple Wishes Ticker & Guestbook */}
+        <section className="glass-card neon-border overflow-hidden rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-pink-700">
+                <MessageCircleHeart className="h-5 w-5 text-pink-500" />
+                คำอวยพรหวานๆ ให้ลูกหมี & เป็ด ({wishes.length.toLocaleString()})
+              </h2>
+              <p className="text-xs text-meekor-ink/65">
+                พื้นที่อวยพรเฉพาะคู่รัก Minor & Lee แยกจาก Message Wall ทั่วไป 💕
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {wishes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setShowAllWishes((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
+                >
+                  {showAllWishes ? (
+                    <>
+                      ซ่อนรายการทั้งหมด <ChevronUp className="h-3.5 w-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      ดูทั้งหมด ({wishes.length}) <ChevronDown className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setWishFeedback('');
+                  setShowWishModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-105"
+              >
+                <Send className="h-3.5 w-3.5" /> 💌 ฝากคำอวยพรให้คู่นี้
+              </button>
+            </div>
+          </div>
+
+          {/* Smooth Auto-Scrolling Mini Ticker */}
+          {wishes.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-pink-200 bg-pink-50/50 py-6 text-center text-xs text-meekor-ink/60">
+              ยังไม่มีคำอวยพรให้คู่นี้ มาเป็นคนแรกที่ฝากคำอวยพรหวานๆ กันเลย! 🐻💖🐥
+            </div>
+          ) : (
+            <div className="relative overflow-hidden rounded-2xl border border-pink-200/70 bg-pink-50/60 py-3">
+              <div className={wishes.length >= 3 ? 'animate-wish-marquee gap-3 px-3' : 'flex flex-wrap justify-center gap-3 px-3'}>
+                {(wishes.length >= 3 ? [...wishes.slice(0, 20), ...wishes.slice(0, 20)] : wishes).map(
+                  (w, idx) => (
+                    <div
+                      key={`${w.id}-${idx}`}
+                      className="inline-flex max-w-xs shrink-0 items-center gap-2 rounded-full border border-pink-200 bg-white/95 px-4 py-2 text-xs shadow-sm"
+                    >
+                      <span className="truncate font-medium text-meekor-ink">“{w.content}”</span>
+                      <span className="shrink-0 font-bold text-pink-600">— {w.authorName}</span>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Expandable Full Wishes List (Paginated) */}
+          {showAllWishes && wishes.length > 0 && (() => {
+            const totalPages = Math.max(1, Math.ceil(wishes.length / WISHES_PER_PAGE));
+            const safePage = Math.min(wishPage, totalPages);
+            const start = (safePage - 1) * WISHES_PER_PAGE;
+            const visible = wishes.slice(start, start + WISHES_PER_PAGE);
+            return (
+              <div className="space-y-3 pt-1">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {visible.map((w) => (
+                    <div
+                      key={w.id}
+                      className="flex flex-col justify-between rounded-2xl border border-pink-200 bg-white/90 p-4 shadow-sm"
+                    >
+                      <p className="whitespace-pre-wrap text-xs leading-relaxed text-meekor-ink sm:text-sm">
+                        “{w.content}”
+                      </p>
+                      <p className="mt-3 text-[11px] font-bold text-pink-600">
+                        🐾 {w.authorName}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setWishPage(safePage - 1)}
+                      className="rounded-full border border-pink-200 bg-white px-3 py-1 text-xs font-bold text-pink-600 disabled:opacity-40"
+                    >
+                      ← ก่อนหน้า
+                    </button>
+                    <span className="text-xs font-semibold text-meekor-ink/60">
+                      หน้า {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setWishPage(safePage + 1)}
+                      className="rounded-full border border-pink-200 bg-white px-3 py-1 text-xs font-bold text-pink-600 disabled:opacity-40"
+                    >
+                      ถัดไป →
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </section>
       </main>
+
+      {/* Couple Wish Composer Modal */}
+      {showWishModal && (
+        <div
+          onClick={() => setShowWishModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/45 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md rounded-3xl border-2 border-pink-300 bg-white p-6 shadow-neon-pink space-y-4"
+          >
+            <button
+              type="button"
+              onClick={() => setShowWishModal(false)}
+              className="absolute right-4 top-4 rounded-full bg-pink-50 p-1.5 text-pink-600 hover:bg-pink-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div>
+              <h3 className="text-lg font-extrabold text-pink-700">
+                💌 ฝากคำอวยพรให้ลูกหมี & เป็ด
+              </h3>
+              <p className="text-xs text-meekor-ink/65">
+                ข้อความจะแสดงบนแถบคำอวยพรหน้า Relationship ทันที!
+              </p>
+            </div>
+
+            {!guest ? (
+              <div className="rounded-2xl bg-pink-50 p-5 text-center space-y-3">
+                <p className="text-sm text-meekor-ink/80">ตั้งชื่อเล่นก่อนฝากคำอวยพรนะ 💕</p>
+                <Link
+                  href="/"
+                  className="inline-block rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2 text-xs font-bold text-white"
+                >
+                  ไปตั้งชื่อที่หน้าแรก
+                </Link>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitWish} className="space-y-3">
+                <div className="flex items-center justify-between text-xs font-semibold text-pink-600">
+                  <span>ส่งในชื่อ: 🐾 {guest.displayName}</span>
+                  <span>{wishText.length}/200</span>
+                </div>
+                <textarea
+                  rows={3}
+                  maxLength={200}
+                  value={wishText}
+                  onChange={(e) => setWishText(e.target.value)}
+                  placeholder="พิมพ์คำอวยพรหวานๆ ให้ไมเนอร์กับเฮียลี..."
+                  className="w-full rounded-2xl border border-pink-200 bg-pink-50/40 px-4 py-3 text-sm text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none"
+                  required
+                />
+                {wishFeedback && (
+                  <p className="text-xs font-bold text-pink-600">{wishFeedback}</p>
+                )}
+                <button
+                  type="submit"
+                  disabled={submittingWish || !wishText.trim()}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 py-2.5 text-sm font-bold text-white shadow-neon-pink transition hover:brightness-105 disabled:opacity-50"
+                >
+                  <Send className="h-4 w-4" />
+                  {submittingWish ? 'กำลังส่ง...' : 'ส่งคำอวยพรให้คู่นี้ 💕'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

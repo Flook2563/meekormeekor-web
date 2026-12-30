@@ -129,3 +129,37 @@ body {
 .animate-prism-glow {
   animation: prismBorderGlow 3s ease-in-out infinite;
 }
+
+@keyframes shipFloatUp {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -92px) scale(1.35);
+  }
+}
+
+.animate-ship-float {
+  animation: shipFloatUp 0.95s ease-out forwards;
+}
+
+@keyframes wishMarquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-wish-marquee {
+  display: flex;
+  width: max-content;
+  animation: wishMarquee 32s linear infinite;
+}
+
+.animate-wish-marquee:hover {
+  animation-play-state: paused;
+}

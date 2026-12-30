@@ -717,6 +717,71 @@ app.post('/api/recap/:id/like', async (req, reply) => {
   return item;
 });
 
+// ---- Relationship Extras: Ship Heart Counter & Couple Wishes ----
+let shipHeartBroadcastTimer: NodeJS.Timeout | null = null;
+function scheduleShipHeartBroadcast() {
+  if (shipHeartBroadcastTimer) return;
+  shipHeartBroadcastTimer = setTimeout(() => {
+    shipHeartBroadcastTimer = null;
+    io.emit('relationship:heartUpdated', { shipHeartCount: store.getShipHeartCount() });
+  }, 400);
+}
+
+app.get('/api/relationship/extras', async () => ({
+  shipHeartCount: store.getShipHeartCount(),
+  wishes: store.listCoupleWishes()
+}));
+
+app.post('/api/relationship/heart', async (req) => {
+  const body = (req.body ?? {}) as { count?: number };
+  const shipHeartCount = store.addShipHearts(typeof body.count === 'number' ? body.count : 1);
+  scheduleShipHeartBroadcast();
+  return { shipHeartCount };
+});
+
+const coupleWishSchema = z.object({
+  content: z.string().min(1).max(200)
+});
+
+app.post('/api/relationship/wishes', async (req, reply) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนส่งคำอวยพร' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const rl = await rateLimiter.checkRateLimit(`couple-wish:${guest.id}`, 15000);
+  if (!rl.allowed) {
+    return reply
+      .code(429)
+      .send({ error: `ส่งคำอวยพรถี่เกินไป รออีก ${Math.ceil(rl.retryAfterMs / 1000)} วินาทีนะ` });
+  }
+
+  const parsed = coupleWishSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: 'คำอวยพรต้องมีความยาว 1–200 ตัวอักษร' });
+  }
+
+  const cleanContent = maskProfanity(sanitizeText(parsed.data.content));
+  const wish = store.addCoupleWish({
+    guestId: guest.id,
+    authorName: guest.displayName,
+    content: cleanContent
+  });
+  io.emit('relationship:wishNew', wish);
+  return wish;
+});
+
+app.delete(
+  '/api/admin/relationship/wishes/:id',
+  { preHandler: requireSuperAdmin },
+  async (req, reply) => {
+    const { id } = req.params as { id: string };
+    if (!store.deleteCoupleWish(id)) return reply.code(404).send({ error: 'Wish not found' });
+    io.emit('relationship:wishesUpdated', store.listCoupleWishes());
+    return { ok: true };
+  }
+);
+
 app.post('/api/admin/recap', { preHandler: requireSuperAdmin }, async (req, reply) => {
   const schema = z.object({
     section: z.enum(['WRAPPED', 'TIMELINE']),

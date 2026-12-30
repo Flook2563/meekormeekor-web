@@ -165,6 +165,14 @@ export interface RecapItem {
   likesCount: number;
 }
 
+export interface CoupleWish {
+  id: string;
+  guestId: string;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
 export type GachaRarity = 'NORMAL' | 'RARE' | 'SSR' | 'SECRET';
 
 export interface DoodleItem {

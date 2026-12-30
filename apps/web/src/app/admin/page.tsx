@@ -39,6 +39,8 @@ export default function AdminOverviewPage() {
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState('');
   const [cleanupMsg, setCleanupMsg] = useState('');
+  const [showDangerZone, setShowDangerZone] = useState(false);
+  const [dangerConfirmText, setDangerConfirmText] = useState('');
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const [pendingCounts, setPendingCounts] = useState({
     wallPending: 0,
@@ -170,6 +172,8 @@ export default function AdminOverviewPage() {
           `เคลียร์ก่อนเปิดไลฟ์เรียบร้อย! (Guest ${res.removedGuests ?? 0}, Wall ${res.removedWall ?? 0}, วาดรูป ${res.removedDoodles ?? 0}, คำตอบ Q&A ${res.removedQAResponses ?? 0}, รีเซ็ตยอดหัวใจภาพ ${res.resetGalleryLikes ?? 0} รูป & คลิป ${res.resetClipLikes ?? 0} คลิป) ✅`
         );
       }
+      setDangerConfirmText('');
+      setShowDangerZone(false);
     } catch (err) {
       setCleanupMsg((err as Error).message);
     }
@@ -533,17 +537,28 @@ export default function AdminOverviewPage() {
               </div>
             </section>
 
-            {/* Super Admin Only: Pre-Live Cleanup Zone */}
+            {/* Super Admin Only: Pre-Live Cleanup Zone (Hidden + Type RESET to unlock) */}
             {isSuperAdmin && (
-              <section className="glass-card rounded-3xl border border-rose-300 bg-rose-50/40 p-6 space-y-4">
-                <div>
-                  <h2 className="text-base font-bold text-rose-700">
-                    🧹 ล้างข้อมูลทดสอบก่อนเปิดไลฟ์ (Super Admin เท่านั้น)
-                  </h2>
-                  <p className="mt-1 text-xs text-meekor-ink/70">
-                    ใช้เคลียร์ชื่อ Display ที่ลองเทส (`Flook`, บอท ฯลฯ) และรีเซ็ตยอดหัวใจภาพ/คลิปเป็น 0 ก่อนเริ่มไลฟ์ —{' '}
-                    <strong>ไม่ลบชุดคำถาม Quiz, ข้อมูล Relationship, รูปแกลเลอรี, คลิป TikTok, คำทำนายกาชา และการตั้งค่า</strong>
-                  </p>
+              <section className="glass-card rounded-3xl border border-rose-200 bg-rose-50/30 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-rose-700">
+                      ⚠️ โซนล้างข้อมูล (Danger Zone — Super Admin เท่านั้น)
+                    </h2>
+                    <p className="mt-0.5 text-xs text-meekor-ink/60">
+                      ซ่อนปุ่มไว้เพื่อป้องกันการเผลอกดลบข้อมูลจริงโดยไม่ได้ตั้งใจ
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDangerZone((v) => !v);
+                      setDangerConfirmText('');
+                    }}
+                    className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                  >
+                    {showDangerZone ? '🔒 ซ่อนโซนล้างข้อมูล' : '🔓 เปิดดูปุ่มล้างข้อมูล'}
+                  </button>
                 </div>
 
                 {cleanupMsg && (
@@ -552,46 +567,72 @@ export default function AdminOverviewPage() {
                   </p>
                 )}
 
-                <div className="flex flex-wrap gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      runSuperCleanup(
-                        '/api/admin/reset/bots',
-                        'ยืนยันลบเฉพาะรายชื่อบอท LookMee_Bot_* ออกจาก Database?'
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> ล้างเฉพาะบอท Load Test
-                  </button>
+                {showDangerZone && (
+                  <div className="space-y-4 border-t border-rose-200/80 pt-4">
+                    <p className="text-xs text-meekor-ink/75">
+                      ใช้เคลียร์ชื่อ Display ที่ลองเทส (`Flook`, บอท ฯลฯ) และรีเซ็ตยอดหัวใจภาพ/คลิปเป็น 0 ก่อนเริ่มไลฟ์ —{' '}
+                      <strong>
+                        ไม่ลบชุดคำถาม Quiz, ข้อมูล Relationship, รูปแกลเลอรี, คลิป TikTok, คำทำนายกาชา และการตั้งค่า
+                      </strong>
+                    </p>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      runSuperCleanup(
-                        '/api/admin/reset/guests',
-                        'ยืนยันล้างรายชื่อ Guest และผลคะแนน Quiz ทดสอบทั้งหมดออกจาก Database?'
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> ล้างรายชื่อ Guest & คะแนน Quiz ทั้งหมด
-                  </button>
+                    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-white p-3">
+                      <span className="text-xs font-bold text-rose-700">
+                        พิมพ์คำว่า <code className="rounded bg-rose-100 px-1.5 py-0.5">RESET</code> เพื่อปลดล็อกปุ่มลบ:
+                      </span>
+                      <input
+                        type="text"
+                        value={dangerConfirmText}
+                        onChange={(e) => setDangerConfirmText(e.target.value)}
+                        placeholder="พิมพ์ RESET..."
+                        className="w-40 rounded-lg border border-rose-200 bg-rose-50/40 px-3 py-1.5 text-xs font-bold uppercase text-rose-700 focus:border-rose-400 focus:outline-none"
+                      />
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      runSuperCleanup(
-                        '/api/admin/reset/activity',
-                        'ยืนยันล้างข้อมูลกิจกรรมทดสอบทั้งหมด (Guest + Wall + วาดรูป + คำตอบ Q&A + คะแนน Quiz + รีเซ็ตยอดหัวใจภาพ/คลิปเป็น 0)? ภาพ/คลิป/ชุดคำถาม/Relationship จะยังอยู่ครบไม่โดนลบ'
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> เคลียร์ข้อมูลทดสอบทั้งหมด (Pre-Live Reset)
-                  </button>
-                </div>
+                    <div className="flex flex-wrap gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runSuperCleanup(
+                            '/api/admin/reset/bots',
+                            'ยืนยันลบเฉพาะรายชื่อบอท LookMee_Bot_* ออกจาก Database?'
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> ล้างเฉพาะบอท Load Test
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={dangerConfirmText.trim().toUpperCase() !== 'RESET'}
+                        onClick={() =>
+                          runSuperCleanup(
+                            '/api/admin/reset/guests',
+                            'ยืนยันล้างรายชื่อ Guest และผลคะแนน Quiz ทดสอบทั้งหมดออกจาก Database?'
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> ล้างรายชื่อ Guest & คะแนน Quiz ทั้งหมด
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={dangerConfirmText.trim().toUpperCase() !== 'RESET'}
+                        onClick={() =>
+                          runSuperCleanup(
+                            '/api/admin/reset/activity',
+                            'ยืนยันล้างข้อมูลกิจกรรมทดสอบทั้งหมด (Guest + Wall + วาดรูป + คำตอบ Q&A + คะแนน Quiz + รีเซ็ตยอดหัวใจภาพ/คลิปเป็น 0)? ภาพ/คลิป/ชุดคำถาม/Relationship จะยังอยู่ครบไม่โดนลบ'
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> เคลียร์ข้อมูลทดสอบทั้งหมด (Pre-Live Reset)
+                      </button>
+                    </div>
+                  </div>
+                )}
               </section>
             )}
           </>

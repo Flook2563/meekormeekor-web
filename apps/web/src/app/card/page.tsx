@@ -16,14 +16,17 @@ import {
   Smartphone,
   CreditCard,
   Gem,
-  RotateCw
+  RotateCw,
+  BookOpen,
+  X,
+  Moon
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { playClick, playDrawDot, playShake, playVictory } from '@/lib/sfx';
 
-type CardRarity = 'NORMAL' | 'RARE' | 'SR' | 'SSR' | 'SECRET';
+type CardRarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'SR' | 'UR' | 'SSR' | 'SECRET';
 type CardAspect = 'standard' | 'story';
 
 interface QuizSummary {
@@ -45,63 +48,182 @@ interface SavedSouvenirCard {
 
 type CardStage = 'SEALED' | 'CRAFTING' | 'REVEALED';
 
-const RARITY_CONFIG: Record<
-  CardRarity,
-  {
-    label: string;
-    rate: string;
-    border: string;
-    bg: string;
-    badge: string;
-    stampColor: string;
-    holo: string;
-  }
-> = {
-  NORMAL: {
-    label: '🌸 PASTEL PINK',
-    rate: 'NORMAL',
+interface RarityVisualConfig {
+  label: string;
+  rateText: string;
+  rateShort: string;
+  desc: string;
+  dark?: boolean;
+  shimmer?: boolean;
+  prismGlow?: boolean;
+  doubleFrame?: boolean;
+  border: string;
+  bg: string;
+  badge: string;
+  stampColor: string;
+  passPill: string;
+  titleColor: string;
+  subColor: string;
+  boxCls: string;
+  noteBoxCls: string;
+  barcodeColor: string;
+  qrColor: string;
+  holo: string;
+  patternCss: string;
+}
+
+const RARITY_ORDER: CardRarity[] = ['COMMON', 'UNCOMMON', 'RARE', 'SR', 'UR', 'SSR', 'SECRET'];
+
+const RARITY_CONFIG: Record<CardRarity, RarityVisualConfig> = {
+  COMMON: {
+    label: '🌸 STRAWBERRY MILK',
+    rateText: '38%',
+    rateShort: 'COMMON',
+    desc: 'ชมพูนมเย็นพาสเทลละมุน พร้อมลายจุด Polka Dot',
     border: 'border-pink-300',
-    bg: 'from-[#FFF0F6] via-[#FFFFFF] to-[#FFE6F2]',
+    bg: 'from-[#FFF0F6] via-[#FFFFFF] to-[#FFE4F0]',
     badge: 'border-pink-300 bg-pink-100 text-pink-700',
-    stampColor: 'border-pink-300 text-pink-500',
-    holo: 'rgba(244, 114, 182, 0.24)'
+    stampColor: 'border-pink-300 text-pink-500 bg-white/70',
+    passPill: 'border-pink-300 bg-white/90 text-pink-700',
+    titleColor: 'text-pink-700',
+    subColor: 'text-pink-500',
+    boxCls: 'border-pink-200/90 bg-white/85 text-pink-700',
+    noteBoxCls: 'border-pink-200 bg-pink-50/90 text-meekor-ink',
+    barcodeColor: 'bg-pink-400/75',
+    qrColor: '#BE185D',
+    holo: 'rgba(244, 114, 182, 0.24)',
+    patternCss:
+      'radial-gradient(rgba(244, 114, 182, 0.14) 1.5px, transparent 1.5px) 0 0 / 18px 18px'
+  },
+  UNCOMMON: {
+    label: '🍑 PEACH & MINT',
+    rateText: '25%',
+    rateShort: 'UNCOMMON',
+    desc: 'พาสเทลพีช-มิ้นต์สดใส พร้อมลายตารางมินิมอล',
+    border: 'border-emerald-300',
+    bg: 'from-[#ECFDF5] via-[#FFFBF5] to-[#FFEDD5]',
+    badge: 'border-emerald-300 bg-emerald-100 text-emerald-800',
+    stampColor: 'border-emerald-400 text-emerald-600 bg-white/75',
+    passPill: 'border-emerald-300 bg-white/90 text-emerald-700',
+    titleColor: 'text-emerald-800',
+    subColor: 'text-emerald-600',
+    boxCls: 'border-emerald-200/90 bg-white/85 text-emerald-800',
+    noteBoxCls: 'border-orange-200 bg-orange-50/80 text-meekor-ink',
+    barcodeColor: 'bg-emerald-500/70',
+    qrColor: '#047857',
+    holo: 'rgba(52, 211, 153, 0.28)',
+    patternCss:
+      'linear-gradient(to right, rgba(16, 185, 129, 0.07) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(to bottom, rgba(251, 146, 60, 0.07) 1px, transparent 1px) 0 0 / 22px 22px'
   },
   RARE: {
     label: '💜 LAVENDER HOLO',
-    rate: 'RARE',
+    rateText: '18%',
+    rateShort: 'RARE',
+    desc: 'ม่วงลาเวนเดอร์ฟุ้งฝัน พร้อมแสงโฮโลแกรมอ่อนๆ',
     border: 'border-purple-300',
-    bg: 'from-[#F5EDFF] via-[#FFFFFF] to-[#FCE7F3]',
+    bg: 'from-[#F3E8FF] via-[#FFFFFF] to-[#FCE7F3]',
     badge: 'border-purple-300 bg-purple-100 text-purple-700',
-    stampColor: 'border-purple-300 text-purple-500',
-    holo: 'rgba(192, 132, 252, 0.34)'
+    stampColor: 'border-purple-400 text-purple-600 bg-white/70',
+    passPill: 'border-purple-300 bg-white/90 text-purple-700',
+    titleColor: 'text-purple-800',
+    subColor: 'text-purple-500',
+    boxCls: 'border-purple-200/90 bg-white/85 text-purple-800',
+    noteBoxCls: 'border-purple-200 bg-purple-50/85 text-meekor-ink',
+    barcodeColor: 'bg-purple-400/80',
+    qrColor: '#7E22CE',
+    holo: 'rgba(192, 132, 252, 0.36)',
+    patternCss:
+      'radial-gradient(rgba(168, 85, 247, 0.16) 1.5px, transparent 1.5px) 0 0 / 20px 20px'
   },
   SR: {
-    label: '🌈 PRISM HOLO',
-    rate: 'SR',
+    label: '🌈 AURORA PRISM',
+    rateText: '10%',
+    rateShort: 'SR',
+    desc: 'ไล่สีแสงเหนือ ชมพู-ม่วง-ฟ้า พร้อมแถบ Prism เฉียง',
+    doubleFrame: true,
     border: 'border-sky-300',
-    bg: 'from-[#FFEAF6] via-[#F4F0FF] to-[#E0F7FA]',
-    badge: 'border-sky-300 bg-gradient-to-r from-pink-100 via-purple-100 to-sky-100 text-purple-700',
-    stampColor: 'border-sky-400 text-sky-600',
-    holo: 'rgba(56, 189, 248, 0.35)'
+    bg: 'from-[#FFE4F3] via-[#EDE9FE] to-[#CFFAFE]',
+    badge: 'border-sky-300 bg-gradient-to-r from-pink-100 via-purple-100 to-sky-100 text-indigo-700',
+    stampColor: 'border-sky-400 text-sky-600 bg-white/75',
+    passPill: 'border-sky-300 bg-white/90 text-indigo-700',
+    titleColor: 'text-indigo-800',
+    subColor: 'text-sky-600',
+    boxCls: 'border-sky-200/90 bg-white/85 text-indigo-800',
+    noteBoxCls: 'border-sky-200 bg-white/80 text-meekor-ink',
+    barcodeColor: 'bg-sky-500/75',
+    qrColor: '#0369A1',
+    holo: 'rgba(56, 189, 248, 0.4)',
+    patternCss:
+      'repeating-linear-gradient(135deg, rgba(255,255,255,0.22) 0px, rgba(255,255,255,0.22) 8px, transparent 8px, transparent 22px)'
+  },
+  UR: {
+    label: '🌙 MIDNIGHT ROSE',
+    rateText: '5%',
+    rateShort: 'UR 5%',
+    desc: 'การ์ดโทนดาร์กหรู สีม่วงกำมะหยี่ตัดตัวอักษรโรสโกลด์!',
+    dark: true,
+    shimmer: true,
+    doubleFrame: true,
+    border: 'border-rose-400/80 ring-2 ring-rose-300/40',
+    bg: 'from-[#1F102E] via-[#2D143B] to-[#1A1026]',
+    badge: 'border-rose-300/60 bg-gradient-to-r from-rose-500/30 to-amber-400/30 text-rose-100',
+    stampColor: 'border-rose-300/80 text-rose-200 bg-white/5',
+    passPill: 'border-rose-300/50 bg-white/10 text-rose-100',
+    titleColor: 'text-rose-100',
+    subColor: 'text-rose-300',
+    boxCls: 'border-rose-300/30 bg-white/10 text-rose-100',
+    noteBoxCls: 'border-rose-300/35 bg-white/10 text-rose-50',
+    barcodeColor: 'bg-rose-300/80',
+    qrColor: '#881337',
+    holo: 'rgba(251, 113, 133, 0.34)',
+    patternCss:
+      'radial-gradient(rgba(253, 164, 175, 0.14) 1px, transparent 1px) 0 0 / 20px 20px'
   },
   SSR: {
-    label: '👑 GOLDEN VIP',
-    rate: 'SSR 5%',
-    border: 'border-amber-400',
-    bg: 'from-[#FFF8DC] via-[#FFFDF5] to-[#FFE4EE]',
-    badge: 'border-amber-400 bg-gradient-to-r from-amber-200 via-yellow-100 to-amber-200 text-amber-900',
-    stampColor: 'border-amber-400 text-amber-600',
-    holo: 'rgba(250, 204, 21, 0.42)'
+    label: '👑 ROYAL GOLDEN VIP',
+    rateText: '3%',
+    rateShort: 'SSR 3%',
+    desc: 'พื้นครีมทองหรู กรอบทอง 2 ชั้น พร้อมแสง Shimmer วิ่งผ่าน',
+    shimmer: true,
+    doubleFrame: true,
+    border: 'border-amber-400 ring-2 ring-amber-300/60',
+    bg: 'from-[#FEF3C7] via-[#FFFBEB] to-[#FDE68A]',
+    badge: 'border-amber-500 bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-300 text-amber-950',
+    stampColor: 'border-amber-500 text-amber-700 bg-white/75',
+    passPill: 'border-amber-400 bg-white/90 text-amber-800',
+    titleColor: 'text-amber-900',
+    subColor: 'text-amber-700',
+    boxCls: 'border-amber-300 bg-white/85 text-amber-900',
+    noteBoxCls: 'border-amber-300 bg-amber-50/90 text-amber-950',
+    barcodeColor: 'bg-amber-600/80',
+    qrColor: '#B45309',
+    holo: 'rgba(250, 204, 21, 0.45)',
+    patternCss:
+      'repeating-linear-gradient(45deg, rgba(245, 158, 11, 0.08) 0px, rgba(245, 158, 11, 0.08) 2px, transparent 2px, transparent 14px)'
   },
   SECRET: {
     label: '💎 SECRET 1% • MYTHIC',
-    rate: 'MYTHIC 1%',
-    border: 'border-pink-400 ring-4 ring-pink-300/60',
-    bg: 'from-[#FFEAF7] via-[#F0F7FF] to-[#FFF5D6]',
+    rateText: '1%',
+    rateShort: 'MYTHIC 1%',
+    desc: 'กรอบแสงรุ้งเรืองแสง พื้นคริสตัลกาแล็กซี + ประกาศ Jackpot ทั่วเว็บ!',
+    shimmer: true,
+    prismGlow: true,
+    doubleFrame: true,
+    border: 'border-pink-400 ring-4 ring-pink-300/70',
+    bg: 'from-[#FFE4F3] via-[#E0F2FE] to-[#FEF3C7]',
     badge:
       'border-pink-400 bg-gradient-to-r from-pink-200 via-sky-100 to-amber-200 text-pink-900',
-    stampColor: 'border-pink-500 text-pink-600',
-    holo: 'rgba(244, 114, 182, 0.45)'
+    stampColor: 'border-pink-500 text-pink-600 bg-white/80',
+    passPill: 'border-pink-400 bg-white/95 text-pink-700',
+    titleColor: 'text-pink-700',
+    subColor: 'text-purple-600',
+    boxCls: 'border-pink-300/90 bg-white/90 text-pink-700',
+    noteBoxCls: 'border-pink-300 bg-white/85 text-meekor-ink',
+    barcodeColor: 'bg-gradient-to-t from-pink-500 to-sky-400',
+    qrColor: '#BE185D',
+    holo: 'rgba(244, 114, 182, 0.48)',
+    patternCss:
+      'radial-gradient(rgba(255,255,255,0.65) 1.5px, transparent 1.5px) 0 0 / 22px 22px, radial-gradient(rgba(244,114,182,0.2) 1px, transparent 1px) 11px 11px / 22px 22px'
   }
 };
 
@@ -126,11 +248,19 @@ const WATCHING_SINCE_PRESETS = [
 
 function rollCardRarity(): CardRarity {
   const r = Math.random() * 100;
-  if (r < 1) return 'SECRET';
-  if (r < 6) return 'SSR';
-  if (r < 18) return 'SR';
-  if (r < 46) return 'RARE';
-  return 'NORMAL';
+  if (r < 1) return 'SECRET'; // 1%
+  if (r < 4) return 'SSR'; // 3%
+  if (r < 9) return 'UR'; // 5%
+  if (r < 19) return 'SR'; // 10%
+  if (r < 37) return 'RARE'; // 18%
+  if (r < 62) return 'UNCOMMON'; // 25%
+  return 'COMMON'; // 38%
+}
+
+function normalizeSavedRarity(raw?: string): CardRarity {
+  if (!raw || raw === 'NORMAL') return 'COMMON';
+  if (raw in RARITY_CONFIG) return raw as CardRarity;
+  return 'COMMON';
 }
 
 function getStorageKey(guestId: string) {
@@ -162,6 +292,10 @@ function ScratchOffFoil({
       grad.addColorStop(0, '#FDE68A');
       grad.addColorStop(0.5, '#F9A8D4');
       grad.addColorStop(1, '#F59E0B');
+    } else if (rarity === 'UR') {
+      grad.addColorStop(0, '#FB7185');
+      grad.addColorStop(0.5, '#4C1D95');
+      grad.addColorStop(1, '#F59E0B');
     } else {
       grad.addColorStop(0, '#FBCFE8');
       grad.addColorStop(0.5, '#F472B6');
@@ -171,7 +305,6 @@ function ScratchOffFoil({
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle sparkle stripes
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
     for (let x = -h; x < w + h; x += 28) {
       ctx.beginPath();
@@ -228,7 +361,7 @@ function ScratchOffFoil({
     if (!canvas || !ctx) return;
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     let cleared = 0;
-    const step = 16; // sample every 4th pixel for speed
+    const step = 16;
     const totalSamples = Math.floor(img.length / step);
     for (let i = 3; i < img.length; i += step) {
       if (img[i] < 128) cleared++;
@@ -300,6 +433,7 @@ export default function SouvenirCardPage() {
   const [stage, setStage] = useState<CardStage>('SEALED');
   const [craftingStep, setCraftingStep] = useState(0);
   const [justRevealed, setJustRevealed] = useState(false);
+  const [showRatesModal, setShowRatesModal] = useState(false);
 
   // Customization controls
   const [sticker, setSticker] = useState<string>('🎀');
@@ -334,12 +468,12 @@ export default function SouvenirCardPage() {
     try {
       const raw = localStorage.getItem(getStorageKey(guest.id));
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<SavedSouvenirCard>;
+        const parsed = JSON.parse(raw) as Partial<SavedSouvenirCard & { rarity?: string }>;
         if (parsed?.note) {
           const loaded: SavedSouvenirCard = {
             note: parsed.note,
             serialNo: parsed.serialNo || 'MK-2026-0001',
-            rarity: parsed.rarity || 'NORMAL',
+            rarity: normalizeSavedRarity(parsed.rarity),
             scratched: Boolean(parsed.scratched),
             createdAt: parsed.createdAt || new Date().toISOString()
           };
@@ -425,7 +559,16 @@ export default function SouvenirCardPage() {
       playVictory();
 
       confetti({
-        particleCount: rarity === 'SECRET' ? 200 : rarity === 'SSR' ? 160 : rarity === 'SR' ? 120 : 90,
+        particleCount:
+          rarity === 'SECRET'
+            ? 200
+            : rarity === 'SSR'
+              ? 160
+              : rarity === 'UR'
+                ? 140
+                : rarity === 'SR'
+                  ? 110
+                  : 85,
         spread: rarity === 'SECRET' ? 110 : 85,
         origin: { y: 0.6 },
         colors:
@@ -433,7 +576,9 @@ export default function SouvenirCardPage() {
             ? ['#F472B6', '#38BDF8', '#FACC15', '#C084FC', '#FFFFFF']
             : rarity === 'SSR'
               ? ['#FACC15', '#FDE68A', '#F472B6', '#FFFFFF']
-              : ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A', '#FFFFFF']
+              : rarity === 'UR'
+                ? ['#FB7185', '#C084FC', '#FDE68A', '#FFFFFF']
+                : ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A', '#FFFFFF']
       });
       if (rarity === 'SECRET') {
         socket?.emit('jackpot:cardSecret');
@@ -488,19 +633,44 @@ export default function SouvenirCardPage() {
 
   const craftingMessages = [
     'กำลังแกะซองการ์ดที่ระลึก... 💌',
-    'กำลังสุ่มเกรดการ์ด & ข้อความลับ... ✨',
+    'กำลังสุ่มเกรดการ์ด (7 ระดับ) & ข้อความลับ... ✨',
     'กำลังประทับตรา Official Meekor Pass... 💖'
   ];
 
-  const rarityStyle = savedCard ? RARITY_CONFIG[savedCard.rarity] : RARITY_CONFIG.NORMAL;
+  const rarityStyle = savedCard ? RARITY_CONFIG[savedCard.rarity] : RARITY_CONFIG.COMMON;
   const barcodeBars = [2, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 3, 2, 1, 2, 1];
+  const isDark = Boolean(rarityStyle.dark);
 
   const renderFrontFace = () =>
     savedCard &&
     guest && (
       <div
-        className={`relative w-full overflow-hidden rounded-3xl border-2 bg-gradient-to-br p-6 text-left shadow-neon-pink ${rarityStyle.border} ${rarityStyle.bg}`}
+        className={`relative w-full overflow-hidden rounded-3xl border-2 bg-gradient-to-br p-6 text-left shadow-neon-pink ${
+          rarityStyle.border
+        } ${rarityStyle.bg} ${rarityStyle.prismGlow ? 'animate-prism-glow' : ''}`}
       >
+        {/* Per-Tier Unique Background Pattern */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ background: rarityStyle.patternCss }}
+        />
+
+        {/* Optional Luxury Inner Double Frame for SR / UR / SSR / SECRET */}
+        {rarityStyle.doubleFrame && (
+          <div
+            className={`pointer-events-none absolute inset-2.5 rounded-[1.25rem] border ${
+              isDark ? 'border-rose-300/25' : 'border-white/75'
+            }`}
+          />
+        )}
+
+        {/* Animated Shimmer Sweep for UR / SSR / SECRET */}
+        {rarityStyle.shimmer && !downloading && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+            <div className="animate-card-shimmer absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+          </div>
+        )}
+
         {/* Dynamic Holographic Glare Layer */}
         <div
           className="pointer-events-none absolute inset-0 transition-opacity duration-300"
@@ -514,7 +684,7 @@ export default function SouvenirCardPage() {
         />
 
         {/* Corner Stickers */}
-        <span className="pointer-events-none absolute right-3 top-2.5 text-2xl drop-shadow-sm select-none">
+        <span className="pointer-events-none absolute right-3.5 top-3 text-2xl drop-shadow-sm select-none">
           {sticker}
         </span>
         <span className="pointer-events-none absolute bottom-16 right-4 text-lg opacity-80 select-none">
@@ -522,18 +692,29 @@ export default function SouvenirCardPage() {
         </span>
 
         {/* Ticket Side Notches */}
-        <div className="pointer-events-none absolute -left-3.5 bottom-[62px] h-7 w-7 rounded-full border-r-2 border-pink-200 bg-[#FFF4F8]" />
-        <div className="pointer-events-none absolute -right-3.5 bottom-[62px] h-7 w-7 rounded-full border-l-2 border-pink-200 bg-[#FFF4F8]" />
+        <div
+          className={`pointer-events-none absolute -left-3.5 bottom-[62px] h-7 w-7 rounded-full border-r-2 ${
+            isDark ? 'border-rose-300/40 bg-[#FFF4F8]' : 'border-pink-200 bg-[#FFF4F8]'
+          }`}
+        />
+        <div
+          className={`pointer-events-none absolute -right-3.5 bottom-[62px] h-7 w-7 rounded-full border-l-2 ${
+            isDark ? 'border-rose-300/40 bg-[#FFF4F8]' : 'border-pink-200 bg-[#FFF4F8]'
+          }`}
+        />
 
         <div className="relative z-10 space-y-4">
           {/* Top Header: Pass Badge + Rarity Pill */}
           <div className="flex flex-wrap items-center gap-2 pr-8">
-            <span className="rounded-full border border-pink-300 bg-white/90 px-3 py-1 text-[10px] font-extrabold tracking-wider text-pink-700 shadow-sm">
+            <span
+              className={`rounded-full border px-3 py-1 text-[10px] font-extrabold tracking-wider shadow-sm ${rarityStyle.passPill}`}
+            >
               OFFICIAL MEEKOR PASS • 2026
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black shadow-sm ${rarityStyle.badge}`}
             >
+              {savedCard.rarity === 'UR' && <Moon className="h-3 w-3" />}
               {savedCard.rarity === 'SSR' && <Crown className="h-3 w-3" />}
               {savedCard.rarity === 'SECRET' && <Gem className="h-3 w-3" />}
               {rarityStyle.label}
@@ -543,12 +724,20 @@ export default function SouvenirCardPage() {
           {/* Holder Name + Certified Stamp */}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-pink-500">ชาวแชท MeekorMeekor</p>
-              <h2 className="mt-0.5 truncate text-3xl font-extrabold text-pink-700">
+              <p className={`text-[11px] font-semibold ${rarityStyle.subColor}`}>
+                ชาวแชท MeekorMeekor
+              </p>
+              <h2 className={`mt-0.5 truncate text-3xl font-extrabold ${rarityStyle.titleColor}`}>
                 🐾 {guest.displayName}
               </h2>
               {activeWatchingTag && (
-                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-pink-200 bg-white/90 px-2.5 py-0.5 text-[10px] font-bold text-pink-600 shadow-sm">
+                <span
+                  className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold shadow-sm ${
+                    isDark
+                      ? 'border-rose-300/40 bg-white/10 text-rose-100'
+                      : 'border-pink-200 bg-white/90 text-pink-600'
+                  }`}
+                >
                   💘 โดนตก: {activeWatchingTag}
                 </span>
               )}
@@ -556,37 +745,43 @@ export default function SouvenirCardPage() {
 
             {/* Circular Certified Stamp */}
             <div
-              className={`flex h-16 w-16 shrink-0 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed bg-white/60 text-center leading-tight ${rarityStyle.stampColor}`}
+              className={`flex h-16 w-16 shrink-0 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed text-center leading-tight ${rarityStyle.stampColor}`}
             >
               <span className="text-[8px] font-black tracking-widest">CERTIFIED</span>
               <span className="text-[10px] font-black">2026</span>
-              <span className="text-[8px] font-bold">{rarityStyle.rate}</span>
+              <span className="text-[8px] font-bold">{rarityStyle.rateShort}</span>
             </div>
           </div>
 
           {/* Event Title Banner */}
-          <div className="rounded-2xl border border-pink-200/90 bg-white/85 px-3.5 py-2.5 text-xs font-bold text-pink-700 shadow-sm">
+          <div className={`rounded-2xl border px-3.5 py-2.5 text-xs font-bold shadow-sm ${rarityStyle.boxCls}`}>
             🎉 ผู้ร่วมงาน {settings.eventTitle}
           </div>
 
           {/* Optional Quiz Summary if played */}
           {quizSummary && (
-            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-pink-200 bg-white/85 p-3.5 shadow-sm">
+            <div
+              className={`grid grid-cols-2 gap-3 rounded-2xl border p-3.5 shadow-sm ${rarityStyle.boxCls}`}
+            >
               <div>
-                <p className="text-[10px] text-meekor-ink/60">อันดับ Live Quiz</p>
+                <p className={`text-[10px] ${isDark ? 'text-rose-200/75' : 'text-meekor-ink/60'}`}>
+                  อันดับ Live Quiz
+                </p>
                 <p className="flex items-center gap-1 text-xl font-black text-amber-500">
                   <Trophy className="h-4 w-4" /> #{quizSummary.rank}
                 </p>
-                <p className="text-[10px] text-meekor-ink/50">
+                <p className={`text-[10px] ${isDark ? 'text-rose-200/60' : 'text-meekor-ink/50'}`}>
                   จาก {quizSummary.totalPlayers.toLocaleString()} คน
                 </p>
               </div>
               <div>
-                <p className="text-[10px] text-meekor-ink/60">คะแนนรวม</p>
-                <p className="text-xl font-black text-pink-500">
+                <p className={`text-[10px] ${isDark ? 'text-rose-200/75' : 'text-meekor-ink/60'}`}>
+                  คะแนนรวม
+                </p>
+                <p className={`text-xl font-black ${isDark ? 'text-rose-200' : 'text-pink-500'}`}>
                   {quizSummary.score.toLocaleString()}
                 </p>
-                <p className="text-[10px] text-meekor-ink/50">
+                <p className={`text-[10px] ${isDark ? 'text-rose-200/60' : 'text-meekor-ink/50'}`}>
                   ตอบถูก {quizSummary.correctCount} ข้อ
                 </p>
               </div>
@@ -594,17 +789,19 @@ export default function SouvenirCardPage() {
           )}
 
           {/* Special Message Box with Scratch-Off Foil */}
-          <div className="relative flex min-h-[82px] items-start gap-3 overflow-hidden rounded-2xl border border-pink-200 bg-pink-50/90 p-3.5">
+          <div
+            className={`relative flex min-h-[82px] items-start gap-3 overflow-hidden rounded-2xl border p-3.5 ${rarityStyle.noteBoxCls}`}
+          >
             <img
               src="/images/brand/meekor-icon.jpg"
               alt="MeekorMeekor"
               className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-pink-300"
             />
             <div className="min-w-0">
-              <p className="text-[11px] font-bold text-pink-600">
+              <p className={`text-[11px] font-bold ${rarityStyle.subColor}`}>
                 ข้อความพิเศษจาก MeekorMeekor:
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-meekor-ink">“{savedCard.note}”</p>
+              <p className="mt-1 text-xs leading-relaxed">“{savedCard.note}”</p>
             </div>
 
             {!isScratched && !downloading && (
@@ -613,7 +810,11 @@ export default function SouvenirCardPage() {
           </div>
 
           {/* Ticket Perforation Line */}
-          <div className="border-t-2 border-dashed border-pink-200/90 pt-3">
+          <div
+            className={`border-t-2 border-dashed pt-3 ${
+              isDark ? 'border-rose-300/30' : 'border-pink-200/90'
+            }`}
+          >
             <div className="flex items-end justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex h-6 items-end gap-[2px]">
@@ -621,20 +822,20 @@ export default function SouvenirCardPage() {
                     <span
                       key={i}
                       style={{ width: `${w * 1.5}px` }}
-                      className="h-full rounded-sm bg-pink-400/75"
+                      className={`h-full rounded-sm ${rarityStyle.barcodeColor}`}
                     />
                   ))}
                 </div>
-                <p className="text-[10px] font-bold tracking-widest text-pink-500">
+                <p className={`text-[10px] font-bold tracking-widest ${rarityStyle.subColor}`}>
                   #{savedCard.serialNo}
                 </p>
               </div>
 
               <div className="text-right">
-                <p className="font-serif text-base italic font-bold text-pink-600">
+                <p className={`font-serif text-base italic font-bold ${rarityStyle.titleColor}`}>
                   MeekorMeekor ♥
                 </p>
-                <p className="text-[9px] font-semibold text-pink-400">
+                <p className={`text-[9px] font-semibold opacity-75 ${rarityStyle.subColor}`}>
                   Kick & TikTok • #MeekorMeekor2026
                 </p>
               </div>
@@ -648,9 +849,23 @@ export default function SouvenirCardPage() {
     savedCard &&
     guest && (
       <div
-        className={`relative flex w-full flex-col justify-between overflow-hidden rounded-3xl border-2 bg-gradient-to-br p-6 text-center shadow-neon-pink ${rarityStyle.border} ${rarityStyle.bg}`}
+        className={`relative flex w-full flex-col justify-between overflow-hidden rounded-3xl border-2 bg-gradient-to-br p-6 text-center shadow-neon-pink ${
+          rarityStyle.border
+        } ${rarityStyle.bg} ${rarityStyle.prismGlow ? 'animate-prism-glow' : ''}`}
       >
-        {/* Holographic Glare Layer */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ background: rarityStyle.patternCss }}
+        />
+
+        {rarityStyle.doubleFrame && (
+          <div
+            className={`pointer-events-none absolute inset-2.5 rounded-[1.25rem] border ${
+              isDark ? 'border-rose-300/25' : 'border-white/75'
+            }`}
+          />
+        )}
+
         <div
           className="pointer-events-none absolute inset-0 opacity-45"
           style={{
@@ -659,16 +874,18 @@ export default function SouvenirCardPage() {
         />
 
         <div className="relative z-10 flex flex-col items-center space-y-5 py-2">
-          <span className="rounded-full border border-pink-300 bg-white/90 px-3.5 py-1 text-[10px] font-extrabold tracking-widest text-pink-700 shadow-sm">
+          <span
+            className={`rounded-full border px-3.5 py-1 text-[10px] font-extrabold tracking-widest shadow-sm ${rarityStyle.passPill}`}
+          >
             VIP BACK PASS • MEEKORMEEKOR 2026
           </span>
 
           {/* Big Signature */}
           <div className="space-y-1">
-            <p className="font-serif text-4xl italic font-black text-pink-600 drop-shadow-sm">
+            <p className={`font-serif text-4xl italic font-black drop-shadow-sm ${rarityStyle.titleColor}`}>
               MeekorMeekor ♥
             </p>
-            <p className="text-[11px] font-semibold text-pink-500/80">
+            <p className={`text-[11px] font-semibold opacity-85 ${rarityStyle.subColor}`}>
               Official Year-End Autograph • 2026
             </p>
           </div>
@@ -676,17 +893,22 @@ export default function SouvenirCardPage() {
           {/* QR Code + Collector Stamps */}
           <div className="flex w-full items-center justify-center gap-5">
             <div className="rounded-2xl border-2 border-pink-200 bg-white p-2.5 shadow-sm">
-              <QRCodeSVG value="https://meekormeekor.com" size={96} level="M" fgColor="#BE185D" />
-              <p className="mt-1 text-[9px] font-extrabold text-pink-500">meekormeekor.com</p>
+              <QRCodeSVG
+                value="https://meekormeekor.com"
+                size={96}
+                level="M"
+                fgColor={rarityStyle.qrColor}
+              />
+              <p className="mt-1 text-[9px] font-extrabold text-pink-600">meekormeekor.com</p>
             </div>
 
             <div className="flex flex-col items-center gap-2">
               <div
-                className={`flex h-16 w-16 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed bg-white/80 leading-tight ${rarityStyle.stampColor}`}
+                className={`flex h-16 w-16 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed leading-tight ${rarityStyle.stampColor}`}
               >
                 <span className="text-[8px] font-black tracking-widest">CERTIFIED</span>
                 <span className="text-[11px] font-black">2026</span>
-                <span className="text-[8px] font-bold">{rarityStyle.rate}</span>
+                <span className="text-[8px] font-bold">{rarityStyle.rateShort}</span>
               </div>
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black ${rarityStyle.badge}`}
@@ -697,7 +919,11 @@ export default function SouvenirCardPage() {
           </div>
 
           {/* Holder & Serial Footer */}
-          <div className="w-full border-t-2 border-dashed border-pink-200/90 pt-3 flex items-center justify-between text-[11px] font-bold text-pink-600">
+          <div
+            className={`w-full border-t-2 border-dashed pt-3 flex items-center justify-between text-[11px] font-bold ${
+              isDark ? 'border-rose-300/30 text-rose-200' : 'border-pink-200/90 text-pink-600'
+            }`}
+          >
             <span>Issued to: 🐾 {guest.displayName}</span>
             <span className="tracking-widest">#{savedCard.serialNo}</span>
           </div>
@@ -709,15 +935,27 @@ export default function SouvenirCardPage() {
     <div className="min-h-screen pb-16">
       <Navbar />
       <main className="mx-auto max-w-2xl px-4 pt-8 space-y-6 text-center">
-        <div>
+        <div className="space-y-2">
           <h1 className="text-3xl font-extrabold text-pink-700">
             🎫 การ์ดที่ระลึกส่งท้ายปี 2026
           </h1>
-          <p className="mt-1 text-sm text-meekor-ink/75">
+          <p className="text-sm text-meekor-ink/75">
             {stage === 'REVEALED'
               ? 'ถูขูดลุ้นข้อความลับ กดพลิกดูด้านหลัง 3D ตกแต่งป้ายและสติกเกอร์ แล้วกดเซฟไปอวดได้เลย!'
-              : 'ลุ้นสุ่มเกรดการ์ด (Normal / Rare / SR / SSR 5% / SECRET 1%) + ข้อความลับแบบขูด 1 คน 1 ใบ!'}
+              : 'ลุ้นสุ่มการ์ด 7 ระดับ (Common → Uncommon → Rare → SR → UR → SSR → SECRET 1%) + ข้อความลับ 1 คน 1 ใบ!'}
           </p>
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setShowRatesModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-white/90 px-3.5 py-1 text-xs font-bold text-pink-600 shadow-sm hover:bg-pink-50"
+            >
+              <BookOpen className="h-3.5 w-3.5" /> ดูตารางเรทการ์ดทั้งหมด (7 เกรด)
+            </button>
+          </div>
         </div>
 
         {!guest ? (
@@ -738,7 +976,7 @@ export default function SouvenirCardPage() {
 
               <div className="relative z-10 flex flex-col items-center space-y-5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3.5 py-1 text-[11px] font-bold text-pink-600">
-                  <Sparkles className="h-3.5 w-3.5" /> VIP PHOTOCARD PACK • 2026
+                  <Sparkles className="h-3.5 w-3.5" /> VIP PHOTOCARD PACK • 7 TIERS
                 </span>
 
                 <div className="animate-envelope-float relative flex h-40 w-40 items-center justify-center rounded-[2rem] border-2 border-pink-300 bg-gradient-to-br from-pink-100 via-white to-purple-100 shadow-neon-pink">
@@ -759,9 +997,9 @@ export default function SouvenirCardPage() {
                     ซองการ์ด VIP ของคุณมาถึงแล้ว 💌
                   </h2>
                   <p className="text-xs leading-relaxed text-meekor-ink/75">
-                    ข้างในสุ่มเกรดการ์ดโฮโลแกรม + แถบขูดข้อความลับจาก MeekorMeekor
+                    ข้างในสุ่มเกรดการ์ด 7 ระดับ (รวม UR โทนดาร์กหรู, SSR ทอง, และ SECRET 1%)
                     <br />
-                    สำหรับคุณ <strong className="text-pink-600">{guest.displayName}</strong> โดยเฉพาะ!
+                    พร้อมแถบขูดข้อความลับสำหรับคุณ <strong className="text-pink-600">{guest.displayName}</strong>!
                   </p>
                 </div>
 
@@ -804,6 +1042,11 @@ export default function SouvenirCardPage() {
               {savedCard.rarity === 'SECRET' && (
                 <div className="mx-auto max-w-md rounded-2xl border-2 border-pink-300 bg-gradient-to-r from-pink-100 via-sky-50 to-amber-100 px-4 py-2.5 text-xs font-extrabold text-pink-700 shadow-neon-pink">
                   🎉 แจ็คพอตแตก! คุณคือผู้โชคดี 1% ที่ได้การ์ด MYTHIC SECRET!! 💎
+                </div>
+              )}
+              {savedCard.rarity === 'UR' && (
+                <div className="mx-auto max-w-md rounded-2xl border border-rose-300 bg-[#2D143B] px-4 py-2.5 text-xs font-extrabold text-rose-100 shadow-md">
+                  🌙 ว้าว! คุณได้การ์ดโทนดาร์กหรู UR Midnight Rose (โอกาสออก 5%)!
                 </div>
               )}
 
@@ -874,18 +1117,25 @@ export default function SouvenirCardPage() {
                   }}
                   className={
                     aspect === 'story'
-                      ? 'relative flex w-full max-w-[380px] aspect-[9/16] flex-col items-center justify-between overflow-hidden rounded-[2rem] bg-gradient-to-b from-[#FFE5F1] via-[#FFF6FA] to-[#F3E8FF] p-5 shadow-neon-pink'
+                      ? `relative flex w-full max-w-[380px] aspect-[9/16] flex-col items-center justify-between overflow-hidden rounded-[2rem] p-5 shadow-neon-pink ${
+                          isDark
+                            ? 'bg-gradient-to-b from-[#160B24] via-[#261136] to-[#120A1E]'
+                            : 'bg-gradient-to-b from-[#FFE5F1] via-[#FFF6FA] to-[#F3E8FF]'
+                        }`
                       : 'w-full max-w-md'
                   }
                 >
                   {aspect === 'story' && (
-                    <div className="z-10 flex w-full items-center justify-between px-2 pt-1 text-[11px] font-extrabold text-pink-600">
+                    <div
+                      className={`z-10 flex w-full items-center justify-between px-2 pt-1 text-[11px] font-extrabold ${
+                        isDark ? 'text-rose-200' : 'text-pink-600'
+                      }`}
+                    >
                       <span>✨ MEEKORMEEKOR 2026</span>
                       <span>{sticker} VIP PASS</span>
                     </div>
                   )}
 
-                  {/* Flat render during PNG export for zero 3D-mirror artifacts; 3D Flip during interactive view */}
                   {downloading ? (
                     <div className="w-full">{isFlipped ? renderBackFace() : renderFrontFace()}</div>
                   ) : (
@@ -897,10 +1147,7 @@ export default function SouvenirCardPage() {
                         transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)'
                       }}
                     >
-                      {/* Front */}
                       <div style={{ backfaceVisibility: 'hidden' }}>{renderFrontFace()}</div>
-
-                      {/* Back */}
                       <div
                         className="absolute inset-0 flex items-center"
                         style={{
@@ -914,7 +1161,11 @@ export default function SouvenirCardPage() {
                   )}
 
                   {aspect === 'story' && (
-                    <div className="z-10 pb-1 text-center text-[11px] font-bold text-pink-500">
+                    <div
+                      className={`z-10 pb-1 text-center text-[11px] font-bold ${
+                        isDark ? 'text-rose-200/80' : 'text-pink-500'
+                      }`}
+                    >
                       meekormeekor.com • Year-End 2026 💖
                     </div>
                   )}
@@ -924,7 +1175,8 @@ export default function SouvenirCardPage() {
               {/* Watching Since Optional Tag Picker */}
               <div className="glass-card mx-auto max-w-lg rounded-2xl p-4 space-y-2.5 text-left">
                 <p className="text-xs font-extrabold text-pink-700">
-                  💘 ป้าย “โดนตกตั้งแต่เมื่อไหร่?” <span className="font-normal text-meekor-ink/55">(เลือกใส่หรือไม่ใส่ก็ได้)</span>
+                  💘 ป้าย “โดนตกตั้งแต่เมื่อไหร่?”{' '}
+                  <span className="font-normal text-meekor-ink/55">(เลือกใส่หรือไม่ใส่ก็ได้)</span>
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {WATCHING_SINCE_PRESETS.map((p) => (
@@ -1003,6 +1255,62 @@ export default function SouvenirCardPage() {
               </div>
             </div>
           )
+        )}
+
+        {/* Rarity Drop Rates Modal */}
+        {showRatesModal && (
+          <div
+            onClick={() => setShowRatesModal(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/50 p-4 backdrop-blur-sm"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-md rounded-3xl border-2 border-pink-300 bg-white p-6 text-left shadow-neon-pink space-y-4"
+            >
+              <button
+                type="button"
+                onClick={() => setShowRatesModal(false)}
+                className="absolute right-4 top-4 rounded-full bg-pink-100 p-2 text-pink-600 hover:bg-pink-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <div className="pr-8">
+                <h2 className="text-lg font-extrabold text-pink-700">
+                  📖 ตารางเรทการ์ดทั้งหมด (7 เกรด)
+                </h2>
+                <p className="text-xs text-meekor-ink/65">
+                  แต่ละเกรดมีลายพื้นหลัง กรอบ และเอฟเฟกต์เฉพาะตัว
+                </p>
+              </div>
+              <div className="space-y-2">
+                {RARITY_ORDER.map((r) => {
+                  const cfg = RARITY_CONFIG[r];
+                  return (
+                    <div
+                      key={r}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border bg-gradient-to-r px-3.5 py-2.5 ${cfg.border} ${cfg.bg}`}
+                    >
+                      <div className="min-w-0">
+                        <p className={`text-xs font-extrabold ${cfg.titleColor}`}>{cfg.label}</p>
+                        <p
+                          className={`text-[10px] ${
+                            cfg.dark ? 'text-rose-200/80' : 'text-meekor-ink/65'
+                          }`}
+                        >
+                          {cfg.desc}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-black ${cfg.badge}`}
+                      >
+                        {cfg.rateText}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         )}
       </main>
     </div>

@@ -1,23 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import confetti from 'canvas-confetti';
-import { Trophy, RefreshCw, Sparkles, UserMinus, Users } from 'lucide-react';
+import {
+  Trophy,
+  RefreshCw,
+  Sparkles,
+  UserMinus,
+  Users,
+  Search,
+  Edit3,
+  Crown,
+  CheckCircle2,
+  Trash2
+} from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
-import { playTick, playVictory } from '@/lib/sfx';
-
-const SLICE_COLORS = [
-  '#F9A8D4',
-  '#FBCFE8',
-  '#DDD6FE',
-  '#BAE6FD',
-  '#FDE68A',
-  '#A7F3D0',
-  '#FECDD3',
-  '#E9D5FF'
-];
+import { playClick, playTick, playVictory } from '@/lib/sfx';
 
 interface PoolEntry {
   guestId: string;
@@ -37,11 +37,16 @@ export default function GiveawayWheelOBSPage() {
   const [quizRuns, setQuizRuns] = useState<QuizRunSummary[]>([]);
   const [selectedRunId, setSelectedRunId] = useState<string>('');
   const [pool, setPool] = useState<PoolEntry[]>([]);
+  const [sideTab, setSideTab] = useState<'winners' | 'pool' | 'custom'>('winners');
+  const [poolSearch, setPoolSearch] = useState('');
   const [customNames, setCustomNames] = useState('');
+
+  // Slot-reel animation state
   const [spinning, setSpinning] = useState(false);
-  const [rotation, setRotation] = useState(0);
+  const [reelNames, setReelNames] = useState<string[]>(['รอเริ่มสุ่ม...', 'MeekorMeekor 2026', 'กดปุ่มด้านล่าง!']);
   const [winner, setWinner] = useState<PoolEntry | null>(null);
-  const [wheelSlices, setWheelSlices] = useState<PoolEntry[]>([]);
+  const [winnerHistory, setWinnerHistory] = useState<PoolEntry[]>([]);
+  const spinTimerRef = useRef<number | null>(null);
 
   async function loadQuizRuns() {
     if (!adminToken) return;
@@ -70,7 +75,13 @@ export default function GiveawayWheelOBSPage() {
         adminToken
       });
       setPool(data);
-      setWheelSlices(data.slice(0, 12));
+      if (data.length > 0 && !spinning) {
+        setReelNames([
+          data[0]?.displayName ?? '...',
+          data[1]?.displayName ?? data[0]?.displayName ?? '...',
+          data[2]?.displayName ?? data[0]?.displayName ?? '...'
+        ]);
+      }
     } catch {
       // ignore
     }
@@ -84,6 +95,12 @@ export default function GiveawayWheelOBSPage() {
     loadPool(source, selectedRunId);
   }, [adminToken, source, selectedRunId]);
 
+  useEffect(() => {
+    return () => {
+      if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+    };
+  }, []);
+
   function handleApplyCustomNames() {
     const lines = customNames
       .split('\n')
@@ -91,9 +108,15 @@ export default function GiveawayWheelOBSPage() {
       .filter(Boolean)
       .map((name, idx) => ({ guestId: `custom-${idx}-${name}`, displayName: name }));
     if (lines.length === 0) return;
+    playClick();
     setPool(lines);
-    setWheelSlices(lines.slice(0, 12));
     setWinner(null);
+    setSideTab('pool');
+    setReelNames([
+      lines[0]?.displayName ?? '...',
+      lines[1]?.displayName ?? lines[0]?.displayName ?? '...',
+      lines[2]?.displayName ?? lines[0]?.displayName ?? '...'
+    ]);
   }
 
   function handleSpin() {
@@ -101,59 +124,78 @@ export default function GiveawayWheelOBSPage() {
     setSpinning(true);
     setWinner(null);
 
-    // Pick true winner from the entire pool (supports 1,500+ names)
+    // Fair uniform draw across the ENTIRE pool (150, 500, or 1,500+ names)
     const picked = pool[Math.floor(Math.random() * pool.length)];
 
-    // Build 12 visual slices guaranteeing the winner is at index 0
-    const others = pool.filter((p) => p.guestId !== picked.guestId);
-    const visual = [picked];
-    for (let i = 0; i < Math.min(11, others.length); i++) {
-      visual.push(others[Math.floor(Math.random() * others.length)]);
-    }
-    setWheelSlices(visual);
+    // Dramatic easing schedule: fast ticks -> medium -> slow suspense -> lock onto winner!
+    const delays = [
+      45, 45, 45, 50, 50, 55, 55, 60, 65, 70, 75, 80, 90, 100, 115, 130, 150, 175, 205, 240, 290,
+      360, 440, 540
+    ];
 
-    // Pointer is at top (0 deg). Slice 0 center is at (360 / N) / 2.
-    const sliceDeg = 360 / visual.length;
-    const targetOffset = 360 - sliceDeg / 2;
-    const nextRotation = rotation - (rotation % 360) + 360 * 6 + targetOffset;
-    setRotation(nextRotation);
+    let step = 0;
+    const pickRandomName = (excludeId?: string) => {
+      if (pool.length === 1) return pool[0].displayName;
+      for (let tries = 0; tries < 5; tries++) {
+        const cand = pool[Math.floor(Math.random() * pool.length)];
+        if (cand.guestId !== excludeId) return cand.displayName;
+      }
+      return pool[0].displayName;
+    };
 
-    // Play ticking sound while spinning
-    let tickCount = 0;
-    const tickTimer = setInterval(() => {
-      tickCount += 1;
-      playTick(tickCount > 14);
-      if (tickCount >= 18) clearInterval(tickTimer);
-    }, 200);
+    const runStep = () => {
+      const isLast = step >= delays.length;
+      if (isLast) {
+        const above = pickRandomName(picked.guestId);
+        const below = pickRandomName(picked.guestId);
+        setReelNames([above, picked.displayName, below]);
+        setSpinning(false);
+        setWinner(picked);
+        setWinnerHistory((prev) => [picked, ...prev]);
+        playVictory();
+        confetti({
+          particleCount: 160,
+          spread: 100,
+          origin: { y: 0.55 },
+          colors: ['#F472B6', '#FACC15', '#C084FC', '#FFFFFF', '#53FC18']
+        });
+        return;
+      }
 
-    setTimeout(() => {
-      clearInterval(tickTimer);
-      setSpinning(false);
-      setWinner(picked);
-      playVictory();
-      confetti({
-        particleCount: 150,
-        spread: 100,
-        origin: { y: 0.55 },
-        colors: ['#F472B6', '#FACC15', '#C084FC', '#FFFFFF', '#53FC18']
-      });
-    }, 4100);
+      const centerName = pickRandomName();
+      const aboveName = pickRandomName();
+      const belowName = pickRandomName();
+      setReelNames([aboveName, centerName, belowName]);
+      playTick(step > delays.length - 6);
+
+      const delay = delays[step];
+      step += 1;
+      spinTimerRef.current = window.setTimeout(runStep, delay);
+    };
+
+    runStep();
   }
 
   function handleRemoveWinner() {
     if (!winner) return;
+    playClick();
     const remaining = pool.filter((p) => p.guestId !== winner.guestId);
     setPool(remaining);
-    setWheelSlices(remaining.slice(0, 12));
     setWinner(null);
   }
+
+  const filteredPool = useMemo(() => {
+    const q = poolSearch.trim().toLowerCase();
+    if (!q) return pool;
+    return pool.filter((p) => p.displayName.toLowerCase().includes(q));
+  }, [pool, poolSearch]);
 
   if (!adminToken) {
     return (
       <div className="flex min-h-screen items-center justify-center p-8 text-center">
         <div className="glass-card neon-border max-w-md rounded-3xl p-8 space-y-4">
-          <p className="text-lg font-bold text-pink-700">🎡 วงล้อสุ่มผู้โชคดี (Admin Only)</p>
-          <p className="text-xs text-meekor-ink/70">กรุณาล็อกอิน Admin เพื่อดึงรายชื่อผู้ชมมาหมุนวงล้อ</p>
+          <p className="text-4xl">🎰</p>
+          <h1 className="text-xl font-extrabold text-pink-700">กรุณาล็อกอิน Admin ก่อนเปิดจอสุ่ม</h1>
           <Link
             href="/admin"
             className="inline-block rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-sm font-bold text-white"
@@ -165,28 +207,32 @@ export default function GiveawayWheelOBSPage() {
     );
   }
 
-  const slices = wheelSlices.length > 0 ? wheelSlices : [{ guestId: 'empty', displayName: 'รอรายชื่อ...' }];
-  const sliceAngle = 360 / slices.length;
-
   return (
-    <div className="flex min-h-screen flex-col justify-between p-6 sm:p-8">
-      {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-pink-700">
-            🎡 วงล้อสุ่มผู้โชคดี MeekorMeekor
-          </h1>
-          <p className="text-sm text-meekor-ink/70">
-            รายชื่อในกล่องสุ่มทั้งหมด:{' '}
-            <strong className="text-pink-600">{pool.length.toLocaleString()}</strong> คน
-          </p>
+    <div className="flex min-h-screen flex-col px-6 py-5">
+      {/* Top 16:9 Stage Header */}
+      <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/images/brand/meekor-icon.jpg"
+            alt="MeekorMeekor"
+            className="h-12 w-12 rounded-2xl object-cover ring-2 ring-pink-300 shadow-neon-pink"
+          />
+          <div>
+            <h1 className="text-2xl font-extrabold text-pink-700 neon-text-pink">
+              🎰 สุ่มผู้โชคดี MeekorMeekor 2026
+            </h1>
+            <p className="text-xs font-semibold text-meekor-ink/70">
+              สุ่มจริงแบบเท่าเทียม 100% จากรายชื่อทั้งหมด{' '}
+              <strong className="text-pink-600">{pool.length.toLocaleString()} คน</strong>
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
-              ['online', '🟢 คนที่ออนไลน์ตอนนี้'],
-              ['all', '👥 คนเข้าเว็บทั้งหมด'],
+              ['online', '🟢 ออนไลน์ตอนนี้'],
+              ['all', '👥 เข้าเว็บทั้งหมด'],
               ['wall', '💌 คนส่ง Wall'],
               ['quiz', '🎮 คนเล่น Quiz']
             ] as const
@@ -194,21 +240,25 @@ export default function GiveawayWheelOBSPage() {
             <button
               key={key}
               type="button"
-              onClick={() => setSource(key)}
-              className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+              onClick={() => {
+                playClick();
+                setSource(key);
+              }}
+              className={`rounded-2xl border px-3.5 py-2 text-xs font-bold transition ${
                 source === key
-                  ? 'border-pink-400 bg-pink-100 text-pink-700'
-                  : 'border-pink-200 bg-white text-meekor-ink/70 hover:bg-pink-50'
+                  ? 'border-pink-400 bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                  : 'border-pink-200 bg-white text-meekor-ink/75 hover:bg-pink-50'
               }`}
             >
               {label}
             </button>
           ))}
+
           {source === 'quiz' && quizRuns.length > 0 && (
             <select
               value={selectedRunId}
               onChange={(e) => setSelectedRunId(e.target.value)}
-              className="rounded-xl border border-pink-300 bg-white px-3 py-2 text-xs font-bold text-pink-700 focus:border-pink-500 focus:outline-none"
+              className="rounded-2xl border border-pink-300 bg-white px-3 py-2 text-xs font-bold text-pink-700 focus:border-pink-500 focus:outline-none"
             >
               {quizRuns.map((run, idx) => (
                 <option key={run.runId} value={run.runId}>
@@ -217,135 +267,264 @@ export default function GiveawayWheelOBSPage() {
               ))}
             </select>
           )}
+
           <button
             type="button"
             onClick={() => {
+              playClick();
               loadQuizRuns();
               loadPool(source, selectedRunId);
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-3 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
+            className="inline-flex items-center gap-1 rounded-2xl border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> รีเฟรชรายชื่อ
+            <RefreshCw className="h-3.5 w-3.5" /> รีเฟรช
           </button>
         </div>
       </header>
 
-      {/* Main Wheel + Controls */}
-      <main className="my-auto grid items-center gap-8 py-6 lg:grid-cols-12">
-        {/* Wheel Column */}
-        <div className="lg:col-span-7 flex flex-col items-center justify-center">
-          <div className="relative flex items-center justify-center">
-            {/* Pointer Triangle at Top */}
-            <div className="absolute -top-4 z-20 h-0 w-0 border-x-[16px] border-t-[28px] border-x-transparent border-t-pink-600 drop-shadow" />
+      {/* Main 16:9 Stage Content */}
+      <main className="mx-auto my-auto grid w-full max-w-7xl items-stretch gap-6 py-6 lg:grid-cols-12">
+        {/* Left / Center: Broadcast Giveaway Reel Machine (8 cols) */}
+        <section className="glass-card neon-border relative flex flex-col items-center justify-between overflow-hidden rounded-[2.25rem] p-8 text-center lg:col-span-8">
+          <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-pink-200/60 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-16 -right-16 h-56 w-56 rounded-full bg-amber-200/50 blur-3xl" />
 
+          {/* Top Pool Counter Badge */}
+          <div className="relative z-10 flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-white/95 px-4 py-1.5 text-xs font-extrabold text-pink-600 shadow-sm">
+              <Users className="h-4 w-4" /> มีรายชื่อในกล่องสุ่ม{' '}
+              <span className="text-sm font-black text-pink-700">
+                {pool.length.toLocaleString()}
+              </span>{' '}
+              คน
+            </span>
+            {winner && !spinning && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-3.5 py-1.5 text-xs font-black text-amber-800 shadow-sm">
+                <Crown className="h-3.5 w-3.5 text-amber-600" /> ได้ผู้โชคดีแล้ว!
+              </span>
+            )}
+          </div>
+
+          {/* 3-Row Live Scrolling Name Slot Reel */}
+          <div className="relative z-10 my-8 w-full max-w-2xl space-y-3">
+            {/* Top faded slot */}
+            <div className="mx-auto w-[86%] rounded-2xl border border-pink-100 bg-white/55 px-6 py-3 text-xl font-bold text-meekor-ink/35 blur-[0.4px] transition-all">
+              {pool.length > 0 ? `🐾 ${reelNames[0]}` : '—'}
+            </div>
+
+            {/* Center Glowing Winner Spotlight Slot */}
             <div
-              style={{
-                transform: `rotate(${rotation}deg)`,
-                transition: spinning ? 'transform 4s cubic-bezier(0.15, 0.85, 0.2, 1)' : 'none'
-              }}
-              className="h-[340px] w-[340px] sm:h-[420px] sm:w-[420px] rounded-full border-8 border-white shadow-neon-pink"
+              className={`relative flex min-h-[124px] items-center justify-center rounded-[1.75rem] border-4 px-8 py-6 transition-all duration-300 ${
+                winner && !spinning
+                  ? 'border-amber-400 bg-gradient-to-r from-amber-50 via-white to-pink-50 shadow-[0_0_40px_rgba(250,204,21,0.45)] scale-[1.03]'
+                  : spinning
+                    ? 'border-pink-400 bg-white shadow-neon-pink'
+                    : 'border-pink-300 bg-white/95 shadow-md'
+              }`}
             >
-              <svg viewBox="0 0 200 200" className="h-full w-full">
-                {slices.map((entry, idx) => {
-                  const startRad = ((idx * sliceAngle - 90) * Math.PI) / 180;
-                  const endRad = (((idx + 1) * sliceAngle - 90) * Math.PI) / 180;
-                  const x1 = 100 + 100 * Math.cos(startRad);
-                  const y1 = 100 + 100 * Math.sin(startRad);
-                  const x2 = 100 + 100 * Math.cos(endRad);
-                  const y2 = 100 + 100 * Math.sin(endRad);
-                  const largeArc = sliceAngle > 180 ? 1 : 0;
-                  const midAngle = idx * sliceAngle + sliceAngle / 2;
+              {/* Side pointer arrows */}
+              <span className="pointer-events-none absolute -left-3 text-2xl text-pink-500 drop-shadow">
+                ▶
+              </span>
+              <span className="pointer-events-none absolute -right-3 text-2xl text-pink-500 drop-shadow">
+                ◀
+              </span>
 
-                  return (
-                    <g key={`${entry.guestId}-${idx}`}>
-                      <path
-                        d={`M100,100 L${x1},${y1} A100,100 0 ${largeArc},1 ${x2},${y2} Z`}
-                        fill={SLICE_COLORS[idx % SLICE_COLORS.length]}
-                        stroke="#FFFFFF"
-                        strokeWidth="1.2"
-                      />
-                      <text
-                        x="100"
-                        y="100"
-                        fill="#3D2335"
-                        fontSize="6.5"
-                        fontWeight="700"
-                        textAnchor="end"
-                        transform={`rotate(${midAngle - 90}, 100, 100) translate(88, 2)`}
-                      >
-                        {entry.displayName.slice(0, 12)}
-                      </text>
-                    </g>
-                  );
-                })}
-                <circle cx="100" cy="100" r="16" fill="#FFFFFF" stroke="#F472B6" strokeWidth="3" />
-                <text x="100" y="103" textAnchor="middle" fontSize="11">
-                  🐻
-                </text>
-              </svg>
+              {pool.length === 0 ? (
+                <p className="text-xl font-bold text-meekor-ink/45">
+                  ยังไม่มีรายชื่อในหมวดนี้ (ลองสลับหมวดด้านบน)
+                </p>
+              ) : (
+                <div className="min-w-0 space-y-1">
+                  {winner && !spinning && (
+                    <p className="inline-flex items-center gap-1 text-xs font-black uppercase tracking-widest text-amber-600">
+                      <Trophy className="h-4 w-4" /> 🎉 ขอแสดงความยินดีกับผู้โชคดี! 🎉
+                    </p>
+                  )}
+                  <p
+                    className={`truncate font-black tracking-tight transition-all ${
+                      winner && !spinning
+                        ? 'text-4xl sm:text-5xl text-pink-700 neon-text-pink'
+                        : 'text-3xl sm:text-4xl text-meekor-ink'
+                    }`}
+                  >
+                    🐾 {reelNames[1]}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Bottom faded slot */}
+            <div className="mx-auto w-[86%] rounded-2xl border border-pink-100 bg-white/55 px-6 py-3 text-xl font-bold text-meekor-ink/35 blur-[0.4px] transition-all">
+              {pool.length > 0 ? `🐾 ${reelNames[2]}` : '—'}
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={pool.length === 0 || spinning}
-            onClick={handleSpin}
-            className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-purple-400 px-10 py-4 text-lg font-extrabold text-white shadow-neon-pink transition hover:scale-105 active:scale-95 disabled:opacity-40"
-          >
-            <Sparkles className={`h-5 w-5 ${spinning ? 'animate-spin' : ''}`} />
-            {spinning ? 'กำลังหมุนลุ้นผู้โชคดี...' : 'หมุนวงล้อเลย! 🎡'}
-          </button>
-        </div>
+          {/* Action Buttons */}
+          <div className="relative z-10 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={spinning || pool.length === 0}
+              onClick={handleSpin}
+              className="inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-purple-500 px-10 py-4 text-lg font-extrabold text-white shadow-neon-pink transition hover:scale-105 active:scale-95 disabled:opacity-45"
+            >
+              <Sparkles className={`h-5 w-5 ${spinning ? 'animate-spin' : ''}`} />
+              {spinning ? 'กำลังสุ่มรายชื่อ...' : 'เริ่มสุ่มผู้โชคดีเลย! 🎰'}
+            </button>
 
-        {/* Winner Display & Custom List */}
-        <div className="lg:col-span-5 space-y-5">
-          {winner ? (
-            <div className="glass-card neon-border animate-card-reveal rounded-3xl p-7 text-center space-y-4">
-              <Trophy className="mx-auto h-12 w-12 text-amber-500" />
-              <p className="text-xs font-bold uppercase tracking-widest text-pink-500">
-                🎉 ผู้โชคดีที่ได้รางวัล!
-              </p>
-              <h2 className="text-3xl font-black text-pink-700">🐾 {winner.displayName}</h2>
+            {winner && !spinning && (
               <button
                 type="button"
                 onClick={handleRemoveWinner}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-pink-300 bg-pink-50 px-4 py-2 text-xs font-bold text-pink-700 hover:bg-pink-100"
+                className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-pink-200 bg-white px-5 py-4 text-xs font-extrabold text-pink-600 shadow-sm hover:bg-pink-50"
               >
-                <UserMinus className="h-4 w-4" /> ตัดชื่อคนนี้ออกแล้วหมุนต่อ
+                <UserMinus className="h-4 w-4" /> ตัดชื่อ {winner.displayName} ออก (กันออกซ้ำ)
               </button>
-            </div>
-          ) : (
-            <div className="glass-card rounded-3xl p-6 text-center space-y-2">
-              <Users className="mx-auto h-9 w-9 text-pink-400" />
-              <p className="text-sm font-bold text-pink-700">
-                พร้อมสุ่มจากรายชื่อทั้งหมด {pool.length.toLocaleString()} คน
-              </p>
-              <p className="text-xs text-meekor-ink/60">
-                กดปุ่ม "หมุนวงล้อเลย!" เพื่อสุ่มผู้โชคดีบนหน้าจอสตรีม
-              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Right: Unified Cohesive Control & List Panel (4 cols) */}
+        <aside className="glass-card flex h-[540px] flex-col overflow-hidden rounded-[2rem] border border-pink-200/90 p-5 lg:col-span-4">
+          {/* Panel Tab Switcher */}
+          <div className="grid grid-cols-3 gap-1 rounded-2xl border border-pink-100 bg-pink-50/70 p-1">
+            <button
+              type="button"
+              onClick={() => setSideTab('winners')}
+              className={`rounded-xl py-2 text-[11px] font-extrabold transition ${
+                sideTab === 'winners'
+                  ? 'bg-white text-pink-700 shadow-sm'
+                  : 'text-meekor-ink/60 hover:text-pink-600'
+              }`}
+            >
+              🏆 ผู้ชนะ ({winnerHistory.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSideTab('pool')}
+              className={`rounded-xl py-2 text-[11px] font-extrabold transition ${
+                sideTab === 'pool'
+                  ? 'bg-white text-pink-700 shadow-sm'
+                  : 'text-meekor-ink/60 hover:text-pink-600'
+              }`}
+            >
+              👥 รายชื่อ ({pool.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSideTab('custom')}
+              className={`rounded-xl py-2 text-[11px] font-extrabold transition ${
+                sideTab === 'custom'
+                  ? 'bg-white text-pink-700 shadow-sm'
+                  : 'text-meekor-ink/60 hover:text-pink-600'
+              }`}
+            >
+              ✏️ วางชื่อเอง
+            </button>
+          </div>
+
+          {/* Tab 1: Winners drawn in this session */}
+          {sideTab === 'winners' && (
+            <div className="mt-4 flex flex-1 flex-col overflow-hidden">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-bold text-pink-700">รายชื่อผู้โชคดีที่สุ่มได้แล้ว</p>
+                {winnerHistory.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setWinnerHistory([])}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500 hover:underline"
+                  >
+                    <Trash2 className="h-3 w-3" /> ล้างประวัติ
+                  </button>
+                )}
+              </div>
+
+              {winnerHistory.length === 0 ? (
+                <div className="my-auto text-center text-xs text-meekor-ink/55 space-y-2 px-4">
+                  <Trophy className="mx-auto h-10 w-10 text-pink-300" />
+                  <p>ยังไม่ได้สุ่มผู้โชคดีในรอบนี้</p>
+                  <p className="text-[11px]">
+                    กดปุ่ม &quot;เริ่มสุ่มผู้โชคดีเลย!&quot; ด้านซ้าย รายชื่อผู้ชนะจะมาขึ้นเก็บไว้ตรงนี้
+                  </p>
+                </div>
+              ) : (
+                <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+                  {winnerHistory.map((w, idx) => (
+                    <div
+                      key={`${w.guestId}-${idx}`}
+                      className="flex items-center justify-between rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/90 to-pink-50/70 px-4 py-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[11px] font-black text-white">
+                          {winnerHistory.length - idx}
+                        </span>
+                        <span className="truncate text-sm font-extrabold text-meekor-ink">
+                          🐾 {w.displayName}
+                        </span>
+                      </div>
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          <div className="glass-card rounded-3xl p-5 space-y-3">
-            <p className="text-xs font-bold text-pink-600">
-              หรือวางรายชื่อเอง (บรรทัดละ 1 ชื่อ):
-            </p>
-            <textarea
-              rows={4}
-              value={customNames}
-              onChange={(e) => setCustomNames(e.target.value)}
-              placeholder={'ชื่อคนดู 1\nชื่อคนดู 2\nชื่อคนดู 3'}
-              className="w-full rounded-xl border border-pink-200 bg-white p-3 text-xs text-meekor-ink"
-            />
-            <button
-              type="button"
-              onClick={handleApplyCustomNames}
-              className="w-full rounded-xl border border-pink-300 bg-pink-50 py-2 text-xs font-bold text-pink-700 hover:bg-pink-100"
-            >
-              ใช้รายชื่อที่พิมพ์เอง
-            </button>
-          </div>
-        </div>
+          {/* Tab 2: Live Pool Directory */}
+          {sideTab === 'pool' && (
+            <div className="mt-4 flex flex-1 flex-col overflow-hidden space-y-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-pink-400" />
+                <input
+                  type="text"
+                  value={poolSearch}
+                  onChange={(e) => setPoolSearch(e.target.value)}
+                  placeholder="ค้นหาชื่อในกล่องสุ่ม..."
+                  className="w-full rounded-xl border border-pink-200 bg-white py-2 pl-8 pr-3 text-xs text-meekor-ink focus:border-pink-400 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
+                {filteredPool.slice(0, 200).map((p, idx) => (
+                  <div
+                    key={`${p.guestId}-${idx}`}
+                    className="flex items-center justify-between rounded-xl border border-pink-100 bg-white/90 px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-bold text-meekor-ink">🐾 {p.displayName}</span>
+                    <span className="text-[10px] font-semibold text-pink-400">#{idx + 1}</span>
+                  </div>
+                ))}
+                {filteredPool.length > 200 && (
+                  <p className="py-2 text-center text-[11px] text-meekor-ink/55">
+                    ... และอีก {(filteredPool.length - 200).toLocaleString()} คน (ใช้ช่องค้นหาเพื่อเช็กชื่อได้)
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Tab 3: Custom Names Input */}
+          {sideTab === 'custom' && (
+            <div className="mt-4 flex flex-1 flex-col space-y-3">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-pink-700">
+                <Edit3 className="h-3.5 w-3.5" /> วางรายชื่อเอง (บรรทัดละ 1 ชื่อ)
+              </p>
+              <textarea
+                value={customNames}
+                onChange={(e) => setCustomNames(e.target.value)}
+                placeholder={'ชื่อคนดู 1\nชื่อคนดู 2\nชื่อคนดู 3'}
+                className="flex-1 resize-none rounded-2xl border border-pink-200 bg-white p-3 text-xs text-meekor-ink focus:border-pink-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleApplyCustomNames}
+                className="w-full rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 py-2.5 text-xs font-extrabold text-white shadow-neon-pink hover:brightness-105"
+              >
+                ใช้รายชื่อที่พิมพ์เอง
+              </button>
+            </div>
+          )}
+        </aside>
       </main>
     </div>
   );

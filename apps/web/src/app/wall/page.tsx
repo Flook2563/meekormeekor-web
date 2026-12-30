@@ -1,8 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Send, Pin, Heart, Flame, Clock, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  Send,
+  Pin,
+  Heart,
+  Flame,
+  Clock,
+  ChevronDown,
+  ChevronUp,
+  Search,
+  Shuffle,
+  UserCheck,
+  X,
+  Sparkles
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { WallMessage } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
@@ -29,6 +42,9 @@ export default function MessageWallPage() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [sortBy, setSortBy] = useState<'latest' | 'popular'>('latest');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [randomCard, setRandomCard] = useState<WallMessage | null>(null);
   const [showMessages, setShowMessages] = useState(true);
   const [wallPage, setWallPage] = useState(1);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
@@ -114,14 +130,71 @@ export default function MessageWallPage() {
     }
   }
 
-  const displayedMessages = [...messages].sort((a, b) => {
-    if (sortBy === 'popular') {
-      const diff = (b.likesCount ?? 0) - (a.likesCount ?? 0);
-      if (diff !== 0) return diff;
-    }
-    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-    return b.createdAt.localeCompare(a.createdAt);
-  });
+  // Top 3 most-liked message IDs (only if likesCount > 0)
+  const topRankMap = useMemo(() => {
+    const ranked = [...messages]
+      .filter((m) => (m.likesCount ?? 0) > 0)
+      .sort((a, b) => {
+        const diff = (b.likesCount ?? 0) - (a.likesCount ?? 0);
+        if (diff !== 0) return diff;
+        return a.createdAt.localeCompare(b.createdAt);
+      })
+      .slice(0, 3);
+    const map: Record<string, 1 | 2 | 3> = {};
+    ranked.forEach((m, idx) => {
+      map[m.id] = (idx + 1) as 1 | 2 | 3;
+    });
+    return map;
+  }, [messages]);
+
+  const filteredMessages = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return messages.filter((m) => {
+      if (onlyMine && guest) {
+        const isMine = m.guestId === guest.id || m.authorName === guest.displayName;
+        if (!isMine) return false;
+      }
+      if (q) {
+        return (
+          m.authorName.toLowerCase().includes(q) || m.content.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [messages, searchQuery, onlyMine, guest]);
+
+  const displayedMessages = useMemo(() => {
+    return [...filteredMessages].sort((a, b) => {
+      if (sortBy === 'popular') {
+        const diff = (b.likesCount ?? 0) - (a.likesCount ?? 0);
+        if (diff !== 0) return diff;
+      }
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [filteredMessages, sortBy]);
+
+  function handlePickRandomCard() {
+    if (messages.length === 0) return;
+    const pool =
+      messages.length > 1 && randomCard
+        ? messages.filter((m) => m.id !== randomCard.id)
+        : messages;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    setRandomCard(picked);
+    playSendSuccess();
+    confetti({
+      particleCount: 35,
+      spread: 55,
+      origin: { y: 0.6 },
+      colors: ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A']
+    });
+  }
+
+  // Keep randomCard likesCount synced if user likes inside modal
+  const activeRandomCard = randomCard
+    ? messages.find((m) => m.id === randomCard.id) ?? randomCard
+    : null;
 
   return (
     <div className="min-h-screen pb-16">
@@ -203,13 +276,74 @@ export default function MessageWallPage() {
           )}
         </section>
 
-        {/* Sort Bar + Collapsible & Paginated Wall Grid */}
+        {/* Sort, Search & Random Bar + Collapsible & Paginated Wall Grid */}
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <h2 className="text-base font-bold text-pink-700">
-              ข้อความทั้งหมด ({messages.length.toLocaleString()})
+              ข้อความทั้งหมด ({displayedMessages.length.toLocaleString()}
+              {displayedMessages.length !== messages.length
+                ? ` / ${messages.length.toLocaleString()}`
+                : ''}
+              )
             </h2>
+
             <div className="flex flex-wrap items-center gap-2">
+              {/* Search input */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-pink-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setWallPage(1);
+                  }}
+                  placeholder="ค้นหาชื่อ หรือคำ..."
+                  className="w-40 sm:w-48 rounded-full border border-pink-200 bg-white/95 py-1.5 pl-8 pr-7 text-xs text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setWallPage(1);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-pink-400 hover:text-pink-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Only my messages shortcut */}
+              {guest && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setOnlyMine((v) => !v);
+                    setWallPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                    onlyMine
+                      ? 'border-pink-400 bg-pink-500 text-white shadow-sm'
+                      : 'border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                  }`}
+                >
+                  <UserCheck className="h-3.5 w-3.5" /> ข้อความของฉัน
+                </button>
+              )}
+
+              {/* Random pick 1 card */}
+              <button
+                type="button"
+                disabled={messages.length === 0}
+                onClick={handlePickRandomCard}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-400 to-purple-400 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-105 active:scale-95 disabled:opacity-40"
+              >
+                <Shuffle className="h-3.5 w-3.5" /> สุ่มอ่าน 1 ใบ
+              </button>
+
               <div className="inline-flex items-center gap-1 rounded-2xl border border-pink-200 bg-white/90 p-1 shadow-sm">
                 <button
                   type="button"
@@ -218,7 +352,7 @@ export default function MessageWallPage() {
                     setSortBy('latest');
                     setWallPage(1);
                   }}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1 text-xs font-bold transition ${
                     sortBy === 'latest'
                       ? 'bg-pink-100 text-pink-700'
                       : 'text-meekor-ink/65 hover:bg-pink-50'
@@ -233,13 +367,13 @@ export default function MessageWallPage() {
                     setSortBy('popular');
                     setWallPage(1);
                   }}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1 text-xs font-bold transition ${
                     sortBy === 'popular'
                       ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
                       : 'text-meekor-ink/65 hover:bg-pink-50'
                   }`}
                 >
-                  <Flame className="h-3.5 w-3.5" /> ข้อความยอดฮิต
+                  <Flame className="h-3.5 w-3.5" /> ยอดฮิต
                 </button>
               </div>
 
@@ -249,7 +383,7 @@ export default function MessageWallPage() {
                   playClick();
                   setShowMessages((v) => !v);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 shadow-sm hover:bg-pink-50"
+                className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-white px-3.5 py-1.5 text-xs font-bold text-pink-600 shadow-sm hover:bg-pink-50"
               >
                 {showMessages ? (
                   <>
@@ -286,19 +420,48 @@ export default function MessageWallPage() {
 
               return (
                 <>
+                  {visibleMessages.length === 0 ? (
+                    <div className="glass-card rounded-2xl p-8 text-center text-sm text-meekor-ink/60">
+                      {onlyMine
+                        ? 'คุณยังไม่ได้ส่งข้อความบนบอร์ด ลองเขียนความในใจด้านบนได้เลยนะ 💌'
+                        : searchQuery
+                          ? `ไม่พบข้อความที่ตรงกับ "${searchQuery}"`
+                          : 'ยังไม่มีข้อความบนบอร์ด'}
+                    </div>
+                  ) : (
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {visibleMessages.map((msg) => {
                       const theme = THEMES[msg.cardTheme] ?? THEMES.pink;
                       const isLiked = Boolean(likedIds[msg.id]);
+                      const topRank = topRankMap[msg.id];
                       return (
                         <article
                           key={msg.id}
-                          className={`relative flex flex-col justify-between rounded-2xl border p-5 shadow-sm transition hover:-translate-y-0.5 ${theme.cls}`}
+                          className={`relative flex flex-col justify-between rounded-2xl border p-5 shadow-sm transition hover:-translate-y-0.5 ${theme.cls} ${
+                            topRank === 1 ? 'ring-2 ring-amber-300 border-amber-300 shadow-md' : ''
+                          }`}
                         >
-                          {msg.isPinned && (
-                            <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-pink-500 px-2 py-0.5 text-[10px] font-bold text-white">
-                              <Pin className="h-3 w-3" /> ปักหมุด
-                            </span>
+                          {(msg.isPinned || topRank) && (
+                            <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                              {topRank && (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black shadow-sm ${
+                                    topRank === 1
+                                      ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-white'
+                                      : topRank === 2
+                                        ? 'bg-gradient-to-r from-slate-400 to-slate-500 text-white'
+                                        : 'bg-gradient-to-r from-orange-400 to-amber-600 text-white'
+                                  }`}
+                                >
+                                  {topRank === 1 ? '👑 #1 ยอดฮิต' : topRank === 2 ? '🥈 #2 ยอดฮิต' : '🥉 #3 ยอดฮิต'}
+                                </span>
+                              )}
+                              {msg.isPinned && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-pink-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                                  <Pin className="h-3 w-3" /> ปักหมุด
+                                </span>
+                              )}
+                            </div>
                           )}
                           <p className="whitespace-pre-wrap text-sm leading-relaxed text-meekor-ink">
                             “{msg.content}”
@@ -325,6 +488,7 @@ export default function MessageWallPage() {
                       );
                     })}
                   </div>
+                  )}
 
                   {totalPages > 1 && (
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -391,6 +555,77 @@ export default function MessageWallPage() {
             })()}
         </section>
       </main>
+
+      {/* Random Pick Spotlight Popup */}
+      {activeRandomCard && (
+        <div
+          onClick={() => setRandomCard(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/45 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`relative w-full max-w-xl rounded-3xl border-2 p-7 sm:p-9 text-center shadow-neon-pink ${
+              (THEMES[activeRandomCard.cardTheme] ?? THEMES.pink).cls
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setRandomCard(null)}
+              className="absolute right-4 top-4 rounded-full bg-white/85 p-2 text-pink-600 shadow-sm hover:bg-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 text-xs font-extrabold text-pink-600 shadow-sm">
+              <Sparkles className="h-3.5 w-3.5" /> สุ่มการ์ดความในใจ 1 ใบ
+            </span>
+
+            <p className="mt-5 whitespace-pre-wrap text-lg font-bold leading-relaxed text-meekor-ink sm:text-xl">
+              “{activeRandomCard.content}”
+            </p>
+
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <span className="text-sm font-extrabold text-pink-700">
+                — 🐾 {activeRandomCard.authorName}
+              </span>
+              <button
+                type="button"
+                disabled={!guest}
+                onClick={() => handleLike(activeRandomCard.id)}
+                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold transition active:scale-95 ${
+                  likedIds[activeRandomCard.id]
+                    ? 'border-pink-400 bg-pink-100 text-pink-700'
+                    : 'border-pink-200 bg-white/95 text-pink-600 hover:bg-pink-50'
+                }`}
+              >
+                <Heart
+                  className={`h-3.5 w-3.5 ${
+                    likedIds[activeRandomCard.id] ? 'fill-pink-500 text-pink-500' : ''
+                  }`}
+                />
+                {(activeRandomCard.likesCount ?? 0).toLocaleString()}
+              </button>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handlePickRandomCard}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-purple-400 px-5 py-2.5 text-xs font-extrabold text-white shadow-neon-pink transition hover:brightness-105"
+              >
+                <Shuffle className="h-3.5 w-3.5" /> สุ่มใบถัดไป
+              </button>
+              <button
+                type="button"
+                onClick={() => setRandomCard(null)}
+                className="rounded-xl border border-pink-200 bg-white/90 px-4 py-2.5 text-xs font-bold text-pink-600 hover:bg-white"
+              >
+                ปิดหน้าต่าง
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

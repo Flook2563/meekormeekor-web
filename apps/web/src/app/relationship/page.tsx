@@ -383,7 +383,7 @@ export default function RelationshipPage() {
               </div>
             </div>
 
-            {/* Quote + Compact Centered Mini Music Player */}
+            {/* Quote + Compact Centered Mini Music Player & Ship Heart Button */}
             <div className="flex flex-col items-center gap-3">
               {settings.coupleQuote && (
                 <p className="max-w-xl text-center text-sm font-medium text-pink-700/90">
@@ -391,60 +391,87 @@ export default function RelationshipPage() {
                 </p>
               )}
 
-              {youtubeId && (
-                <>
-                  <div className="inline-flex items-center gap-2.5 rounded-full border border-pink-200 bg-white/90 py-1.5 pl-2 pr-2.5 shadow-sm">
-                    <span
-                      className={`flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-rose-400 text-white shadow-sm ${
-                        isPlaying ? 'animate-spin' : ''
-                      }`}
-                      style={isPlaying ? { animationDuration: '4s' } : undefined}
-                    >
-                      <Disc3 className="h-4 w-4" />
-                    </span>
-
-                    <span className="max-w-[160px] truncate text-xs font-bold text-pink-700">
-                      {settings.coupleSongTitle || 'Our Special Song'}
-                    </span>
-
-                    <div className="flex items-center gap-1 border-l border-pink-100 pl-2">
-                      <button
-                        type="button"
-                        onClick={handleTogglePlay}
-                        title={isPlaying ? 'หยุดเพลง' : 'เล่นเพลง'}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-pink-100 text-pink-600 transition hover:bg-pink-200"
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {youtubeId && (
+                  <>
+                    <div className="inline-flex items-center gap-2.5 rounded-full border border-pink-200 bg-white/90 py-1.5 pl-2 pr-2.5 shadow-sm">
+                      <span
+                        className={`flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-rose-400 text-white shadow-sm ${
+                          isPlaying ? 'animate-spin' : ''
+                        }`}
+                        style={isPlaying ? { animationDuration: '4s' } : undefined}
                       >
-                        {isPlaying ? (
-                          <Pause className="h-3.5 w-3.5" />
-                        ) : (
-                          <Play className="h-3.5 w-3.5 translate-x-[1px]" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleToggleMute}
-                        title={isMuted ? 'เปิดเสียง' : 'ปิดเสียง'}
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-pink-50 text-pink-600 transition hover:bg-pink-100"
-                      >
-                        {isMuted ? (
-                          <VolumeX className="h-3.5 w-3.5" />
-                        ) : (
-                          <Volume2 className="h-3.5 w-3.5" />
-                        )}
-                      </button>
+                        <Disc3 className="h-4 w-4" />
+                      </span>
+
+                      <span className="max-w-[160px] truncate text-xs font-bold text-pink-700">
+                        {settings.coupleSongTitle || 'Our Special Song'}
+                      </span>
+
+                      <div className="flex items-center gap-1 border-l border-pink-100 pl-2">
+                        <button
+                          type="button"
+                          onClick={handleTogglePlay}
+                          title={isPlaying ? 'หยุดเพลง' : 'เล่นเพลง'}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-pink-100 text-pink-600 transition hover:bg-pink-200"
+                        >
+                          {isPlaying ? (
+                            <Pause className="h-3.5 w-3.5" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5 translate-x-[1px]" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleMute}
+                          title={isMuted ? 'เปิดเสียง' : 'ปิดเสียง'}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-pink-50 text-pink-600 transition hover:bg-pink-100"
+                        >
+                          {isMuted ? (
+                            <VolumeX className="h-3.5 w-3.5" />
+                          ) : (
+                            <Volume2 className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Hidden background YouTube audio player */}
-                  <iframe
-                    ref={iframeRef}
-                    src={`https://www.youtube.com/embed/${youtubeId}?autoplay=${settings.coupleSongAutoplay ? 1 : 0}&loop=1&playlist=${youtubeId}&enablejsapi=1&rel=0`}
-                    title={settings.coupleSongTitle || 'Relationship Song'}
-                    allow="autoplay; encrypted-media"
-                    className="pointer-events-none fixed -left-[9999px] h-1 w-1 opacity-0"
-                  />
-                </>
-              )}
+                    {/* Hidden background YouTube audio player */}
+                    <iframe
+                      ref={iframeRef}
+                      src={`https://www.youtube.com/embed/${youtubeId}?autoplay=${settings.coupleSongAutoplay ? 1 : 0}&loop=1&playlist=${youtubeId}&enablejsapi=1&rel=0`}
+                      title={settings.coupleSongTitle || 'Relationship Song'}
+                      allow="autoplay; encrypted-media"
+                      className="pointer-events-none fixed -left-[9999px] h-1 w-1 opacity-0"
+                    />
+                  </>
+                )}
+
+                {/* Compact Ship Heart Pill Button beside Music Player */}
+                <div className="relative">
+                  {floatingEmojis.map((item) => (
+                    <span
+                      key={item.id}
+                      style={{ left: `${item.leftPct}%` }}
+                      className="animate-ship-float pointer-events-none absolute -top-2 z-20 select-none text-xl"
+                    >
+                      {item.emoji}
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleSendShipHeart}
+                    title="กดรัวๆ ส่งกำลังใจให้ลูกหมี & เป็ด"
+                    className="inline-flex items-center gap-2 rounded-full border border-pink-300/80 bg-gradient-to-r from-pink-400 via-rose-400 to-pink-500 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-95"
+                  >
+                    <span>🐻❤️🐥</span>
+                    <span>ส่งหัวใจให้คู่นี้</span>
+                    <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-bold">
+                      {shipHeartCount.toLocaleString()}
+                    </span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -599,47 +626,6 @@ export default function RelationshipPage() {
           </div>
         </section>
 
-        {/* Ship Heart Counter (🐻❤️🐥 ส่งหัวใจให้เรือลำนี้) */}
-        <section className="glass-card neon-border relative overflow-hidden rounded-3xl bg-gradient-to-r from-pink-50/90 via-white/95 to-amber-50/90 p-5 sm:p-6">
-          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-            <div className="text-center sm:text-left">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-pink-500">
-                💕 Ship Heart Counter
-              </p>
-              <h2 className="mt-0.5 text-lg font-extrabold text-pink-700 sm:text-xl">
-                ชาวแชทส่งหัวใจให้คู่นี้แล้ว{' '}
-                <span className="text-2xl font-black text-rose-500">
-                  {shipHeartCount.toLocaleString()}
-                </span>{' '}
-                ดวง!
-              </h2>
-              <p className="mt-0.5 text-xs text-meekor-ink/65">
-                กดรัวๆ ส่งกำลังใจให้เรือลูกหมี & เป็ดแบบสดๆ ได้เลย 🐻❤️🐥
-              </p>
-            </div>
-
-            <div className="relative">
-              {floatingEmojis.map((item) => (
-                <span
-                  key={item.id}
-                  style={{ left: `${item.leftPct}%` }}
-                  className="animate-ship-float pointer-events-none absolute -top-2 z-20 select-none text-2xl"
-                >
-                  {item.emoji}
-                </span>
-              ))}
-              <button
-                type="button"
-                onClick={handleSendShipHeart}
-                className="relative inline-flex items-center gap-2 rounded-full border border-pink-300/80 bg-gradient-to-r from-pink-400 via-rose-400 to-pink-500 px-6 py-3 text-sm font-semibold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95"
-              >
-                <span className="text-base">🐻❤️🐥</span>
-                <span>ส่งหัวใจให้คู่นี้</span>
-              </button>
-            </div>
-          </div>
-        </section>
-
         {/* Love Memory Timeline */}
         {timeline.length > 0 && (
           <section className="space-y-6">
@@ -687,7 +673,7 @@ export default function RelationshipPage() {
         <section className="glass-card neon-border overflow-hidden rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="flex items-center gap-2 text-lg font-extrabold text-pink-700">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-pink-700">
                 <MessageCircleHeart className="h-5 w-5 text-pink-500" />
                 คำอวยพรหวานๆ ให้ลูกหมี & เป็ด ({wishes.length.toLocaleString()})
               </h2>
@@ -906,7 +892,7 @@ export default function RelationshipPage() {
             </button>
 
             <div>
-              <h3 className="text-lg font-extrabold text-pink-700">
+              <h3 className="text-lg font-bold text-pink-700">
                 💌 ฝากคำอวยพรให้ลูกหมี & เป็ด
               </h3>
               <p className="text-xs text-meekor-ink/65">

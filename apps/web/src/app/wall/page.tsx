@@ -335,10 +335,7 @@ export default function MessageWallPage() {
                     );
                   })}
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-medium text-meekor-ink/55">
-                    สีการ์ดจะแสดงแบบเดียวกับกล่องนี้ตอนขึ้นบอร์ด ✨
-                  </span>
+                <div>
                   <button
                     type="submit"
                     disabled={submitting}

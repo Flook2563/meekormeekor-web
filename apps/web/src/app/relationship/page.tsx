@@ -678,7 +678,7 @@ export default function RelationshipPage() {
                 คำอวยพรหวานๆ ให้ลูกหมี & เป็ด ({wishes.length.toLocaleString()})
               </h2>
               <p className="text-xs text-meekor-ink/65">
-                พื้นที่อวยพรเฉพาะคู่รัก Minor & Lee แยกจาก Message Wall ทั่วไป 💕
+                พื้นที่อวยพรเฉพาะคู่รัก Minor & Lee
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">

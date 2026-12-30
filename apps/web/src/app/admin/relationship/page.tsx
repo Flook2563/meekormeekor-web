@@ -2,7 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Plus, Trash2, Save, Heart, Upload, Music, RotateCcw } from 'lucide-react';
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  Save,
+  Heart,
+  Upload,
+  Music,
+  RotateCcw,
+  CalendarHeart,
+  MessageCircleHeart,
+  Search,
+  X
+} from 'lucide-react';
 import type { CoupleWish, RecapItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
@@ -19,6 +32,10 @@ export default function AdminRelationshipPage() {
   const [timeline, setTimeline] = useState<RecapItem[]>([]);
   const [wishes, setWishes] = useState<CoupleWish[]>([]);
   const [shipHeartCount, setShipHeartCount] = useState(0);
+  const [activeTab, setActiveTab] = useState<'profile' | 'timeline' | 'wishes'>('profile');
+  const [wishSearch, setWishSearch] = useState('');
+  const [wishPage, setWishPage] = useState(1);
+  const WISHES_PER_PAGE = 20;
 
   // Couple settings state
   const [girlName, setGirlName] = useState(settings.coupleGirlName);
@@ -238,6 +255,51 @@ export default function AdminRelationshipPage() {
           </div>
         </div>
 
+        {/* Top Tab Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-pink-200 bg-white/90 p-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+                activeTab === 'profile'
+                  ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                  : 'text-meekor-ink/70 hover:bg-pink-50 hover:text-pink-700'
+              }`}
+            >
+              <Heart className="h-3.5 w-3.5" /> ข้อมูลคู่รัก & เพลง
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('timeline')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+                activeTab === 'timeline'
+                  ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                  : 'text-meekor-ink/70 hover:bg-pink-50 hover:text-pink-700'
+              }`}
+            >
+              <CalendarHeart className="h-3.5 w-3.5" /> Memory Timeline ({timeline.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('wishes')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+                activeTab === 'wishes'
+                  ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                  : 'text-meekor-ink/70 hover:bg-pink-50 hover:text-pink-700'
+              }`}
+            >
+              <MessageCircleHeart className="h-3.5 w-3.5" /> คำอวยพรให้คู่นี้ ({wishes.length})
+            </button>
+          </div>
+
+          <span className="rounded-full border border-pink-200 bg-pink-50 px-3.5 py-1.5 text-xs font-bold text-pink-700">
+            🐻❤️🐥 หัวใจสะสม: {shipHeartCount.toLocaleString()} ดวง
+          </span>
+        </div>
+
+        {activeTab === 'profile' && (
+        <>
         {/* Couple Image Upload Card */}
         <section className="glass-card neon-border rounded-3xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -430,7 +492,11 @@ export default function AdminRelationshipPage() {
             {savingCouple ? 'กำลังบันทึก...' : 'บันทึกข้อมูล Relationship'}
           </button>
         </form>
+        </>
+        )}
 
+        {activeTab === 'timeline' && (
+        <>
         {/* Add Timeline Milestone */}
         <form onSubmit={handleAddTimeline} className="glass-card rounded-3xl p-6 space-y-3">
           <h2 className="text-base font-bold text-pink-700">เพิ่มเหตุการณ์ใน Memory Timeline</h2>
@@ -489,44 +555,126 @@ export default function AdminRelationshipPage() {
             </div>
           ))}
         </section>
-        {/* Couple Wishes Moderation */}
-        <section className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-pink-700">
-              💌 คำอวยพรให้คู่นี้ ({wishes.length})
-            </h2>
-            <span className="rounded-full bg-pink-100 px-3 py-1 text-xs font-bold text-pink-700">
-              🐻❤️🐥 ยอดหัวใจเรือสะสม: {shipHeartCount.toLocaleString()} ดวง
-            </span>
-          </div>
-          {wishes.length === 0 ? (
-            <p className="glass-card rounded-2xl p-5 text-center text-xs text-meekor-ink/60">
-              ยังไม่มีคำอวยพรเฉพาะหน้า Relationship
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {wishes.map((w) => (
-                <div
-                  key={w.id}
-                  className="glass-card flex items-start justify-between gap-3 rounded-2xl p-4"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-pink-600">🐾 {w.authorName}</p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-meekor-ink">“{w.content}”</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteWish(w.id)}
-                    className="shrink-0 rounded-lg bg-rose-100 p-2 text-rose-600 hover:bg-rose-200"
-                    title="ลบคำอวยพรนี้"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+        </>
+        )}
+
+        {/* Couple Wishes Moderation Tab (with Search + Pagination) */}
+        {activeTab === 'wishes' && (() => {
+          const q = wishSearch.trim().toLowerCase();
+          const filtered = q
+            ? wishes.filter(
+                (w) =>
+                  w.authorName.toLowerCase().includes(q) || w.content.toLowerCase().includes(q)
+              )
+            : wishes;
+          const totalPages = Math.max(1, Math.ceil(filtered.length / WISHES_PER_PAGE));
+          const safePage = Math.min(wishPage, totalPages);
+          const start = (safePage - 1) * WISHES_PER_PAGE;
+          const visible = filtered.slice(start, start + WISHES_PER_PAGE);
+
+          return (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-pink-700">
+                  💌 คำอวยพรให้คู่นี้ ({filtered.length.toLocaleString()}
+                  {filtered.length !== wishes.length ? ` / ${wishes.length.toLocaleString()}` : ''})
+                </h2>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-pink-400" />
+                  <input
+                    type="text"
+                    value={wishSearch}
+                    onChange={(e) => {
+                      setWishSearch(e.target.value);
+                      setWishPage(1);
+                    }}
+                    placeholder="ค้นหาชื่อ หรือคำอวยพร..."
+                    className="w-56 rounded-full border border-pink-200 bg-white py-1.5 pl-8 pr-7 text-xs text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none"
+                  />
+                  {wishSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWishSearch('');
+                        setWishPage(1);
+                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-pink-400 hover:text-pink-600"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
+              </div>
+
+              {visible.length === 0 ? (
+                <p className="glass-card rounded-2xl p-6 text-center text-xs text-meekor-ink/60">
+                  {wishSearch
+                    ? `ไม่พบคำอวยพรที่ตรงกับ "${wishSearch}"`
+                    : 'ยังไม่มีคำอวยพรเฉพาะหน้า Relationship'}
+                </p>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    {visible.map((w) => (
+                      <div
+                        key={w.id}
+                        className="glass-card flex items-start justify-between gap-3 rounded-2xl p-4"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="font-bold text-pink-600">🐾 {w.authorName}</span>
+                            <span className="text-[11px] text-meekor-ink/45">
+                              {new Date(w.createdAt).toLocaleString('th-TH')}
+                            </span>
+                          </div>
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-meekor-ink">
+                            “{w.content}”
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteWish(w.id)}
+                          className="shrink-0 rounded-lg bg-rose-100 p-2 text-rose-600 hover:bg-rose-200"
+                          title="ลบคำอวยพรนี้"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {totalPages > 1 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                      <span className="text-xs text-meekor-ink/60">
+                        แสดง {(start + 1).toLocaleString()}–
+                        {Math.min(filtered.length, start + WISHES_PER_PAGE).toLocaleString()} จาก{' '}
+                        {filtered.length.toLocaleString()} (หน้า {safePage} / {totalPages})
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={safePage <= 1}
+                          onClick={() => setWishPage(safePage - 1)}
+                          className="rounded-full border border-pink-200 bg-white px-3.5 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+                        >
+                          ← ก่อนหน้า
+                        </button>
+                        <button
+                          type="button"
+                          disabled={safePage >= totalPages}
+                          onClick={() => setWishPage(safePage + 1)}
+                          className="rounded-full border border-pink-200 bg-white px-3.5 py-1.5 text-xs font-bold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
+                        >
+                          ถัดไป →
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          );
+        })()}
       </main>
     </div>
   );

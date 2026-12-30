@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Heart, Trophy, Camera, X, Plus, Upload, Send, CheckCircle2 } from 'lucide-react';
 import type { GalleryPhoto } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
+import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
 import { playClick, playLike, playSendSuccess } from '@/lib/sfx';
@@ -116,7 +117,8 @@ export default function MemeGalleryPage() {
   return (
     <div className="min-h-screen pb-16">
       <Navbar />
-      <main className="mx-auto max-w-5xl px-4 pt-8 space-y-8">
+      <main className="mx-auto max-w-5xl px-4 pt-6 space-y-8">
+        <AdminStageButton href="/stage/awards" label="เปิด OBS Stage (ประกาศรางวัล Top 3)" />
         <div className="text-center space-y-3">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3.5 py-1 text-xs font-bold text-pink-600">
             <Camera className="h-3.5 w-3.5" /> Memory & Meme Gallery

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { QAPrompt, QAResponse } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
+import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { playClick, playLike, playSendSuccess, playTypePop } from '@/lib/sfx';
@@ -100,7 +101,8 @@ export default function QAPage() {
   return (
     <div className="min-h-screen pb-16">
       <Navbar />
-      <main className="mx-auto max-w-5xl px-4 pt-8 space-y-6">
+      <main className="mx-auto max-w-5xl px-4 pt-6 space-y-6">
+        <AdminStageButton href="/stage/qa" label="เปิด OBS Stage (Q&A)" />
         <div className="text-center space-y-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3.5 py-1 text-xs font-bold text-pink-600">
             <MessageSquareText className="h-3.5 w-3.5" /> Community Q&A & Polls

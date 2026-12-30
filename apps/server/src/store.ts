@@ -1167,6 +1167,24 @@ export class AppStore {
     return true;
   }
 
+  // ---- Public Community Stats ----
+  getPublicStats() {
+    const approvedPhotos = this.listGalleryPhotos(false);
+    const approvedClips = this.listClips(false);
+    const approvedWall = this.data.wallMessages.filter((m) => m.status === 'APPROVED').length;
+    const activeGuests = this.data.guests.filter((g) => !g.isBanned).length;
+
+    return {
+      totalGuests: activeGuests,
+      totalWallMessages: approvedWall,
+      totalDoodles: this.data.doodles.length,
+      totalGallery: approvedPhotos.length,
+      totalClips: approvedClips.length,
+      topPhoto: approvedPhotos[0] ?? null,
+      topClip: approvedClips[0] ?? null
+    };
+  }
+
   // ---- Super Admin Cleanup Helpers ----
   clearGuestsAndQuizResults(): { removedGuests: number } {
     const removedGuests = this.data.guests.length;

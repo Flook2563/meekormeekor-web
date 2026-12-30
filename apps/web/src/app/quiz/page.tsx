@@ -10,6 +10,7 @@ import {
   type PlayerQuizStatus
 } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
+import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
 import { API_URL } from '@/lib/api';
 import { playClick } from '@/lib/sfx';
@@ -138,6 +139,9 @@ function QuizPlayerContent() {
       <Navbar />
 
       <main className="mx-auto max-w-2xl px-4 pt-6">
+        <div className="mb-4">
+          <AdminStageButton href="/stage/quiz" label="เปิด OBS Stage (Quiz)" />
+        </div>
         {/* Player Top HUD */}
         {playerStatus?.joined && (
           <div className="glass-card mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">

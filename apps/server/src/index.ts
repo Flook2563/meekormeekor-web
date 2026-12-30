@@ -234,6 +234,20 @@ app.get('/api/health', async () => ({
 
 app.get('/api/settings', async () => store.getSettings());
 
+app.get('/api/stats/public', async () => {
+  const stats = store.getPublicStats();
+  const q = quizEngine.getPublicState();
+  return {
+    ...stats,
+    onlineUsers,
+    quizLive: {
+      phase: q.phase,
+      quizTitle: q.quizTitle,
+      playerCount: q.playerCount
+    }
+  };
+});
+
 // ---- Guest Session ----
 const guestSchema = z.object({
   displayName: z.string().min(1).max(24),

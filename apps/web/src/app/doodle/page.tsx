@@ -19,6 +19,7 @@ import {
 import confetti from 'canvas-confetti';
 import type { DoodleItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
+import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
 import { playClick, playDrawDot, playSendSuccess } from '@/lib/sfx';
@@ -300,7 +301,8 @@ export default function DoodleBoardPage() {
   return (
     <div className="min-h-screen pb-16">
       <Navbar />
-      <main className="mx-auto max-w-5xl px-4 pt-8 space-y-8">
+      <main className="mx-auto max-w-5xl px-4 pt-6 space-y-8">
+        <AdminStageButton href="/stage/doodle" label="เปิด OBS Stage (วาดรูป)" />
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-extrabold text-pink-700">
             🎨 กระดานวาดรูปให้พี่ไมเนอร์

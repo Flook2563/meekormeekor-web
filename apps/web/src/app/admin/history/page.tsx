@@ -13,16 +13,22 @@ import {
   ChevronDown,
   ChevronUp,
   Ban,
-  CheckCircle2
+  CheckCircle2,
+  Trash2
 } from 'lucide-react';
 import type { ActivityLogEntry, ActivityLogType, GuestProfile, QuizHistoryRun } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 
+interface GuestWithPresence extends GuestProfile {
+  isOnline?: boolean;
+}
+
 interface HistoryPayload {
   stats: {
     totalGuests: number;
+    onlineGuestsCount?: number;
     totalQuizRuns: number;
     totalWallMessages: number;
     totalQAResponses: number;
@@ -31,7 +37,7 @@ interface HistoryPayload {
     totalClips: number;
     totalActivityLogs: number;
   };
-  guests: GuestProfile[];
+  guests: GuestWithPresence[];
   quizHistory: QuizHistoryRun[];
   activityLogs: ActivityLogEntry[];
 }
@@ -157,6 +163,7 @@ export default function AdminHistoryPage() {
   const [quizRunsPage, setQuizRunsPage] = useState(1);
   const [runRankingPage, setRunRankingPage] = useState<Record<string, number>>({});
   const [guestSearch, setGuestSearch] = useState('');
+  const [guestOnlineFilter, setGuestOnlineFilter] = useState<'all' | 'online' | 'offline'>('all');
   const [guestsPage, setGuestsPage] = useState(1);
   const [logFilter, setLogFilter] = useState<'ALL' | ActivityLogType>('ALL');
   const [logsPage, setLogsPage] = useState(1);
@@ -189,12 +196,25 @@ export default function AdminHistoryPage() {
     await loadHistory();
   }
 
+  async function handleDeleteGuest(guest: GuestProfile) {
+    if (!adminToken || !confirm(`ยืนยันลบรายชื่อ "${guest.displayName}" ออกจากระบบ?`)) return;
+    await apiFetch(`/api/admin/guests/${guest.id}`, {
+      method: 'DELETE',
+      adminToken
+    });
+    await loadHistory();
+  }
+
   const filteredGuests = useMemo(() => {
     if (!data) return [];
     const q = guestSearch.trim().toLowerCase();
-    if (!q) return data.guests;
-    return data.guests.filter((g) => g.displayName.toLowerCase().includes(q));
-  }, [data, guestSearch]);
+    return data.guests.filter((g) => {
+      if (guestOnlineFilter === 'online' && !g.isOnline) return false;
+      if (guestOnlineFilter === 'offline' && g.isOnline) return false;
+      if (q && !g.displayName.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [data, guestSearch, guestOnlineFilter]);
 
   const filteredLogs = useMemo(() => {
     if (!data) return [];
@@ -512,9 +532,10 @@ export default function AdminHistoryPage() {
                 onClick={() =>
                   downloadCsv(
                     `meekor-guests-${new Date().toISOString().slice(0, 10)}.csv`,
-                    ['ชื่อผู้เล่น', 'สถานะ', 'เวลาเข้าใช้งานครั้งแรก'],
+                    ['ชื่อผู้เล่น', 'ออนไลน์', 'สถานะ', 'เวลาเข้าใช้งานครั้งแรก'],
                     filteredGuests.map((g) => [
                       g.displayName,
+                      g.isOnline ? 'ออนไลน์' : 'ออฟไลน์',
                       g.isBanned ? 'ถูกระงับ' : 'ปกติ',
                       formatDateTime(g.createdAt)
                     ])
@@ -524,6 +545,36 @@ export default function AdminHistoryPage() {
               >
                 <Download className="h-3.5 w-3.5" /> Export รายชื่อ CSV
               </button>
+            </div>
+
+            {/* Online / Offline Filter Chips */}
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  ['all', `ทั้งหมด (${data?.guests.length ?? 0})`],
+                  ['online', `🟢 ออนไลน์อยู่ตอนนี้ (${data?.stats.onlineGuestsCount ?? 0})`],
+                  [
+                    'offline',
+                    `⚪ ออฟไลน์ (${(data?.guests.length ?? 0) - (data?.stats.onlineGuestsCount ?? 0)})`
+                  ]
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setGuestOnlineFilter(key);
+                    setGuestsPage(1);
+                  }}
+                  className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                    guestOnlineFilter === key
+                      ? 'bg-pink-500 text-white'
+                      : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             {filteredGuests.length === 0 ? (
@@ -545,41 +596,68 @@ export default function AdminHistoryPage() {
                       {visibleGuests.map((g, i) => (
                         <tr key={g.id} className="hover:bg-pink-50/40">
                           <td className="px-4 py-2 text-meekor-ink/50">{guestsStartIdx + i + 1}</td>
-                          <td className="px-4 py-2 font-bold text-meekor-ink">🐾 {g.displayName}</td>
+                          <td className="px-4 py-2 font-bold text-meekor-ink">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                title={g.isOnline ? 'ออนไลน์อยู่ตอนนี้' : 'ออฟไลน์'}
+                                className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                                  g.isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'
+                                }`}
+                              />
+                              🐾 {g.displayName}
+                            </span>
+                          </td>
                           <td className="px-4 py-2 text-meekor-ink/65">
                             {formatDateTime(g.createdAt)}
                           </td>
                           <td className="px-4 py-2">
-                            {g.isBanned ? (
-                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">
-                                ถูกระงับ
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700">
-                                ปกติ
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {g.isOnline ? (
+                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-700">
+                                  🟢 ออนไลน์
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                                  ⚪ ออฟไลน์
+                                </span>
+                              )}
+                              {g.isBanned && (
+                                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">
+                                  ถูกระงับ
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-4 py-2 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleBan(g)}
-                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                                g.isBanned
-                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                  : 'bg-rose-50 text-rose-600 hover:bg-rose-100'
-                              }`}
-                            >
-                              {g.isBanned ? (
-                                <>
-                                  <CheckCircle2 className="h-3 w-3" /> ปลดแบน
-                                </>
-                              ) : (
-                                <>
-                                  <Ban className="h-3 w-3" /> แบน
-                                </>
-                              )}
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleBan(g)}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                                  g.isBanned
+                                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    : 'bg-rose-50 text-rose-600 hover:bg-rose-100'
+                                }`}
+                              >
+                                {g.isBanned ? (
+                                  <>
+                                    <CheckCircle2 className="h-3 w-3" /> ปลดแบน
+                                  </>
+                                ) : (
+                                  <>
+                                    <Ban className="h-3 w-3" /> แบน
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteGuest(g)}
+                                title="ลบรายชื่อนี้ออกจากรายการ"
+                                className="rounded-lg bg-slate-100 p-1.5 text-slate-500 hover:bg-rose-100 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}

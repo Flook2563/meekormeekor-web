@@ -24,9 +24,18 @@ interface PoolEntry {
   displayName: string;
 }
 
+interface QuizRunSummary {
+  runId: string;
+  quizTitle: string;
+  playerCount: number;
+  finishedAt: string;
+}
+
 export default function GiveawayWheelOBSPage() {
   const { adminToken } = useApp();
-  const [source, setSource] = useState<'all' | 'wall' | 'quiz'>('all');
+  const [source, setSource] = useState<'online' | 'all' | 'wall' | 'quiz'>('online');
+  const [quizRuns, setQuizRuns] = useState<QuizRunSummary[]>([]);
+  const [selectedRunId, setSelectedRunId] = useState<string>('');
   const [pool, setPool] = useState<PoolEntry[]>([]);
   const [customNames, setCustomNames] = useState('');
   const [spinning, setSpinning] = useState(false);
@@ -34,10 +43,30 @@ export default function GiveawayWheelOBSPage() {
   const [winner, setWinner] = useState<PoolEntry | null>(null);
   const [wheelSlices, setWheelSlices] = useState<PoolEntry[]>([]);
 
-  async function loadPool(src: 'all' | 'wall' | 'quiz') {
+  async function loadQuizRuns() {
     if (!adminToken) return;
     try {
-      const data = await apiFetch<PoolEntry[]>(`/api/admin/giveaway/pool?source=${src}`, {
+      const runs = await apiFetch<QuizRunSummary[]>('/api/admin/giveaway/quiz-runs', {
+        adminToken
+      });
+      setQuizRuns(runs);
+      if (runs.length > 0 && !selectedRunId) {
+        setSelectedRunId(runs[0].runId);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  async function loadPool(src: 'online' | 'all' | 'wall' | 'quiz', runIdOverride?: string) {
+    if (!adminToken) return;
+    try {
+      const activeRunId = runIdOverride ?? selectedRunId;
+      const query =
+        src === 'quiz' && activeRunId
+          ? `source=quiz&runId=${encodeURIComponent(activeRunId)}`
+          : `source=${src}`;
+      const data = await apiFetch<PoolEntry[]>(`/api/admin/giveaway/pool?${query}`, {
         adminToken
       });
       setPool(data);
@@ -48,8 +77,12 @@ export default function GiveawayWheelOBSPage() {
   }
 
   useEffect(() => {
-    loadPool(source);
-  }, [adminToken, source]);
+    loadQuizRuns();
+  }, [adminToken]);
+
+  useEffect(() => {
+    loadPool(source, selectedRunId);
+  }, [adminToken, source, selectedRunId]);
 
   function handleApplyCustomNames() {
     const lines = customNames
@@ -152,9 +185,10 @@ export default function GiveawayWheelOBSPage() {
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
+              ['online', '🟢 คนที่ออนไลน์ตอนนี้'],
               ['all', '👥 คนเข้าเว็บทั้งหมด'],
               ['wall', '💌 คนส่ง Wall'],
-              ['quiz', '🎮 คนเล่น Quiz ล่าสุด']
+              ['quiz', '🎮 คนเล่น Quiz']
             ] as const
           ).map(([key, label]) => (
             <button
@@ -170,9 +204,25 @@ export default function GiveawayWheelOBSPage() {
               {label}
             </button>
           ))}
+          {source === 'quiz' && quizRuns.length > 0 && (
+            <select
+              value={selectedRunId}
+              onChange={(e) => setSelectedRunId(e.target.value)}
+              className="rounded-xl border border-pink-300 bg-white px-3 py-2 text-xs font-bold text-pink-700 focus:border-pink-500 focus:outline-none"
+            >
+              {quizRuns.map((run, idx) => (
+                <option key={run.runId} value={run.runId}>
+                  รอบ #{quizRuns.length - idx}: {run.quizTitle} ({run.playerCount} คน)
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
-            onClick={() => loadPool(source)}
+            onClick={() => {
+              loadQuizRuns();
+              loadPool(source, selectedRunId);
+            }}
             className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-3 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
           >
             <RefreshCw className="h-3.5 w-3.5" /> รีเฟรชรายชื่อ

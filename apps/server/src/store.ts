@@ -474,6 +474,15 @@ export class AppStore {
     return guest;
   }
 
+  deleteGuest(guestId: string): boolean {
+    const idx = this.data.guests.findIndex((g) => g.id === guestId);
+    if (idx === -1) return false;
+    this.data.guests.splice(idx, 1);
+    this.rebuildGuestIndexes();
+    this.scheduleSave();
+    return true;
+  }
+
   // ---- Site Settings ----
   getSettings(): SiteSettings {
     return this.data.siteSettings;

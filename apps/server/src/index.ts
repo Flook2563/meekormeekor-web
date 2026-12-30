@@ -48,6 +48,20 @@ let galleryBroadcastDirty = false;
 let clipsBroadcastDirty = false;
 let lastReactionBroadcastAt = 0;
 const announcedCardSecrets = new Set<string>();
+const onlineGuestConnections = new Map<string, number>();
+
+function markGuestOnline(guestId: string) {
+  onlineGuestConnections.set(guestId, (onlineGuestConnections.get(guestId) ?? 0) + 1);
+}
+
+function markGuestOffline(guestId: string) {
+  const next = (onlineGuestConnections.get(guestId) ?? 0) - 1;
+  if (next <= 0) {
+    onlineGuestConnections.delete(guestId);
+  } else {
+    onlineGuestConnections.set(guestId, next);
+  }
+}
 
 setInterval(() => {
   if (onlineBroadcastDirty) {
@@ -79,10 +93,24 @@ io.on('connection', (socket) => {
   const adminToken = socket.handshake.auth?.adminToken as string | undefined;
 
   let guest = guestToken ? store.getGuestByToken(guestToken) : undefined;
+  let trackedGuestId: string | null = null;
   const isAdmin = verifyAdminToken(adminToken);
 
+  const attachGuest = (nextGuest: typeof guest) => {
+    if (!nextGuest) return;
+    if (trackedGuestId && trackedGuestId !== nextGuest.id) {
+      markGuestOffline(trackedGuestId);
+    }
+    if (trackedGuestId !== nextGuest.id) {
+      trackedGuestId = nextGuest.id;
+      markGuestOnline(nextGuest.id);
+    }
+    guest = nextGuest;
+    socket.join(`guest:${nextGuest.id}`);
+  };
+
   if (guest) {
-    socket.join(`guest:${guest.id}`);
+    attachGuest(guest);
   }
   if (isAdmin) {
     socket.join('admin:room');
@@ -94,8 +122,7 @@ io.on('connection', (socket) => {
   socket.on('guest:identify', (token: string) => {
     const found = store.getGuestByToken(token);
     if (found) {
-      guest = found;
-      socket.join(`guest:${found.id}`);
+      attachGuest(found);
       socket.emit('quiz:playerStatus', quizEngine.getPlayerStatus(found.id));
     }
   });
@@ -115,8 +142,8 @@ io.on('connection', (socket) => {
       ack?: (res: { ok: boolean; error?: string }) => void
     ) => {
       if (!guest && payload?.guestToken) {
-        guest = store.getGuestByToken(payload.guestToken);
-        if (guest) socket.join(`guest:${guest.id}`);
+        const found = store.getGuestByToken(payload.guestToken);
+        if (found) attachGuest(found);
       }
       if (!guest) {
         ack?.({ ok: false, error: 'กรุณาตั้งชื่อเล่นก่อนเข้าห้อง Quiz' });
@@ -184,6 +211,10 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    if (trackedGuestId) {
+      markGuestOffline(trackedGuestId);
+      trackedGuestId = null;
+    }
     onlineUsers = Math.max(0, onlineUsers - 1);
     onlineBroadcastDirty = true;
   });
@@ -349,6 +380,12 @@ app.post('/api/admin/guests/:guestId/ban', { preHandler: requireAdmin }, async (
   const guest = store.banGuest(guestId, Boolean(isBanned));
   if (!guest) return reply.code(404).send({ error: 'Guest not found' });
   return guest;
+});
+
+app.delete('/api/admin/guests/:guestId', { preHandler: requireAdmin }, async (req, reply) => {
+  const { guestId } = req.params as { guestId: string };
+  if (!store.deleteGuest(guestId)) return reply.code(404).send({ error: 'Guest not found' });
+  return { ok: true };
 });
 
 // ---- Quiz CRUD & Live Controls ----
@@ -685,8 +722,29 @@ app.delete('/api/admin/recap/:id', { preHandler: requireSuperAdmin }, async (req
 });
 
 // ---- Giveaway Lucky Wheel Pool ----
+app.get('/api/admin/giveaway/quiz-runs', { preHandler: requireAdmin }, async () =>
+  store.listQuizHistory().map((r) => ({
+    runId: r.runId,
+    quizTitle: r.quizTitle,
+    playerCount: r.playerCount,
+    finishedAt: r.finishedAt
+  }))
+);
+
 app.get('/api/admin/giveaway/pool', { preHandler: requireAdmin }, async (req) => {
-  const { source } = req.query as { source?: string };
+  const { source, runId } = req.query as { source?: string; runId?: string };
+  if (source === 'online') {
+    return store
+      .getGiveawayPool('all')
+      .filter((entry) => onlineGuestConnections.has(entry.guestId));
+  }
+  if (source === 'quiz' && runId) {
+    const run = store.listQuizHistory().find((r) => r.runId === runId);
+    if (run) {
+      return run.rankings.map((r) => ({ guestId: r.guestId, displayName: r.displayName }));
+    }
+    return [];
+  }
   const validSource = source === 'wall' || source === 'quiz' ? source : 'all';
   return store.getGiveawayPool(validSource);
 });
@@ -1154,7 +1212,10 @@ app.get('/api/admin/pending-counts', { preHandler: requireAdmin }, async () => {
 
 // ---- Admin History & Activity Analytics ----
 app.get('/api/admin/history', { preHandler: requireAdmin }, async () => {
-  const guests = store.listGuests();
+  const guests = store.listGuests().map((g) => ({
+    ...g,
+    isOnline: onlineGuestConnections.has(g.id)
+  }));
   const quizHistory = store.listQuizHistory();
   const activityLogs = store.listActivityLogs();
   const wallMessages = store.listWallMessages(true);
@@ -1166,6 +1227,7 @@ app.get('/api/admin/history', { preHandler: requireAdmin }, async () => {
   return {
     stats: {
       totalGuests: guests.length,
+      onlineGuestsCount: guests.filter((g) => g.isOnline).length,
       totalQuizRuns: quizHistory.length,
       totalWallMessages: wallMessages.length,
       totalQAResponses: qaResponses.length,

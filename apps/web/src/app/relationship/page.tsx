@@ -16,7 +16,9 @@ import {
   MessageCircleHeart,
   ChevronDown,
   ChevronUp,
-  X
+  X,
+  Search,
+  Tv
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { CoupleWish, RecapItem } from '@meekor/shared';
@@ -119,7 +121,7 @@ function computeDuration(startIso: string, nowMs: number) {
 }
 
 export default function RelationshipPage() {
-  const { guest, settings, socket } = useApp();
+  const { guest, adminToken, settings, socket } = useApp();
   const [timeline, setTimeline] = useState<RecapItem[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -142,7 +144,19 @@ export default function RelationshipPage() {
   const [submittingWish, setSubmittingWish] = useState(false);
   const [wishFeedback, setWishFeedback] = useState('');
   const [showAllWishes, setShowAllWishes] = useState(false);
+  const [wishSearch, setWishSearch] = useState('');
   const [wishPage, setWishPage] = useState(1);
+
+  // Sample up to 25 wishes for the smooth ticker (stable across 1s timer ticks)
+  const tickerWishes = useMemo(() => {
+    if (wishes.length <= 25) return wishes;
+    const copy = [...wishes];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, 25);
+  }, [wishes]);
 
   const youtubeId = useMemo(
     () => extractYoutubeId(settings.coupleSongYoutubeUrl),
@@ -617,7 +631,7 @@ export default function RelationshipPage() {
               <button
                 type="button"
                 onClick={handleSendShipHeart}
-                className="relative inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 px-6 py-3.5 text-sm font-extrabold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95"
+                className="relative inline-flex items-center gap-2 rounded-full border border-pink-300/80 bg-gradient-to-r from-pink-400 via-rose-400 to-pink-500 px-6 py-3 text-sm font-semibold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95"
               >
                 <span className="text-base">🐻❤️🐥</span>
                 <span>ส่งหัวใจให้คู่นี้</span>
@@ -682,6 +696,16 @@ export default function RelationshipPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {adminToken && (
+                <Link
+                  href="/stage/relationship"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-pink-300 bg-pink-50 px-3.5 py-2 text-xs font-semibold text-pink-600 transition hover:bg-pink-100"
+                >
+                  <Tv className="h-3.5 w-3.5" /> เปิด OBS Stage
+                </Link>
+              )}
               {wishes.length > 0 && (
                 <button
                   type="button"
@@ -689,7 +713,7 @@ export default function RelationshipPage() {
                     playClick();
                     setShowAllWishes((v) => !v);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
+                  className="inline-flex items-center gap-1 rounded-full border border-pink-200 bg-white px-3.5 py-2 text-xs font-semibold text-pink-600 hover:bg-pink-50"
                 >
                   {showAllWishes ? (
                     <>
@@ -697,7 +721,7 @@ export default function RelationshipPage() {
                     </>
                   ) : (
                     <>
-                      ดูทั้งหมด ({wishes.length}) <ChevronDown className="h-3.5 w-3.5" />
+                      ดูทั้งหมด ({wishes.length.toLocaleString()}) <ChevronDown className="h-3.5 w-3.5" />
                     </>
                   )}
                 </button>
@@ -709,9 +733,9 @@ export default function RelationshipPage() {
                   setWishFeedback('');
                   setShowWishModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-105"
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-105"
               >
-                <Send className="h-3.5 w-3.5" /> 💌 ฝากคำอวยพรให้คู่นี้
+                <Send className="h-3.5 w-3.5" /> ฝากคำอวยพรให้คู่นี้
               </button>
             </div>
           </div>
@@ -723,8 +747,8 @@ export default function RelationshipPage() {
             </div>
           ) : (
             <div className="relative overflow-hidden rounded-2xl border border-pink-200/70 bg-pink-50/60 py-3">
-              <div className={wishes.length >= 3 ? 'animate-wish-marquee gap-3 px-3' : 'flex flex-wrap justify-center gap-3 px-3'}>
-                {(wishes.length >= 3 ? [...wishes.slice(0, 20), ...wishes.slice(0, 20)] : wishes).map(
+              <div className={tickerWishes.length >= 3 ? 'animate-wish-marquee gap-3 px-3' : 'flex flex-wrap justify-center gap-3 px-3'}>
+                {(tickerWishes.length >= 3 ? [...tickerWishes, ...tickerWishes] : tickerWishes).map(
                   (w, idx) => (
                     <div
                       key={`${w.id}-${idx}`}
@@ -739,47 +763,119 @@ export default function RelationshipPage() {
             </div>
           )}
 
-          {/* Expandable Full Wishes List (Paginated) */}
+          {/* Expandable Full Wishes List (Search + Numbered Pagination) */}
           {showAllWishes && wishes.length > 0 && (() => {
-            const totalPages = Math.max(1, Math.ceil(wishes.length / WISHES_PER_PAGE));
+            const q = wishSearch.trim().toLowerCase();
+            const filtered = q
+              ? wishes.filter(
+                  (w) =>
+                    w.authorName.toLowerCase().includes(q) || w.content.toLowerCase().includes(q)
+                )
+              : wishes;
+            const totalPages = Math.max(1, Math.ceil(filtered.length / WISHES_PER_PAGE));
             const safePage = Math.min(wishPage, totalPages);
             const start = (safePage - 1) * WISHES_PER_PAGE;
-            const visible = wishes.slice(start, start + WISHES_PER_PAGE);
+            const visible = filtered.slice(start, start + WISHES_PER_PAGE);
+
+            const pages: Array<number | '...'> = [];
+            for (let p = 1; p <= totalPages; p++) {
+              if (p === 1 || p === totalPages || Math.abs(p - safePage) <= 1) {
+                pages.push(p);
+              } else if (pages[pages.length - 1] !== '...') {
+                pages.push('...');
+              }
+            }
+
             return (
               <div className="space-y-3 pt-1">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {visible.map((w) => (
-                    <div
-                      key={w.id}
-                      className="flex flex-col justify-between rounded-2xl border border-pink-200 bg-white/90 p-4 shadow-sm"
-                    >
-                      <p className="whitespace-pre-wrap text-xs leading-relaxed text-meekor-ink sm:text-sm">
-                        “{w.content}”
-                      </p>
-                      <p className="mt-3 text-[11px] font-bold text-pink-600">
-                        🐾 {w.authorName}
-                      </p>
-                    </div>
-                  ))}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-meekor-ink/60">
+                    พบ {filtered.length.toLocaleString()} คำอวยพร
+                  </span>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-pink-400" />
+                    <input
+                      type="text"
+                      value={wishSearch}
+                      onChange={(e) => {
+                        setWishSearch(e.target.value);
+                        setWishPage(1);
+                      }}
+                      placeholder="ค้นหาชื่อ หรือคำอวยพร..."
+                      className="w-48 sm:w-56 rounded-full border border-pink-200 bg-white py-1.5 pl-8 pr-7 text-xs text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none"
+                    />
+                    {wishSearch && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWishSearch('');
+                          setWishPage(1);
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-pink-400 hover:text-pink-600"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {visible.length === 0 ? (
+                  <p className="rounded-2xl border border-pink-100 bg-pink-50/40 p-6 text-center text-xs text-meekor-ink/60">
+                    ไม่พบคำอวยพรที่ตรงกับ “{wishSearch}”
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {visible.map((w) => (
+                      <div
+                        key={w.id}
+                        className="flex flex-col justify-between rounded-2xl border border-pink-200 bg-white/90 p-4 shadow-sm"
+                      >
+                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-meekor-ink sm:text-sm">
+                          “{w.content}”
+                        </p>
+                        <p className="mt-3 text-[11px] font-bold text-pink-600">
+                          🐾 {w.authorName}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {totalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 pt-1">
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
                     <button
                       type="button"
                       disabled={safePage <= 1}
                       onClick={() => setWishPage(safePage - 1)}
-                      className="rounded-full border border-pink-200 bg-white px-3 py-1 text-xs font-bold text-pink-600 disabled:opacity-40"
+                      className="rounded-full border border-pink-200 bg-white px-3 py-1 text-xs font-semibold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
                     >
                       ← ก่อนหน้า
                     </button>
-                    <span className="text-xs font-semibold text-meekor-ink/60">
-                      หน้า {safePage} / {totalPages}
-                    </span>
+                    {pages.map((p, i) =>
+                      p === '...' ? (
+                        <span key={`d-${i}`} className="px-1 text-xs text-meekor-ink/40">
+                          ...
+                        </span>
+                      ) : (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setWishPage(p)}
+                          className={`h-7 min-w-[28px] rounded-full px-2 text-xs font-bold transition ${
+                            p === safePage
+                              ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                              : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      )
+                    )}
                     <button
                       type="button"
                       disabled={safePage >= totalPages}
                       onClick={() => setWishPage(safePage + 1)}
-                      className="rounded-full border border-pink-200 bg-white px-3 py-1 text-xs font-bold text-pink-600 disabled:opacity-40"
+                      className="rounded-full border border-pink-200 bg-white px-3 py-1 text-xs font-semibold text-pink-600 hover:bg-pink-50 disabled:opacity-40"
                     >
                       ถัดไป →
                     </button>

@@ -261,7 +261,7 @@ export default function AdminRelationshipPage() {
             <button
               type="button"
               onClick={() => setActiveTab('profile')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'profile'
                   ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
                   : 'text-meekor-ink/70 hover:bg-pink-50 hover:text-pink-700'
@@ -272,7 +272,7 @@ export default function AdminRelationshipPage() {
             <button
               type="button"
               onClick={() => setActiveTab('timeline')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'timeline'
                   ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
                   : 'text-meekor-ink/70 hover:bg-pink-50 hover:text-pink-700'
@@ -283,7 +283,7 @@ export default function AdminRelationshipPage() {
             <button
               type="button"
               onClick={() => setActiveTab('wishes')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'wishes'
                   ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
                   : 'text-meekor-ink/70 hover:bg-pink-50 hover:text-pink-700'

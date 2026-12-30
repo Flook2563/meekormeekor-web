@@ -930,9 +930,6 @@ export class AppStore {
       createdAt: new Date().toISOString()
     };
     this.data.coupleWishes.unshift(wish);
-    if (this.data.coupleWishes.length > 500) {
-      this.data.coupleWishes = this.data.coupleWishes.slice(0, 500);
-    }
     this.scheduleSave();
     return wish;
   }

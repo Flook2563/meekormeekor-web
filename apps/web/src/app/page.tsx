@@ -20,7 +20,9 @@ import {
   Clapperboard,
   Users,
   Trophy,
-  Flame
+  Flame,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { ReactionBar } from '@/components/ReactionBar';
@@ -58,6 +60,7 @@ export default function HomePage() {
   const [error, setError] = useState('');
   const [liveQuiz, setLiveQuiz] = useState<LiveQuizStatePublic | null>(null);
   const [publicStats, setPublicStats] = useState<PublicStats | null>(null);
+  const [showAdminBar, setShowAdminBar] = useState(false);
 
   useEffect(() => {
     if (guest?.displayName) setNameInput(guest.displayName);
@@ -106,12 +109,13 @@ export default function HomePage() {
     }
   }
 
-  const menus = [
+  // Zone 1: กิจกรรมหลักของงาน (Live Quiz, Wall, Q&A, กระดานวาดรูป)
+  const mainActivities = [
     {
       href: '/quiz',
       enabled: settings.quizEnabled,
       title: 'Live Quiz สไตล์ Kahoot',
-      desc: 'ตอบคำถามพร้อมชาวแชททุกคน ตอบไวได้คะแนนเยอะ พร้อมจัดอันดับสด!',
+      desc: 'ตอบคำถามพร้อมชาวแชททุกคน ตอบไวได้คะแนนเยอะ จัดอันดับสด!',
       icon: Gamepad2,
       badge: liveQuiz && liveQuiz.phase !== 'IDLE' ? 'LIVE NOW' : 'เกมสด',
       accent: 'from-pink-400 to-rose-400'
@@ -120,25 +124,38 @@ export default function HomePage() {
       href: '/wall',
       enabled: settings.wallEnabled,
       title: 'อยากบอกอะไรกับไมเนอร์',
-      desc: 'เขียนความในใจ คำอวยพรส่งท้ายปี แปะการ์ดสวยๆ ขึ้นบอร์ดให้สตรีมเมอร์อ่าน',
+      desc: 'เขียนความในใจ คำอวยพรส่งท้ายปี แปะการ์ดสวยๆ ขึ้นบอร์ด',
       icon: MessageCircleHeart,
-      badge: 'Message Wall',
+      badge: 'Wall',
       accent: 'from-purple-400 to-pink-400'
     },
     {
       href: '/qa',
       enabled: settings.qaEnabled,
       title: 'Q&A & โหวตที่สุดแห่งปี',
-      desc: 'ร่วมตอบคำถามจากไมเนอร์ และโหวต Community Awards ประจำปี 2026',
+      desc: 'ร่วมตอบคำถามจากไมเนอร์ และโหวต Community Awards 2026',
       icon: HelpCircle,
-      badge: 'Polls & Q&A',
+      badge: 'Q&A',
       accent: 'from-sky-300 to-indigo-400'
     },
+    {
+      href: '/doodle',
+      enabled: settings.doodleEnabled ?? true,
+      title: 'กระดานวาดรูปให้ไมเนอร์ 🎨',
+      desc: 'วาดรูปน่ารักๆ ด้วยนิ้วหรือเมาส์ ส่งขึ้นบอร์ดให้แชทดูสด!',
+      icon: Palette,
+      badge: 'Doodle',
+      accent: 'from-pink-400 to-amber-300'
+    }
+  ].filter((item) => item.enabled);
+
+  // Zone 2: มุมความทรงจำ & โหวตแห่งปี 2026 (Relationship, การ์ดที่ระลึก, แกลเลอรี, คลิป, กาชา)
+  const memoryActivities = [
     {
       href: '/relationship',
       enabled: settings.recapEnabled,
       title: 'Relationship 💕',
-      desc: 'เรื่องราวความรักของ Minor (ลูกหมี) & Lee (เป็ด) นับวันคุย วันเป็นแฟน และความทรงจำดีๆ',
+      desc: 'เรื่องราวของ Minor (ลูกหมี) & Lee (เป็ด) นับวันพบกัน-คบกัน',
       icon: Heart,
       badge: 'Our Story',
       accent: 'from-pink-400 to-rose-300'
@@ -147,19 +164,28 @@ export default function HomePage() {
       href: '/card',
       enabled: settings.cardEnabled,
       title: 'การ์ดที่ระลึกสิ้นปี',
-      desc: 'รับการ์ดส่วนตัวพร้อมชื่อ + อันดับ Quiz ของคุณ กดเซฟแชร์ลง X / IG ได้เลย',
+      desc: 'รับการ์ด VIP โฮโลแกรม 7 เกรด + ขูดข้อความลับ เซฟแชร์ได้เลย',
       icon: CreditCard,
       badge: 'Souvenir',
       accent: 'from-emerald-300 to-teal-400'
     },
     {
-      href: '/doodle',
-      enabled: settings.doodleEnabled ?? true,
-      title: 'กระดานวาดรูปให้ไมเนอร์ 🎨',
-      desc: 'วาดรูปน่ารักๆ ด้วยนิ้วหรือเมาส์ ส่งขึ้นบอร์ดให้สตรีมเมอร์และแชทดูสด!',
-      icon: Palette,
-      badge: 'Doodle',
-      accent: 'from-pink-400 to-amber-300'
+      href: '/gallery',
+      enabled: settings.galleryEnabled ?? true,
+      title: 'แกลเลอรีโหวตภาพแห่งปี 📸',
+      desc: 'ดูช็อตฮาและโมเมนต์ประทับใจตลอดปี กดหัวใจโหวต Top 3 สดๆ',
+      icon: Camera,
+      badge: 'Gallery',
+      accent: 'from-rose-400 to-sky-400'
+    },
+    {
+      href: '/clips',
+      enabled: settings.clipsEnabled ?? true,
+      title: 'โหวตคลิปแห่งปี (TikTok) 🎬',
+      desc: 'ดูพรีวิวคลิปฮาๆ จาก TikTok ได้ในเว็บ พร้อมโหวตอันดับ #1 สดๆ!',
+      icon: Clapperboard,
+      badge: 'Top Clips',
+      accent: 'from-fuchsia-400 to-rose-400'
     },
     {
       href: '/gacha',
@@ -169,37 +195,22 @@ export default function HomePage() {
       icon: Sparkles,
       badge: 'Gacha 2027',
       accent: 'from-purple-400 to-fuchsia-400'
-    },
-    {
-      href: '/gallery',
-      enabled: settings.galleryEnabled ?? true,
-      title: 'แกลเลอรีโหวตภาพแห่งปี 📸',
-      desc: 'ดูช็อตฮาและโมเมนต์ประทับใจตลอดปี พร้อมกดหัวใจโหวต Top 3 แบบสดๆ',
-      icon: Camera,
-      badge: 'Gallery',
-      accent: 'from-rose-400 to-sky-400'
-    },
-    {
-      href: '/clips',
-      enabled: settings.clipsEnabled ?? true,
-      title: 'โหวตคลิปแห่งปี (TikTok) 🎬',
-      desc: 'ดูพรีวิวคลิปฮาๆ จาก TikTok ได้ในเว็บเลย พร้อมโหวตจัดอันดับ #1 สดๆ!',
-      icon: Clapperboard,
-      badge: 'Top Clips',
-      accent: 'from-fuchsia-400 to-rose-400'
     }
-  ];
+  ].filter((item) => item.enabled);
+
+  const showTopPhoto = (settings.galleryEnabled ?? true) && Boolean(publicStats?.topPhoto);
+  const showTopClip = (settings.clipsEnabled ?? true) && Boolean(publicStats?.topClip);
 
   return (
     <div className="min-h-screen pb-16">
       <Navbar />
 
-      <main className="mx-auto max-w-5xl px-4 pt-8">
+      <main className="mx-auto max-w-5xl px-4 pt-6 space-y-7">
         {/* Live Quiz Banner if active */}
         {liveQuiz && liveQuiz.phase !== 'IDLE' && (
           <Link
             href="/quiz"
-            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-rose-300 bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-500 px-5 py-4 text-white shadow-neon-pink transition hover:brightness-105"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-rose-300 bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-500 px-5 py-3.5 text-white shadow-neon-pink transition hover:brightness-105"
           >
             <div className="flex items-center gap-3.5">
               <span className="relative flex h-3.5 w-3.5 shrink-0">
@@ -228,33 +239,33 @@ export default function HomePage() {
           </Link>
         )}
 
-        {/* Hero Section */}
-        <section className="glass-card neon-border relative overflow-hidden rounded-3xl p-6 sm:p-10">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-pink-200/60 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-12 -left-12 h-52 w-52 rounded-full bg-purple-200/50 blur-3xl" />
+        {/* Compact Hero Section + Integrated Single-Line Stats Strip */}
+        <section className="glass-card neon-border relative overflow-hidden rounded-3xl p-5 sm:p-7">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-pink-200/55 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-12 -left-12 h-48 w-48 rounded-full bg-purple-200/45 blur-3xl" />
 
-          <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-xl space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-pink-200 bg-pink-50 px-3 py-1 text-xs font-semibold text-pink-600">
+          <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-xl space-y-2.5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-pink-200 bg-pink-50 px-3 py-0.5 text-xs font-semibold text-pink-600">
                 <span>✨ พื้นที่ของชาวแชท</span>
                 <span>•</span>
                 <span>Kick & TikTok : MeekorMeekor</span>
               </div>
-              <h1 className="text-3xl font-bold tracking-tight text-pink-700 sm:text-4xl">
+              <h1 className="text-2xl font-bold tracking-tight text-pink-700 sm:text-3xl">
                 {settings.eventTitle}
               </h1>
-              <p className="text-sm leading-relaxed text-meekor-ink/75 sm:text-base">
+              <p className="text-sm leading-relaxed text-meekor-ink/75">
                 {settings.eventDescription}
               </p>
-              <div className="pt-1">
+              <div className="pt-0.5">
                 <ReactionBar />
               </div>
             </div>
 
             {/* Guest Display Name Box */}
-            <div className="w-full max-w-sm rounded-2xl border border-pink-200 bg-pink-50/75 p-5">
+            <div className="w-full max-w-sm rounded-2xl border border-pink-200 bg-pink-50/75 p-4">
               {!guest || editing ? (
-                <form onSubmit={handleSaveName} className="space-y-3">
+                <form onSubmit={handleSaveName} className="space-y-2.5">
                   <label className="block text-sm font-semibold text-pink-700">
                     🐻 ตั้งชื่อเล่นของคุณ (ไม่ต้องสมัครสมาชิก)
                   </label>
@@ -264,7 +275,7 @@ export default function HomePage() {
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
                     placeholder="เช่น ชาวแชทเบอร์ 1, NongChat..."
-                    className="w-full rounded-xl border border-pink-300 bg-white px-4 py-2.5 text-sm text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none focus:ring-2 focus:ring-pink-200"
+                    className="w-full rounded-xl border border-pink-300 bg-white px-4 py-2 text-sm text-meekor-ink placeholder:text-pink-300 focus:border-pink-400 focus:outline-none focus:ring-2 focus:ring-pink-200"
                     required
                   />
                   {error && <p className="text-xs text-rose-500">{error}</p>}
@@ -272,7 +283,7 @@ export default function HomePage() {
                     <button
                       type="submit"
                       disabled={saving}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2.5 text-sm font-semibold text-white shadow-neon-pink transition hover:brightness-105 disabled:opacity-50"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-sm font-semibold text-white shadow-neon-pink transition hover:brightness-105 disabled:opacity-50"
                     >
                       <Check className="h-4 w-4" />
                       {saving ? 'กำลังบันทึก...' : 'เข้าสู่เว็บเลย! ✨'}
@@ -289,19 +300,19 @@ export default function HomePage() {
                   </div>
                 </form>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-pink-500">
                     ยินดีต้อนรับชาวแชท
                   </p>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-xl font-bold text-meekor-ink">
+                    <p className="truncate text-lg font-bold text-meekor-ink">
                       🐾 {guest.displayName}
                     </p>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setEditing(true)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-pink-200 bg-white px-2.5 py-1.5 text-xs font-medium text-pink-600 hover:border-pink-400 hover:bg-pink-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-pink-200 bg-white px-2.5 py-1 text-xs font-medium text-pink-600 hover:border-pink-400 hover:bg-pink-50"
                       >
                         <Edit3 className="h-3.5 w-3.5" /> เปลี่ยนชื่อ
                       </button>
@@ -313,89 +324,168 @@ export default function HomePage() {
                           setEditing(false);
                         }}
                         title="ออกจากระบบ (ล้าง Session เริ่มเป็นคนใหม่)"
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:border-rose-300 hover:bg-rose-100"
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-600 hover:border-rose-300 hover:bg-rose-100"
                       >
                         <LogOut className="h-3.5 w-3.5" /> ออก
                       </button>
                     </div>
                   </div>
                   <p className="text-xs text-meekor-ink/65">
-                    พร้อมแล้ว! เลือกกิจกรรมด้านล่างได้เลย (ระบบจำชื่อและคะแนนให้แม้รีเฟรชหน้าเว็บ)
+                    เลือกกิจกรรมด้านล่างได้เลย (ระบบจำชื่อและคะแนนให้แม้รีเฟรชหน้าเว็บ)
                   </p>
                 </div>
               )}
             </div>
           </div>
+
+          {/* Integrated Live Community Stats Strip */}
+          {publicStats && (
+            <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-pink-200/75 bg-white/80 px-4 py-2.5 text-xs">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-pink-500" />
+                <span className="text-meekor-ink/65">ชาวแชทเข้าร่วม</span>
+                <strong className="text-sm font-extrabold text-pink-700">
+                  {publicStats.totalGuests.toLocaleString()}
+                </strong>
+              </div>
+              <span className="hidden h-4 w-px bg-pink-200 sm:inline-block" />
+              <Link
+                href="/wall"
+                className="flex items-center gap-2 transition hover:text-purple-700"
+              >
+                <MessageCircleHeart className="h-4 w-4 text-purple-500" />
+                <span className="text-meekor-ink/65">ข้อความ Wall</span>
+                <strong className="text-sm font-extrabold text-purple-700">
+                  {publicStats.totalWallMessages.toLocaleString()}
+                </strong>
+              </Link>
+              <span className="hidden h-4 w-px bg-pink-200 sm:inline-block" />
+              <Link
+                href="/doodle"
+                className="flex items-center gap-2 transition hover:text-amber-700"
+              >
+                <Palette className="h-4 w-4 text-amber-500" />
+                <span className="text-meekor-ink/65">ภาพวาด</span>
+                <strong className="text-sm font-extrabold text-amber-700">
+                  {publicStats.totalDoodles.toLocaleString()}
+                </strong>
+              </Link>
+              <span className="hidden h-4 w-px bg-pink-200 sm:inline-block" />
+              <Link
+                href="/clips"
+                className="flex items-center gap-2 transition hover:text-rose-700"
+              >
+                <Clapperboard className="h-4 w-4 text-rose-500" />
+                <span className="text-meekor-ink/65">ภาพ & คลิปเข้าชิง</span>
+                <strong className="text-sm font-extrabold text-rose-700">
+                  {(publicStats.totalGallery + publicStats.totalClips).toLocaleString()}
+                </strong>
+              </Link>
+            </div>
+          )}
         </section>
 
-        {/* Live Community Stats Bar */}
-        {publicStats && (
-          <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="glass-card flex items-center gap-3 rounded-2xl px-4 py-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-100 text-pink-600">
-                <Users className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-meekor-ink/60">ชาวแชทเข้าร่วม</p>
-                <p className="text-lg font-extrabold text-pink-700 leading-tight">
-                  {publicStats.totalGuests.toLocaleString()}
-                </p>
-              </div>
+        {/* Zone 1: Main Activities */}
+        {mainActivities.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <h2 className="text-sm font-extrabold text-pink-700">🌟 กิจกรรมหลักของงาน</h2>
+              <span className="text-xs text-meekor-ink/55">เล่นสดพร้อมพี่ไมเนอร์และชาวแชท</span>
             </div>
-
-            <Link
-              href="/wall"
-              className="glass-card flex items-center gap-3 rounded-2xl px-4 py-3 transition hover:border-pink-300"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-600">
-                <MessageCircleHeart className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-meekor-ink/60">ข้อความบน Wall</p>
-                <p className="text-lg font-extrabold text-purple-700 leading-tight">
-                  {publicStats.totalWallMessages.toLocaleString()}
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href="/doodle"
-              className="glass-card flex items-center gap-3 rounded-2xl px-4 py-3 transition hover:border-pink-300"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
-                <Palette className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-meekor-ink/60">ภาพวาดทั้งหมด</p>
-                <p className="text-lg font-extrabold text-amber-700 leading-tight">
-                  {publicStats.totalDoodles.toLocaleString()}
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              href="/clips"
-              className="glass-card flex items-center gap-3 rounded-2xl px-4 py-3 transition hover:border-pink-300"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-                <Clapperboard className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-meekor-ink/60">ภาพ & คลิปเข้าชิง</p>
-                <p className="text-lg font-extrabold text-rose-700 leading-tight">
-                  {(publicStats.totalGallery + publicStats.totalClips).toLocaleString()}
-                </p>
-              </div>
-            </Link>
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {mainActivities.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="glass-card group relative flex flex-col justify-between rounded-2xl p-4 transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink"
+                  >
+                    <div>
+                      <div className="mb-3 flex items-center justify-between">
+                        <div
+                          className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${item.accent} text-white shadow-sm`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <span className="rounded-full border border-pink-200 bg-pink-50 px-2.5 py-0.5 text-[11px] font-semibold text-pink-600">
+                          {item.badge}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-meekor-ink group-hover:text-pink-600">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-meekor-ink/70">{item.desc}</p>
+                    </div>
+                    <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-pink-500">
+                      <span>เข้าใช้งาน</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           </section>
         )}
 
-        {/* Current #1 Leaders Preview */}
-        {publicStats &&
-          ((settings.galleryEnabled ?? true) && publicStats.topPhoto ||
-            (settings.clipsEnabled ?? true) && publicStats.topClip) && (
-            <section className="mt-5 grid gap-3 sm:grid-cols-2">
-              {(settings.galleryEnabled ?? true) && publicStats.topPhoto && (
+        {/* Zone 2: Memories & Awards */}
+        {memoryActivities.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <h2 className="text-sm font-extrabold text-pink-700">
+                🎀 มุมความทรงจำ & โหวตแห่งปี 2026
+              </h2>
+              <span className="text-xs text-meekor-ink/55">
+                เรื่องราวความรัก • การ์ดที่ระลึก • โหวตภาพ & คลิป
+              </span>
+            </div>
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {memoryActivities.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="glass-card group relative flex flex-col justify-between rounded-2xl p-4 transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink"
+                  >
+                    <div>
+                      <div className="mb-3 flex items-center justify-between">
+                        <div
+                          className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${item.accent} text-white shadow-sm`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <span className="rounded-full border border-pink-200 bg-pink-50 px-2.5 py-0.5 text-[11px] font-semibold text-pink-600">
+                          {item.badge}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-meekor-ink group-hover:text-pink-600">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-meekor-ink/70">{item.desc}</p>
+                    </div>
+                    <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-pink-500">
+                      <span>เข้าใช้งาน</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Current #1 Leaders Preview (below menus for cleaner hierarchy) */}
+        {publicStats && (showTopPhoto || showTopClip) && (
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <h2 className="text-sm font-extrabold text-amber-700">
+                🏆 ผู้นำโหวตอันดับ #1 ปัจจุบัน
+              </h2>
+              <span className="text-xs text-meekor-ink/55">อัปเดตสดจากคะแนนหัวใจชาวแชท</span>
+            </div>
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              {showTopPhoto && publicStats.topPhoto && (
                 <Link
                   href="/gallery"
                   className="glass-card group flex items-center gap-4 rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50/80 via-white/90 to-pink-50/80 p-3.5 transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md"
@@ -424,7 +514,7 @@ export default function HomePage() {
                         <Heart className="h-3.5 w-3.5 fill-rose-500" />
                         {publicStats.topPhoto.likesCount.toLocaleString()} โหวต
                       </span>
-                      <span className="font-semibold text-pink-500 group-hover:translate-x-0.5 transition">
+                      <span className="font-semibold text-pink-500 transition group-hover:translate-x-0.5">
                         ไปโหวตเลย →
                       </span>
                     </div>
@@ -432,7 +522,7 @@ export default function HomePage() {
                 </Link>
               )}
 
-              {(settings.clipsEnabled ?? true) && publicStats.topClip && (
+              {showTopClip && publicStats.topClip && (
                 <Link
                   href="/clips"
                   className="glass-card group flex items-center gap-4 rounded-2xl border border-pink-200/90 bg-gradient-to-r from-fuchsia-50/80 via-white/90 to-rose-50/80 p-3.5 transition hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-md"
@@ -465,125 +555,109 @@ export default function HomePage() {
                         <Heart className="h-3.5 w-3.5 fill-rose-500" />
                         {publicStats.topClip.likesCount.toLocaleString()} โหวต
                       </span>
-                      <span className="font-semibold text-pink-500 group-hover:translate-x-0.5 transition">
+                      <span className="font-semibold text-pink-500 transition group-hover:translate-x-0.5">
                         ไปดู & โหวต →
                       </span>
                     </div>
                   </div>
                 </Link>
               )}
-            </section>
-          )}
-
-        {/* Feature Cards (hidden when turned OFF in Admin) */}
-        <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {menus
-            .filter((item) => item.enabled)
-            .map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="glass-card group relative flex flex-col justify-between rounded-2xl p-5 transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink"
-                >
-                  <div>
-                    <div className="mb-4 flex items-center justify-between">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${item.accent} text-white shadow-sm`}
-                      >
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <span className="rounded-full border border-pink-200 bg-pink-50 px-2.5 py-0.5 text-[11px] font-semibold text-pink-600">
-                        {item.badge}
-                      </span>
-                    </div>
-                    <h2 className="text-lg font-bold text-meekor-ink group-hover:text-pink-600">
-                      {item.title}
-                    </h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-meekor-ink/70">{item.desc}</p>
-                  </div>
-                  <div className="mt-5 flex items-center gap-1 text-xs font-semibold text-pink-500">
-                    <span>เข้าใช้งาน</span>
-                    <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
-                  </div>
-                </Link>
-              );
-            })}
-        </section>
+            </div>
+          </section>
+        )}
 
         {/* Social / Contact Section */}
         <SocialFooter />
 
-        {/* Streamer / OBS & Admin Quick Links (visible to Admin only) */}
+        {/* Streamer / OBS & Admin Collapsible Quick Links (visible to Admin only) */}
         {adminToken && (
-          <section className="mt-10 rounded-2xl border border-pink-200 bg-white/80 p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h3 className="text-sm font-bold text-pink-700">
-                  สำหรับสตรีมเมอร์ & ทีมงาน (OBS / Admin)
-                </h3>
-                <p className="text-xs text-meekor-ink/60">
-                  หน้าจอ 16:9 สำหรับเปิดขึ้นสตรีม และหน้าควบคุมระบบทั้งหมด
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Link
-                  href="/stage/quiz"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-pink-300 bg-pink-50 px-3 py-2 text-xs font-semibold text-pink-700 hover:bg-pink-100"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: Quiz Stage
-                </Link>
-                <Link
-                  href="/stage/wall"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-purple-300 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: Message Wall
-                </Link>
-                <Link
-                  href="/stage/qa"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: Q&A & Polls
-                </Link>
-                <Link
-                  href="/stage/doodle"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: กระดานวาดรูป
-                </Link>
-                <Link
-                  href="/stage/wheel"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100"
-                >
-                  <Tv className="h-3.5 w-3.5" /> OBS: วงล้อสุ่ม
-                </Link>
-                <Link
-                  href="/stage/awards"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 to-pink-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:from-amber-100 hover:to-pink-100"
-                >
-                  <Trophy className="h-3.5 w-3.5" /> OBS: ประกาศรางวัล Top 3
-                </Link>
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-white px-3 py-2 text-xs font-semibold text-meekor-ink hover:bg-pink-50"
-                >
-                  <Shield className="h-3.5 w-3.5" /> Admin Dashboard
-                </Link>
-              </div>
+          <section className="space-y-2.5">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowAdminBar((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-pink-300 bg-white/90 px-4 py-1.5 text-xs font-bold text-pink-600 shadow-sm transition hover:bg-pink-50"
+              >
+                <Tv className="h-3.5 w-3.5" />
+                <span>แถบลัด OBS & Admin</span>
+                {showAdminBar ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
             </div>
+
+            {showAdminBar && (
+              <div className="rounded-2xl border border-pink-200 bg-white/85 p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-pink-700">
+                      สำหรับสตรีมเมอร์ & ทีมงาน (OBS / Admin)
+                    </h3>
+                    <p className="text-xs text-meekor-ink/60">
+                      หน้าจอ 16:9 สำหรับเปิดขึ้นสตรีม และหน้าควบคุมระบบทั้งหมด
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/stage/quiz"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-pink-300 bg-pink-50 px-3 py-2 text-xs font-semibold text-pink-700 hover:bg-pink-100"
+                    >
+                      <Tv className="h-3.5 w-3.5" /> OBS: Quiz Stage
+                    </Link>
+                    <Link
+                      href="/stage/wall"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-purple-300 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-100"
+                    >
+                      <Tv className="h-3.5 w-3.5" /> OBS: Message Wall
+                    </Link>
+                    <Link
+                      href="/stage/qa"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                    >
+                      <Tv className="h-3.5 w-3.5" /> OBS: Q&A & Polls
+                    </Link>
+                    <Link
+                      href="/stage/doodle"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      <Tv className="h-3.5 w-3.5" /> OBS: กระดานวาดรูป
+                    </Link>
+                    <Link
+                      href="/stage/wheel"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100"
+                    >
+                      <Tv className="h-3.5 w-3.5" /> OBS: วงล้อสุ่ม
+                    </Link>
+                    <Link
+                      href="/stage/awards"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 to-pink-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:from-amber-100 hover:to-pink-100"
+                    >
+                      <Trophy className="h-3.5 w-3.5" /> OBS: ประกาศรางวัล Top 3
+                    </Link>
+                    <Link
+                      href="/admin"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-white px-3 py-2 text-xs font-semibold text-meekor-ink hover:bg-pink-50"
+                    >
+                      <Shield className="h-3.5 w-3.5" /> Admin Dashboard
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         )}
       </main>

@@ -29,11 +29,11 @@ const PRIMARY_NAV = [
   { href: '/quiz', label: 'Live Quiz', icon: Gamepad2, settingKey: 'quizEnabled' as const },
   { href: '/wall', label: 'Wall', icon: MessageCircleHeart, settingKey: 'wallEnabled' as const },
   { href: '/relationship', label: 'Relationship', icon: Heart, settingKey: 'recapEnabled' as const },
-  { href: '/card', label: 'การ์ด', icon: CreditCard, settingKey: 'cardEnabled' as const }
+  { href: '/doodle', label: 'วาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const }
 ];
 
 const MORE_NAV = [
-  { href: '/doodle', label: 'กระดานวาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const },
+  { href: '/card', label: 'การ์ดที่ระลึก', icon: CreditCard, settingKey: 'cardEnabled' as const },
   { href: '/gacha', label: 'ตู้กาชาเซียมซี', icon: Sparkles, settingKey: 'gachaEnabled' as const },
   { href: '/gallery', label: 'แกลเลอรีมีม', icon: Camera, settingKey: 'galleryEnabled' as const },
   { href: '/clips', label: 'คลิปแห่งปี', icon: Clapperboard, settingKey: 'clipsEnabled' as const },

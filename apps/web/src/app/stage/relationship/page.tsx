@@ -16,7 +16,7 @@ import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { playClick, playSendSuccess } from '@/lib/sfx';
 
-const DISPLAY_BATCH_SIZE = 24;
+const DISPLAY_BATCH_SIZE = 30;
 const READ_STORAGE_KEY = 'meekor_stage_relationship_read_ids';
 
 const CARD_COLORS = [

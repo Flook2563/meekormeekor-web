@@ -100,9 +100,9 @@ export function Navbar() {
     <>
       <GuestNameModal />
       <header className="sticky top-0 z-40 border-b border-pink-200/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3">
         {/* Brand */}
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
+        <Link href="/" className="flex shrink-0 items-center gap-2">
           <img
             src="/images/brand/meekor-icon.jpg"
             alt="MeekorMeekor"
@@ -110,19 +110,19 @@ export function Navbar() {
           />
           <div className="whitespace-nowrap">
             <p className="text-sm font-bold leading-tight text-pink-700">MeekorMeekor</p>
-            <p className="text-[11px] text-pink-500/80">MeekorMeekor • 2026</p>
+            <p className="hidden text-[11px] text-pink-500/80 sm:block">MeekorMeekor • 2026</p>
           </div>
         </Link>
 
         {/* Desktop Nav (Clean & Spacious with Dropdown) */}
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-1 xl:flex">
           {visiblePrimary.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (
               <Link
                 key={href}
                 href={href}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-medium transition ${
                   active
                     ? 'border border-pink-300 bg-pink-100 text-pink-700 shadow-sm'
                     : 'text-meekor-ink/75 hover:bg-pink-50 hover:text-pink-700'
@@ -140,7 +140,7 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => setMoreOpen((v) => !v)}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-medium transition ${
                   isMoreActive || moreOpen
                     ? 'border border-pink-300 bg-pink-100 text-pink-700 shadow-sm'
                     : 'text-meekor-ink/75 hover:bg-pink-50 hover:text-pink-700'
@@ -209,7 +209,7 @@ export function Navbar() {
         </nav>
 
         {/* Right Controls */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => {
@@ -277,8 +277,8 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Tablet / Mobile clean horizontal scroll bar */}
-      <div className="flex items-center gap-1 overflow-x-auto border-t border-pink-100 px-3 py-2 lg:hidden">
+      {/* Tablet / Half-Screen / Mobile clean horizontal scroll bar */}
+      <div className="flex items-center gap-1 overflow-x-auto border-t border-pink-100 px-3 py-2 xl:hidden">
         {visibleMobile.map(({ href, label, icon: Icon }) => {
           const active = pathname === href;
           return (

@@ -593,8 +593,7 @@ const SPECIALTY_PERSONAS = new Set<PersonaId>([
   'creative',
   'vod',
   'captain',
-  'troublemaker',
-  'lurker'
+  'troublemaker'
 ]);
 
 export function calculatePersonaResult(selectedIndices: number[]): {
@@ -664,11 +663,11 @@ export function calculatePersonaResult(selectedIndices: number[]): {
     rawStats.speed += choice.stats.speed ?? 0;
   });
 
-  // Specialty Combo Bonus (+25%) when player consistently picks 2+ primary choices of a specialty persona
+  // Gentle Specialty Combo Bonus (+15%) for rare niche personas when picked 2+ times
   const finalScore = (id: PersonaId) => {
     let s = scores[id];
     if (SPECIALTY_PERSONAS.has(id) && primaryHits[id] >= 2) {
-      s *= 1.25;
+      s *= 1.15;
     }
     return s;
   };

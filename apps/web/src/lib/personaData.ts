@@ -251,7 +251,7 @@ export const PERSONA_STAGES: PersonaStage[] = [
       {
         label: 'พิมพ์คุยโต้ตอบทันทุกประโยค! ถามไถ่และส่งกำลังใจให้พี่ไมเนอร์',
         chatPreview: 'เหนื่อยเหมือนกันครับ แต่ได้มาดูไลฟ์แล้วมีแรงเลย 💖',
-        weights: { supporter: 2, speedster: 1 },
+        weights: { supporter: 2, veteran: 1 },
         stats: { support: 20, speed: 12 }
       },
       {
@@ -329,7 +329,7 @@ export const PERSONA_STAGES: PersonaStage[] = [
       {
         label: 'พิมพ์ชงสุดแรงเกิด! "เรือแล่นแล้ววว! หวานตัดขา! ขอมดขึ้นจอหน่อย!"',
         chatPreview: 'เรือแล่นแล้ววว! หวานตัดขา! ขอมดขึ้นจอหน่อย! 🚢💕',
-        weights: { captain: 2, speedster: 1 },
+        weights: { captain: 2, laugher: 1 },
         stats: { support: 18, speed: 14 }
       },
       {
@@ -514,6 +514,19 @@ export function calculatePersonaResult(selectedIndices: number[]): {
   persona: PersonaDef;
   stats: PersonaStatAxes;
 } {
+  const allIds: PersonaId[] = [
+    'troublemaker',
+    'lurker',
+    'captain',
+    'supporter',
+    'speedster',
+    'laugher',
+    'donator',
+    'vod',
+    'creative',
+    'veteran'
+  ];
+
   const scores: Record<PersonaId, number> = {
     troublemaker: 0,
     lurker: 0,
@@ -527,11 +540,35 @@ export function calculatePersonaResult(selectedIndices: number[]): {
     veteran: 0
   };
 
+  // Compute max achievable points per persona across all 8 stages for fair normalization
+  const maxPossible: Record<PersonaId, number> = {
+    troublemaker: 0,
+    lurker: 0,
+    captain: 0,
+    supporter: 0,
+    speedster: 0,
+    laugher: 0,
+    donator: 0,
+    vod: 0,
+    creative: 0,
+    veteran: 0
+  };
+  for (const stage of PERSONA_STAGES) {
+    for (const id of allIds) {
+      let stageMax = 0;
+      for (const c of stage.choices) {
+        const w = c.weights[id] ?? 0;
+        if (w > stageMax) stageMax = w;
+      }
+      maxPossible[id] += stageMax;
+    }
+  }
+
   const rawStats: PersonaStatAxes = {
-    chaos: 22,
-    support: 25,
-    stealth: 18,
-    speed: 20
+    chaos: 20,
+    support: 22,
+    stealth: 16,
+    speed: 18
   };
 
   selectedIndices.forEach((choiceIdx, stageIdx) => {
@@ -548,28 +585,30 @@ export function calculatePersonaResult(selectedIndices: number[]): {
     rawStats.speed += choice.stats.speed ?? 0;
   });
 
-  // Pick highest scoring persona (deterministic tie-breaker using last-stage preference)
-  const orderedIds: PersonaId[] = [
-    'captain',
-    'donator',
-    'creative',
-    'speedster',
-    'troublemaker',
-    'laugher',
-    'veteran',
-    'vod',
-    'lurker',
-    'supporter'
-  ];
+  // Blend raw score + normalized affinity so personas with fewer total stages compete fairly
+  const weightedAffinity = (id: PersonaId) => {
+    const raw = scores[id];
+    if (raw <= 0) return 0;
+    const norm = raw / Math.max(1, maxPossible[id]);
+    return norm * 100 + raw * 3.5;
+  };
 
-  let bestId: PersonaId = 'supporter';
-  let bestScore = -1;
-  for (const id of orderedIds) {
-    if (scores[id] > bestScore) {
-      bestScore = scores[id];
-      bestId = id;
+  let bestAffinity = -1;
+  let tiedBest: PersonaId[] = [];
+  for (const id of allIds) {
+    const aff = weightedAffinity(id);
+    if (aff > bestAffinity + 0.01) {
+      bestAffinity = aff;
+      tiedBest = [id];
+    } else if (Math.abs(aff - bestAffinity) <= 0.01) {
+      tiedBest.push(id);
     }
   }
+
+  // Fair deterministic tie-breaker based on the player's unique 8-choice pattern (no single-persona bias!)
+  const patternHash = selectedIndices.reduce((acc, c, i) => acc * 7 + (c + 1) * (i + 3), 13);
+  const bestId: PersonaId =
+    tiedBest.length > 0 ? tiedBest[patternHash % tiedBest.length] : 'supporter';
 
   const clampPct = (v: number) => Math.max(12, Math.min(99, Math.round(v)));
 

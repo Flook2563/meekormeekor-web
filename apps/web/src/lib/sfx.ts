@@ -108,7 +108,7 @@ export function playSendSuccess() {
   playTone(1046.5, 0.22, 'sine', 0.14, 0.21);
 }
 
-/** Capsule / Envelope rattle shake sound for Gacha & Souvenir Card */
+/** Envelope rattle shake sound for Souvenir Card */
 export function playShake() {
   playTone(320 + Math.random() * 160, 0.06, 'triangle', 0.1, 0, 520);
   playTone(460 + Math.random() * 140, 0.05, 'sine', 0.08, 0.07, 680);
@@ -133,7 +133,7 @@ export function playLeaderboard() {
   playTone(659.25, 0.22, 'sine', 0.16, 0.18);
 }
 
-/** Grand fanfare for SSR/Secret Gacha, Card Reveal, Quiz Podium, Wheel Winner */
+/** Grand fanfare for Card Reveal, Quiz Podium, Wheel Winner */
 export function playVictory() {
   const notes = [523.25, 659.25, 783.99, 1046.5];
   notes.forEach((n, idx) => {

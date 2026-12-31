@@ -173,21 +173,12 @@ export interface CoupleWish {
   createdAt: string;
 }
 
-export type GachaRarity = 'NORMAL' | 'RARE' | 'SSR' | 'SECRET';
-
 export interface DoodleItem {
   id: string;
   guestId: string;
   authorName: string;
   imageUrl: string;
   createdAt: string;
-}
-
-export interface GachaFortune {
-  id: string;
-  rarity: GachaRarity;
-  title: string;
-  message: string;
 }
 
 export interface GalleryPhoto {
@@ -237,7 +228,6 @@ export interface QuizHistoryRun {
 }
 
 export type ActivityLogType =
-  | 'GACHA'
   | 'CARD_SECRET'
   | 'CLIP_SUBMIT'
   | 'PHOTO_SUBMIT'
@@ -272,6 +262,42 @@ export interface PersonaStatsResponse {
   myPersonaId?: PersonaId | null;
 }
 
+export type AchievementTier = 'EASY' | 'MEDIUM' | 'HARD' | 'SECRET';
+
+export type AchievementId =
+  | 'first_wall'
+  | 'first_doodle'
+  | 'persona_done'
+  | 'vip_card'
+  | 'supporter_heart'
+  | 'couple_wish'
+  | 'qa_voice'
+  | 'moment_keeper'
+  | 'ship_captain'
+  | 'quiz_challenger'
+  | 'wall_viral'
+  | 'media_viral'
+  | 'super_fan_liker'
+  | 'quiz_podium'
+  | 'card_secret'
+  | 'legend_2026';
+
+export interface AchievementProgressItem {
+  id: AchievementId;
+  unlocked: boolean;
+  progress: number;
+  target: number;
+  unlockedPercent: number;
+  unlockedCount: number;
+}
+
+export interface AchievementsResponse {
+  totalGuests: number;
+  unlockedCount: number;
+  totalCount: number;
+  items: AchievementProgressItem[];
+}
+
 export interface SiteSettings {
   quizEnabled: boolean;
   wallEnabled: boolean;
@@ -279,7 +305,6 @@ export interface SiteSettings {
   recapEnabled: boolean;
   cardEnabled: boolean;
   doodleEnabled: boolean;
-  gachaEnabled: boolean;
   galleryEnabled: boolean;
   clipsEnabled: boolean;
   personaEnabled: boolean;
@@ -310,7 +335,6 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   recapEnabled: true,
   cardEnabled: true,
   doodleEnabled: true,
-  gachaEnabled: true,
   galleryEnabled: true,
   clipsEnabled: true,
   personaEnabled: true,

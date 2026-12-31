@@ -307,9 +307,9 @@ export default function AdminOverviewPage() {
                   </span>
                 )}
                 <Sparkles className="h-7 w-7 text-pink-500" />
-                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Fun CMS (คลิป/ภาพ/กาชา)</h2>
+                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Fun CMS (คลิป/ภาพ/วาดรูป)</h2>
                 <p className="mt-1 text-xs text-meekor-ink/70">
-                  อนุมัติคลิปและรูปที่ชาวแชทส่งมา จัดการตู้กาชา และกระดานวาดรูป
+                  อนุมัติคลิปและรูปที่ชาวแชทส่งมา และจัดการกระดานวาดรูป
                 </p>
               </Link>
 
@@ -390,7 +390,6 @@ export default function AdminOverviewPage() {
                     ['recapEnabled', 'เปิดเมนู Relationship'],
                     ['cardEnabled', 'เปิดเมนู Souvenir Card'],
                     ['doodleEnabled', 'เปิดเมนู กระดานวาดรูป'],
-                    ['gachaEnabled', 'เปิดเมนู ตู้กาชาเซียมซี'],
                     ['galleryEnabled', 'เปิดเมนู แกลเลอรีมีม'],
                     ['clipsEnabled', 'เปิดเมนู คลิปแห่งปี (TikTok)'],
                     ['personaEnabled', 'เปิดเมนู ทายสายชาวแชท 🎭'],
@@ -575,7 +574,7 @@ export default function AdminOverviewPage() {
                     <p className="text-xs text-meekor-ink/75">
                       ใช้เคลียร์ชื่อ Display ที่ลองเทส (`Flook`, บอท ฯลฯ) และรีเซ็ตยอดหัวใจภาพ/คลิปเป็น 0 ก่อนเริ่มไลฟ์ —{' '}
                       <strong>
-                        ไม่ลบชุดคำถาม Quiz, ข้อมูล Relationship, รูปแกลเลอรี, คลิป TikTok, คำทำนายกาชา และการตั้งค่า
+                        ไม่ลบชุดคำถาม Quiz, ข้อมูล Relationship, รูปแกลเลอรี, คลิป TikTok และการตั้งค่า
                       </strong>
                     </p>
 

@@ -150,7 +150,7 @@ export default function HomePage() {
     }
   ].filter((item) => item.enabled);
 
-  // Zone 2: มุมความทรงจำ & โหวตแห่งปี 2026 (Relationship, การ์ดที่ระลึก, แกลเลอรี, คลิป, กาชา)
+  // Zone 2: มุมความทรงจำ & โหวตแห่งปี 2026 (Relationship, การ์ดที่ระลึก, แกลเลอรี, คลิป, ทายสายชาวแชท)
   const memoryActivities = [
     {
       href: '/relationship',
@@ -187,15 +187,6 @@ export default function HomePage() {
       icon: Clapperboard,
       badge: 'Top Clips',
       accent: 'from-fuchsia-400 to-rose-400'
-    },
-    {
-      href: '/gacha',
-      enabled: settings.gachaEnabled ?? true,
-      title: 'ตู้กาชาเซียมซีปีใหม่ 🔮',
-      desc: 'เขย่าสุ่มดวงปีใหม่ ลุ้นรับระดับ SSR และ Secret ทองคำ 3%!',
-      icon: Sparkles,
-      badge: 'Gacha 2027',
-      accent: 'from-purple-400 to-fuchsia-400'
     },
     {
       href: '/persona',

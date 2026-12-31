@@ -71,7 +71,6 @@ function downloadCsv(filename: string, headers: string[], rows: Array<Array<stri
 }
 
 const LOG_BADGE: Record<ActivityLogType, { label: string; cls: string }> = {
-  GACHA: { label: '🔮 กาชา', cls: 'bg-purple-100 text-purple-700 border-purple-200' },
   CARD_SECRET: { label: '💎 การ์ด SECRET', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
   CLIP_SUBMIT: { label: '🎬 ส่งคลิป', cls: 'bg-pink-100 text-pink-700 border-pink-200' },
   PHOTO_SUBMIT: { label: '📸 ส่งภาพ', cls: 'bg-sky-100 text-sky-700 border-sky-200' },
@@ -690,7 +689,6 @@ export default function AdminHistoryPage() {
                   ['ALL', 'ทั้งหมด'],
                   ['PERSONA', '🎭 สายชาวแชท'],
                   ['COUPLE_WISH', '💕 อวยพรคู่รัก'],
-                  ['GACHA', '🔮 กาชา'],
                   ['CARD_SECRET', '💎 การ์ด SECRET'],
                   ['CLIP_SUBMIT', '🎬 ส่งคลิป'],
                   ['PHOTO_SUBMIT', '📸 ส่งภาพ'],

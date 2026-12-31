@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="62%">
+      <stop offset="0%" stop-color="#FFFDF5"/>
+      <stop offset="55%" stop-color="#FFE8F1"/>
+      <stop offset="100%" stop-color="#FBCFE8"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="48%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="pink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F9A8D4"/>
+      <stop offset="100%" stop-color="#EC4899"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="40" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="106" fill="#FFFFFF" fill-opacity="0.58" stroke="#F9A8D4" stroke-width="5" stroke-dasharray="10 6"/>
+  <circle cx="128" cy="128" r="92" fill="url(#bg)" stroke="#FDE047" stroke-width="4"/>
+  <!-- Confetti & Sparkles -->
+  <circle cx="62" cy="70" r="5" fill="#F472B6"/>
+  <circle cx="196" cy="76" r="5" fill="#FBBF24"/>
+  <circle cx="56" cy="168" r="4" fill="#A78BFA"/>
+  <circle cx="202" cy="162" r="4" fill="#F472B6"/>
+  <path d="M74 52 L77 60 L85 63 L77 66 L74 74 L71 66 L63 63 L71 60 Z" fill="#FBBF24"/>
+  <path d="M188 106 L191 112 L197 115 L191 118 L188 124 L185 118 L179 115 L185 112 Z" fill="#F472B6"/>
+  <!-- Trophy Handles -->
+  <path d="M88 86 C64 86, 62 126, 90 132" fill="none" stroke="url(#gold)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M168 86 C192 86, 194 126, 166 132" fill="none" stroke="url(#gold)" stroke-width="11" stroke-linecap="round"/>
+  <!-- Trophy Cup -->
+  <path d="M84 74 H172 L164 132 C161 154, 146 164, 128 164 C110 164, 95 154, 92 132 Z" fill="url(#gold)" stroke="#D97706" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Highlight -->
+  <path d="M98 86 H112 L109 130 C108 140, 104 146, 100 148" fill="none" stroke="#FFFBEB" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
+  <!-- Cute Heart Emblem on Trophy -->
+  <path d="M128 134 C128 134, 110 122, 110 110 C110 103, 116 99, 122 102 C125 103.5, 127 106, 128 108 C129 106, 131 103.5, 134 102 C140 99, 146 103, 146 110 C146 122, 128 134, 128 134 Z" fill="url(#pink)" stroke="#FFFFFF" stroke-width="3"/>
+  <!-- Stem & Base -->
+  <rect x="118" y="162" width="20" height="22" rx="4" fill="url(#gold)" stroke="#D97706" stroke-width="3.5"/>
+  <rect x="92" y="182" width="72" height="16" rx="8" fill="url(#pink)" stroke="#BE185D" stroke-width="3.5"/>
+  <rect x="82" y="196" width="92" height="14" rx="7" fill="url(#gold)" stroke="#D97706" stroke-width="3.5"/>
+  <!-- Mini Crown on Top -->
+  <path d="M104 66 L112 46 L128 58 L144 46 L152 66 Z" fill="url(#gold)" stroke="#D97706" stroke-width="3.5" stroke-linejoin="round"/>
+  <circle cx="112" cy="44" r="4" fill="#F472B6"/>
+  <circle cx="128" cy="52" r="4.5" fill="#F472B6"/>
+  <circle cx="144" cy="44" r="4" fill="#F472B6"/>
+</svg>

@@ -21,8 +21,6 @@ import {
 import type {
   ClipItem,
   DoodleItem,
-  GachaFortune,
-  GachaRarity,
   GalleryPhoto,
   ModerationStatus
 } from '@meekor/shared';
@@ -135,7 +133,7 @@ export default function AdminFunPage() {
   const { guest, adminToken, socket } = useApp();
 
   // Tabs & Pagination / Search state
-  const [activeTab, setActiveTab] = useState<'clips' | 'gallery' | 'doodles' | 'gacha'>('clips');
+  const [activeTab, setActiveTab] = useState<'clips' | 'gallery' | 'doodles'>('clips');
   const [clipSearch, setClipSearch] = useState('');
   const [clipStatusFilter, setClipStatusFilter] = useState<'ALL' | ModerationStatus>('ALL');
   const [clipPage, setClipPage] = useState(1);
@@ -146,14 +144,6 @@ export default function AdminFunPage() {
 
   const [doodleSearch, setDoodleSearch] = useState('');
   const [doodlePage, setDoodlePage] = useState(1);
-
-  const [fortunePage, setFortunePage] = useState(1);
-
-  // Gacha
-  const [fortunes, setFortunes] = useState<GachaFortune[]>([]);
-  const [fRarity, setFRarity] = useState<GachaRarity>('NORMAL');
-  const [fTitle, setFTitle] = useState('');
-  const [fMsg, setFMsg] = useState('');
 
   // Gallery
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
@@ -174,13 +164,11 @@ export default function AdminFunPage() {
 
   const loadAll = useCallback(async () => {
     if (!adminToken) return;
-    const [f, p, d, c] = await Promise.all([
-      apiFetch<GachaFortune[]>('/api/gacha/fortunes'),
+    const [p, d, c] = await Promise.all([
       apiFetch<GalleryPhoto[]>('/api/admin/gallery', { adminToken }),
       apiFetch<DoodleItem[]>('/api/doodles'),
       apiFetch<ClipItem[]>('/api/admin/clips', { adminToken })
     ]);
-    setFortunes(f);
     setPhotos(p);
     setDoodles(d);
     setClips(c);
@@ -203,25 +191,6 @@ export default function AdminFunPage() {
       socket.off('gallery:pending', onPending);
     };
   }, [socket, adminToken, loadAll]);
-
-  async function handleAddFortune(e: React.FormEvent) {
-    e.preventDefault();
-    if (!adminToken) return;
-    await apiFetch('/api/admin/gacha/fortunes', {
-      method: 'POST',
-      adminToken,
-      body: JSON.stringify({ rarity: fRarity, title: fTitle, message: fMsg })
-    });
-    setFTitle('');
-    setFMsg('');
-    await loadAll();
-  }
-
-  async function handleDeleteFortune(id: string) {
-    if (!adminToken) return;
-    await apiFetch(`/api/admin/gacha/fortunes/${id}`, { method: 'DELETE', adminToken });
-    await loadAll();
-  }
 
   async function handleUploadGalleryPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -366,7 +335,7 @@ export default function AdminFunPage() {
               🎉 Fun & Interactive CMS
             </h1>
             <p className="text-xs text-meekor-ink/60">
-              อนุมัติคลิป/รูปที่ชาวแชทส่งมา, อัปโหลดตรงจาก Admin, จัดการตู้กาชา และกระดานวาดรูป
+              อนุมัติคลิป/รูปที่ชาวแชทส่งมา, อัปโหลดตรงจาก Admin และจัดการกระดานวาดรูป
             </p>
           </div>
         </div>
@@ -420,19 +389,6 @@ export default function AdminFunPage() {
           >
             <Palette className="h-3.5 w-3.5" />
             <span>กระดานวาดรูป ({doodles.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('gacha')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-              activeTab === 'gacha'
-                ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
-                : 'text-meekor-ink/75 hover:bg-pink-50 hover:text-pink-700'
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>ตู้กาชาเซียมซี ({fortunes.length})</span>
           </button>
         </div>
 
@@ -845,95 +801,7 @@ export default function AdminFunPage() {
           );
         })()}
 
-        {/* 3. Lucky Gacha Fortunes */}
-        {activeTab === 'gacha' && (() => {
-          const FORTUNES_PER_PAGE = 15;
-          const totalPages = Math.max(1, Math.ceil(fortunes.length / FORTUNES_PER_PAGE));
-          const safePage = Math.min(fortunePage, totalPages);
-          const visibleFortunes = fortunes.slice(
-            (safePage - 1) * FORTUNES_PER_PAGE,
-            safePage * FORTUNES_PER_PAGE
-          );
-
-          return (
-        <section className="glass-card neon-border rounded-3xl p-6 space-y-4">
-          <h2 className="flex items-center gap-2 text-base font-bold text-pink-700">
-            <Sparkles className="h-5 w-5 text-purple-500" /> คำทำนายในตู้กาชาเซียมซี ({fortunes.length})
-          </h2>
-          <form onSubmit={handleAddFortune} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <select
-                value={fRarity}
-                onChange={(e) => setFRarity(e.target.value as GachaRarity)}
-                className="rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
-              >
-                <option value="NORMAL">NORMAL (55%)</option>
-                <option value="RARE">RARE (30%)</option>
-                <option value="SSR">SSR (12%)</option>
-                <option value="SECRET">SECRET (3%)</option>
-              </select>
-              <input
-                type="text"
-                value={fTitle}
-                onChange={(e) => setFTitle(e.target.value)}
-                placeholder="ชื่อฉายา เช่น ชาวแชทดวงเฮง 🍀"
-                className="sm:col-span-2 rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
-                required
-              />
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={fMsg}
-                onChange={(e) => setFMsg(e.target.value)}
-                placeholder="คำทำนาย / คำอวยพร..."
-                className="flex-1 rounded-xl border border-pink-200 bg-white px-4 py-2.5 text-sm text-meekor-ink"
-                required
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded-xl bg-pink-500 px-4 py-2.5 text-xs font-semibold text-white"
-              >
-                <Plus className="h-4 w-4" /> เพิ่ม
-              </button>
-            </div>
-          </form>
-
-          <div className="space-y-2">
-            {visibleFortunes.map((f) => (
-              <div
-                key={f.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-pink-100 bg-white px-4 py-2.5"
-              >
-                <div>
-                  <span className="mr-2 rounded-full bg-pink-100 px-2 py-0.5 text-[10px] font-black text-pink-700">
-                    {f.rarity}
-                  </span>
-                  <span className="text-sm font-bold text-meekor-ink">{f.title}</span>
-                  <p className="text-xs text-meekor-ink/70">{f.message}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteFortune(f.id)}
-                  className="rounded-lg bg-rose-50 p-1.5 text-rose-500"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <PaginationBar
-            totalItems={fortunes.length}
-            page={safePage}
-            perPage={FORTUNES_PER_PAGE}
-            onChange={setFortunePage}
-          />
-        </section>
-          );
-        })()}
-
-        {/* 4. Doodle Moderation */}
+        {/* 3. Doodle Moderation */}
         {activeTab === 'doodles' && (() => {
           const DOODLES_PER_PAGE = 16;
           const q = doodleSearch.trim().toLowerCase();

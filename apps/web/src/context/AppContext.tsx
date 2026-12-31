@@ -1,13 +1,19 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { io, type Socket } from 'socket.io-client';
 import {
   DEFAULT_SITE_SETTINGS,
+  type AchievementId,
+  type AchievementsResponse,
   type GuestProfile,
   type SiteSettings
 } from '@meekor/shared';
 import { apiFetch, SOCKET_URL } from '@/lib/api';
+import { ACHIEVEMENT_BY_ID, TIER_META } from '@/lib/achievementData';
+import { AchievementBookModal } from '@/components/AchievementBookModal';
+import { playVictory } from '@/lib/sfx';
 
 interface FloatingReaction {
   id: string;
@@ -18,7 +24,7 @@ interface FloatingReaction {
 interface JackpotToast {
   id: string;
   authorName: string;
-  source: 'card' | 'gacha';
+  source: 'card';
   title: string;
 }
 
@@ -31,6 +37,11 @@ interface AppContextValue {
   onlineUsers: number;
   socket: Socket | null;
   reactions: FloatingReaction[];
+  achievements: AchievementsResponse | null;
+  achievementModalOpen: boolean;
+  openAchievementModal: () => void;
+  closeAchievementModal: () => void;
+  refreshAchievements: () => Promise<void>;
   setGuestName: (displayName: string) => Promise<GuestProfile>;
   logoutGuest: () => void;
   loginAdmin: (passcode: string) => Promise<void>;
@@ -46,6 +57,7 @@ const ADMIN_STORAGE_KEY = 'meekor_admin_token';
 const ADMIN_ROLE_STORAGE_KEY = 'meekor_admin_role';
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [guest, setGuest] = useState<GuestProfile | null>(null);
   const [guestHydrated, setGuestHydrated] = useState(false);
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -55,6 +67,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [jackpot, setJackpot] = useState<JackpotToast | null>(null);
+  const [achievements, setAchievements] = useState<AchievementsResponse | null>(null);
+  const [achievementModalOpen, setAchievementModalOpen] = useState(false);
+  const [achievementToast, setAchievementToast] = useState<AchievementId | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     try {
@@ -130,9 +146,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshAchievements = useCallback(async () => {
+    try {
+      const data = await apiFetch<AchievementsResponse>('/api/achievements', {
+        guestToken: guest?.sessionToken
+      });
+      setAchievements(data);
+
+      if (guest?.id) {
+        const storageKey = `meekor_seen_achievements_v1_${guest.id}`;
+        const unlockedIds = data.items.filter((i) => i.unlocked).map((i) => i.id);
+        try {
+          const raw = localStorage.getItem(storageKey);
+          if (!raw) {
+            // First load for this guest: seed seen list silently without spamming toasts
+            localStorage.setItem(storageKey, JSON.stringify(unlockedIds));
+          } else {
+            const seen = new Set<string>(JSON.parse(raw) as string[]);
+            const newlyUnlocked = unlockedIds.filter((id) => !seen.has(id));
+            if (newlyUnlocked.length > 0) {
+              localStorage.setItem(storageKey, JSON.stringify(unlockedIds));
+              const latest = newlyUnlocked[newlyUnlocked.length - 1];
+              setAchievementToast(latest);
+              playVictory();
+              if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+              toastTimerRef.current = setTimeout(() => {
+                setAchievementToast(null);
+              }, 5200);
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [guest?.id, guest?.sessionToken]);
+
+  const openAchievementModal = useCallback(() => {
+    setAchievementModalOpen(true);
+    refreshAchievements().catch(() => {});
+  }, [refreshAchievements]);
+
+  const closeAchievementModal = useCallback(() => {
+    setAchievementModalOpen(false);
+  }, []);
+
   useEffect(() => {
     refreshSettings();
   }, [refreshSettings]);
+
+  useEffect(() => {
+    if (!guestHydrated) return;
+    // Skip achievement polling on OBS stage overlays
+    if (pathname?.startsWith('/stage')) return;
+    refreshAchievements().catch(() => {});
+  }, [guestHydrated, guest?.id, pathname, refreshAchievements]);
 
   useEffect(() => {
     const savedGuest = (() => {
@@ -187,7 +257,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     s.on(
       'jackpot:announce',
-      (payload: { authorName: string; source: 'card' | 'gacha'; title: string; ts: number }) => {
+      (payload: { authorName: string; source: 'card'; title: string; ts: number }) => {
         const id = `${payload.ts}-${Math.random().toString(36).slice(2, 6)}`;
         setJackpot({ id, authorName: payload.authorName, source: payload.source, title: payload.title });
         setTimeout(() => {
@@ -279,6 +349,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         onlineUsers,
         socket,
         reactions,
+        achievements,
+        achievementModalOpen,
+        openAchievementModal,
+        closeAchievementModal,
+        refreshAchievements,
         setGuestName,
         logoutGuest,
         loginAdmin,
@@ -288,6 +363,53 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      {/* Achievement Book Modal */}
+      <AchievementBookModal
+        open={achievementModalOpen}
+        onClose={closeAchievementModal}
+        data={achievements}
+        guestName={guest?.displayName}
+        onRefresh={refreshAchievements}
+      />
+
+      {/* Live Trophy Unlock Toast */}
+      {achievementToast && ACHIEVEMENT_BY_ID[achievementToast] && (
+        <div className="fixed left-1/2 top-16 z-50 w-[92%] max-w-md -translate-x-1/2">
+          <button
+            type="button"
+            onClick={() => {
+              setAchievementToast(null);
+              openAchievementModal();
+            }}
+            className="animate-card-reveal flex w-full items-center gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-white via-amber-50/95 to-pink-50/95 p-3 text-left shadow-neon-pink transition hover:scale-[1.01]"
+          >
+            <img
+              src={ACHIEVEMENT_BY_ID[achievementToast].image}
+              alt={ACHIEVEMENT_BY_ID[achievementToast].title}
+              className="h-12 w-12 shrink-0 rounded-xl border border-amber-200 object-cover shadow-sm"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-700">
+                  🏆 ปลดล็อกความสำเร็จ!
+                </span>
+                <span
+                  className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${
+                    TIER_META[ACHIEVEMENT_BY_ID[achievementToast].tier].badgeCls
+                  }`}
+                >
+                  {TIER_META[ACHIEVEMENT_BY_ID[achievementToast].tier].label}
+                </span>
+              </div>
+              <p className="truncate text-sm font-extrabold text-pink-700">
+                {ACHIEVEMENT_BY_ID[achievementToast].emoji}{' '}
+                {ACHIEVEMENT_BY_ID[achievementToast].title}
+              </p>
+              <p className="text-[11px] text-meekor-ink/65">แตะเพื่อเปิดสมุดสะสมความสำเร็จ</p>
+            </div>
+          </button>
+        </div>
+      )}
       {/* Global SECRET Jackpot Announcement Banner */}
       {jackpot && (
         <div className="pointer-events-none fixed left-1/2 top-16 z-50 w-[92%] max-w-xl -translate-x-1/2">

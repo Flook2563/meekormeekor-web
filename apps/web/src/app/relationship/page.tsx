@@ -251,6 +251,7 @@ export default function RelationshipPage() {
         try {
           const res = await apiFetch<{ shipHeartCount: number }>('/api/relationship/heart', {
             method: 'POST',
+            guestToken: guest?.sessionToken,
             body: JSON.stringify({ count })
           });
           setShipHeartCount((prev) => Math.max(prev, res.shipHeartCount));

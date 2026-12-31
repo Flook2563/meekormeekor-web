@@ -4,13 +4,14 @@ import path from 'node:path';
 import { getPrisma, initPrisma, isPostgresActive } from './db.js';
 import {
   DEFAULT_SITE_SETTINGS,
+  type AchievementId,
+  type AchievementProgressItem,
+  type AchievementsResponse,
   type ActivityLogEntry,
   type ActivityLogType,
   type ClipItem,
   type CoupleWish,
   type DoodleItem,
-  type GachaFortune,
-  type GachaRarity,
   type GalleryPhoto,
   type GuestProfile,
   type ModerationStatus,
@@ -36,7 +37,6 @@ interface PersistedData {
   shipHeartCount: number;
   coupleWishes: CoupleWish[];
   doodles: DoodleItem[];
-  gachaFortunes: GachaFortune[];
   galleryPhotos: GalleryPhoto[];
   clips: ClipItem[];
   siteSettings: SiteSettings;
@@ -47,6 +47,7 @@ interface PersistedData {
   quizHistory: QuizHistoryRun[];
   activityLogs: ActivityLogEntry[];
   personaResults: Record<string, string>;
+  guestExtras: Record<string, { shipHeartsSent?: number; cardCreated?: boolean; cardSecret?: boolean }>;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -238,44 +239,6 @@ function createSeedData(): PersistedData {
     doodles: [],
     shipHeartCount: 0,
     coupleWishes: [],
-    gachaFortunes: [
-      {
-        id: 'gf-1',
-        rarity: 'NORMAL',
-        title: 'ชาวแชทสายชิล 🐻',
-        message: 'ปีหน้าจะมีแต่เรื่องสบายใจ นอนอิ่ม กินอร่อย ดูไลฟ์พี่ไมเนอร์เพลินๆ ทุกคืน!'
-      },
-      {
-        id: 'gf-2',
-        rarity: 'NORMAL',
-        title: 'ชาวแชทสายปั่น 💬',
-        message: 'แชทไว มือไว พิมพ์อะไรพี่ไมเนอร์ก็อ่านทัน ปีหน้ามุกตลกเข้าเป้าทุกดอก!'
-      },
-      {
-        id: 'gf-3',
-        rarity: 'RARE',
-        title: 'ชาวแชทดวงเฮง 🍀',
-        message: 'ดวงการเงินพุ่งแรง! กดสุ่มกาชาเกมไหนก็ออกตัวหน้าตู้แบบไม่หลุดเรท!'
-      },
-      {
-        id: 'gf-4',
-        rarity: 'RARE',
-        title: 'ขวัญใจดิสคอร์ด ✨',
-        message: 'ปีหน้าจะมีแต่คนน่ารักเข้ามาในชีวิต เจอแต่เพื่อนดีๆ พลังบวกเต็มเปี่ยม!'
-      },
-      {
-        id: 'gf-5',
-        rarity: 'SSR',
-        title: 'SSR มหาเศรษฐี 2027 💎',
-        message: 'ปังทั้งการงาน การเรียน ความรัก! ทำอะไรก็สำเร็จราบรื่นแบบติดบัฟ x10!'
-      },
-      {
-        id: 'gf-6',
-        rarity: 'SECRET',
-        title: 'SECRET แชททองคำ VIP 👑',
-        message: 'แจ็คพอตแตก (โอกาสแค่ 3%)!! คุณคือผู้ถูกเลือกแห่งปี 2027 แคปจอไปอวดในแชทเลย!'
-      }
-    ],
     galleryPhotos: [
       {
         id: 'gal-1',
@@ -291,7 +254,8 @@ function createSeedData(): PersistedData {
     quizFinalResults: {},
     quizHistory: [],
     activityLogs: [],
-    personaResults: {}
+    personaResults: {},
+    guestExtras: {}
   };
 }
 
@@ -352,14 +316,14 @@ export class AppStore {
           shipHeartCount: typeof parsed.shipHeartCount === 'number' ? parsed.shipHeartCount : 0,
           coupleWishes: parsed.coupleWishes ?? [],
           doodles: parsed.doodles ?? seed.doodles,
-          gachaFortunes: parsed.gachaFortunes ?? seed.gachaFortunes,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
           quizFinalResults: parsed.quizFinalResults ?? {},
           quizHistory: parsed.quizHistory ?? [],
           activityLogs: parsed.activityLogs ?? [],
-          personaResults: parsed.personaResults ?? {}
+          personaResults: parsed.personaResults ?? {},
+          guestExtras: parsed.guestExtras ?? {}
         };
         this.rebuildGuestIndexes();
         console.log('🐘 [PostgreSQL] Hydrated state from database');
@@ -402,14 +366,14 @@ export class AppStore {
           shipHeartCount: typeof parsed.shipHeartCount === 'number' ? parsed.shipHeartCount : 0,
           coupleWishes: parsed.coupleWishes ?? [],
           doodles: parsed.doodles ?? seed.doodles,
-          gachaFortunes: parsed.gachaFortunes ?? seed.gachaFortunes,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
           quizFinalResults: parsed.quizFinalResults ?? {},
           quizHistory: parsed.quizHistory ?? [],
           activityLogs: parsed.activityLogs ?? [],
-          personaResults: parsed.personaResults ?? {}
+          personaResults: parsed.personaResults ?? {},
+          guestExtras: parsed.guestExtras ?? {}
         };
       }
     } catch (err) {
@@ -1002,49 +966,6 @@ export class AppStore {
     this.scheduleSave();
   }
 
-  // ---- Lucky Gacha Fortunes ----
-  listGachaFortunes(): GachaFortune[] {
-    return this.data.gachaFortunes;
-  }
-
-  addGachaFortune(input: { rarity: GachaRarity; title: string; message: string }): GachaFortune {
-    const item: GachaFortune = {
-      id: crypto.randomUUID(),
-      rarity: input.rarity,
-      title: input.title,
-      message: input.message
-    };
-    this.data.gachaFortunes.push(item);
-    this.scheduleSave();
-    return item;
-  }
-
-  deleteGachaFortune(id: string): boolean {
-    const idx = this.data.gachaFortunes.findIndex((f) => f.id === id);
-    if (idx === -1) return false;
-    this.data.gachaFortunes.splice(idx, 1);
-    this.scheduleSave();
-    return true;
-  }
-
-  drawGachaFortune(): GachaFortune {
-    const pool = this.data.gachaFortunes;
-    if (pool.length === 0) {
-      return {
-        id: 'fallback',
-        rarity: 'NORMAL',
-        title: 'ชาวแชทโชคดี 🐻',
-        message: 'ขอให้ปีใหม่นี้เต็มไปด้วยความสุขนะ!'
-      };
-    }
-    const roll = Math.random() * 100;
-    const targetRarity: GachaRarity =
-      roll < 3 ? 'SECRET' : roll < 15 ? 'SSR' : roll < 45 ? 'RARE' : 'NORMAL';
-    const matching = pool.filter((f) => f.rarity === targetRarity);
-    const candidates = matching.length > 0 ? matching : pool;
-    return candidates[Math.floor(Math.random() * candidates.length)];
-  }
-
   // ---- Memory & Meme Gallery ----
   listGalleryPhotos(includeAll = false, viewerGuestId?: string): GalleryPhoto[] {
     const items = includeAll
@@ -1263,6 +1184,221 @@ export class AppStore {
     };
   }
 
+  // ---- Achievements (16 badges across all activities) ----
+  recordGuestShipHearts(guestId: string, count = 1): void {
+    const safe = Math.max(1, Math.min(50, Math.floor(count)));
+    const cur = this.data.guestExtras[guestId] ?? {};
+    cur.shipHeartsSent = (cur.shipHeartsSent ?? 0) + safe;
+    this.data.guestExtras[guestId] = cur;
+    this.scheduleSave();
+  }
+
+  recordGuestCardCreated(guestId: string): void {
+    const cur = this.data.guestExtras[guestId] ?? {};
+    if (!cur.cardCreated) {
+      cur.cardCreated = true;
+      this.data.guestExtras[guestId] = cur;
+      this.scheduleSave();
+    }
+  }
+
+  recordGuestCardSecret(guestId: string): void {
+    const cur = this.data.guestExtras[guestId] ?? {};
+    if (!cur.cardSecret || !cur.cardCreated) {
+      cur.cardCreated = true;
+      cur.cardSecret = true;
+      this.data.guestExtras[guestId] = cur;
+      this.scheduleSave();
+    }
+  }
+
+  getGuestAchievements(viewerGuestId?: string): AchievementsResponse {
+    const activeGuests = this.data.guests.filter((g) => !g.isBanned);
+    const totalGuests = Math.max(1, activeGuests.length);
+    const nameToIds = new Map<string, string[]>();
+    for (const g of activeGuests) {
+      const key = g.displayName.trim().toLowerCase();
+      const arr = nameToIds.get(key) ?? [];
+      arr.push(g.id);
+      nameToIds.set(key, arr);
+    }
+
+    // Pre-aggregate per guestId in O(N)
+    const wallCount = new Map<string, number>();
+    const wallMaxLikes = new Map<string, number>();
+    const likesGiven = new Map<string, number>();
+    for (const m of this.data.wallMessages) {
+      wallCount.set(m.guestId, (wallCount.get(m.guestId) ?? 0) + 1);
+      const likes = m.likesCount ?? 0;
+      if (likes > (wallMaxLikes.get(m.guestId) ?? 0)) {
+        wallMaxLikes.set(m.guestId, likes);
+      }
+      for (const likerId of m.likedBy ?? []) {
+        likesGiven.set(likerId, (likesGiven.get(likerId) ?? 0) + 1);
+      }
+    }
+
+    const doodleCount = new Map<string, number>();
+    for (const d of this.data.doodles) {
+      doodleCount.set(d.guestId, (doodleCount.get(d.guestId) ?? 0) + 1);
+    }
+
+    const coupleWishCount = new Map<string, number>();
+    for (const w of this.data.coupleWishes) {
+      coupleWishCount.set(w.guestId, (coupleWishCount.get(w.guestId) ?? 0) + 1);
+    }
+
+    const qaCount = new Map<string, number>();
+    for (const r of this.data.qaResponses) {
+      qaCount.set(r.guestId, (qaCount.get(r.guestId) ?? 0) + 1);
+    }
+
+    const approvedMediaCount = new Map<string, number>();
+    const mediaMaxLikes = new Map<string, number>();
+    for (const p of this.data.galleryPhotos) {
+      for (const likerId of p.likedBy ?? []) {
+        likesGiven.set(likerId, (likesGiven.get(likerId) ?? 0) + 1);
+      }
+      if ((p.status ?? 'APPROVED') !== 'APPROVED' || !p.uploadedBy) continue;
+      const ids = nameToIds.get(p.uploadedBy.trim().toLowerCase()) ?? [];
+      for (const gid of ids) {
+        approvedMediaCount.set(gid, (approvedMediaCount.get(gid) ?? 0) + 1);
+        if (p.likesCount > (mediaMaxLikes.get(gid) ?? 0)) {
+          mediaMaxLikes.set(gid, p.likesCount);
+        }
+      }
+    }
+    for (const c of this.data.clips) {
+      for (const likerId of c.likedBy ?? []) {
+        likesGiven.set(likerId, (likesGiven.get(likerId) ?? 0) + 1);
+      }
+      if ((c.status ?? 'APPROVED') !== 'APPROVED' || !c.uploadedBy) continue;
+      const ids = nameToIds.get(c.uploadedBy.trim().toLowerCase()) ?? [];
+      for (const gid of ids) {
+        approvedMediaCount.set(gid, (approvedMediaCount.get(gid) ?? 0) + 1);
+        if (c.likesCount > (mediaMaxLikes.get(gid) ?? 0)) {
+          mediaMaxLikes.set(gid, c.likesCount);
+        }
+      }
+    }
+
+    const quizPlayed = new Set<string>();
+    const quizTop3 = new Set<string>();
+    for (const run of this.data.quizHistory) {
+      for (const r of run.rankings) {
+        quizPlayed.add(r.guestId);
+        if (r.rank <= 3) quizTop3.add(r.guestId);
+      }
+    }
+    for (const qRes of Object.values(this.data.quizFinalResults)) {
+      for (const [gid, r] of Object.entries(qRes)) {
+        quizPlayed.add(gid);
+        if (r.rank <= 3) quizTop3.add(gid);
+      }
+    }
+
+    const secretFromLogs = new Set<string>();
+    for (const log of this.data.activityLogs) {
+      if (log.type === 'CARD_SECRET') {
+        const ids = nameToIds.get(log.actorName.trim().toLowerCase()) ?? [];
+        for (const gid of ids) secretFromLogs.add(gid);
+      }
+    }
+
+    const evalGuest = (gid: string): Record<AchievementId, { progress: number; target: number; unlocked: boolean }> => {
+      const extras = this.data.guestExtras[gid] ?? {};
+      const hasSecret = Boolean(extras.cardSecret || secretFromLogs.has(gid));
+      const hasCard = Boolean(extras.cardCreated || hasSecret);
+      const wCnt = wallCount.get(gid) ?? 0;
+      const dCnt = doodleCount.get(gid) ?? 0;
+      const hasPersona = Boolean(this.data.personaResults[gid]);
+      const lGiven = likesGiven.get(gid) ?? 0;
+      const cwCnt = coupleWishCount.get(gid) ?? 0;
+      const qCnt = qaCount.get(gid) ?? 0;
+      const mCnt = approvedMediaCount.get(gid) ?? 0;
+      const shipHearts = extras.shipHeartsSent ?? 0;
+      const playedQuiz = quizPlayed.has(gid) ? 1 : 0;
+      const wLikes = wallMaxLikes.get(gid) ?? 0;
+      const mLikes = mediaMaxLikes.get(gid) ?? 0;
+      const top3 = quizTop3.has(gid) ? 1 : 0;
+
+      const base: Omit<Record<AchievementId, { progress: number; target: number; unlocked: boolean }>, 'legend_2026'> = {
+        first_wall: { progress: Math.min(1, wCnt), target: 1, unlocked: wCnt >= 1 },
+        first_doodle: { progress: Math.min(1, dCnt), target: 1, unlocked: dCnt >= 1 },
+        persona_done: { progress: hasPersona ? 1 : 0, target: 1, unlocked: hasPersona },
+        vip_card: { progress: hasCard ? 1 : 0, target: 1, unlocked: hasCard },
+        supporter_heart: { progress: Math.min(1, lGiven), target: 1, unlocked: lGiven >= 1 },
+        couple_wish: { progress: Math.min(1, cwCnt), target: 1, unlocked: cwCnt >= 1 },
+        qa_voice: { progress: Math.min(1, qCnt), target: 1, unlocked: qCnt >= 1 },
+        moment_keeper: { progress: Math.min(1, mCnt), target: 1, unlocked: mCnt >= 1 },
+        ship_captain: { progress: Math.min(50, shipHearts), target: 50, unlocked: shipHearts >= 50 },
+        quiz_challenger: { progress: playedQuiz, target: 1, unlocked: playedQuiz >= 1 },
+        wall_viral: { progress: Math.min(15, wLikes), target: 15, unlocked: wLikes >= 15 },
+        media_viral: { progress: Math.min(30, mLikes), target: 30, unlocked: mLikes >= 30 },
+        super_fan_liker: { progress: Math.min(10, lGiven), target: 10, unlocked: lGiven >= 10 },
+        quiz_podium: { progress: top3, target: 1, unlocked: top3 >= 1 },
+        card_secret: { progress: hasSecret ? 1 : 0, target: 1, unlocked: hasSecret }
+      };
+      const unlockedOthers = Object.values(base).filter((b) => b.unlocked).length;
+      return {
+        ...base,
+        legend_2026: { progress: Math.min(10, unlockedOthers), target: 10, unlocked: unlockedOthers >= 10 }
+      };
+    };
+
+    const ALL_IDS: AchievementId[] = [
+      'first_wall',
+      'first_doodle',
+      'persona_done',
+      'vip_card',
+      'supporter_heart',
+      'couple_wish',
+      'qa_voice',
+      'moment_keeper',
+      'ship_captain',
+      'quiz_challenger',
+      'wall_viral',
+      'media_viral',
+      'super_fan_liker',
+      'quiz_podium',
+      'card_secret',
+      'legend_2026'
+    ];
+
+    const globalUnlockedCounts: Record<AchievementId, number> = Object.fromEntries(
+      ALL_IDS.map((id) => [id, 0])
+    ) as Record<AchievementId, number>;
+
+    for (const g of activeGuests) {
+      const res = evalGuest(g.id);
+      for (const id of ALL_IDS) {
+        if (res[id].unlocked) globalUnlockedCounts[id] += 1;
+      }
+    }
+
+    const viewerRes = viewerGuestId ? evalGuest(viewerGuestId) : null;
+    const items: AchievementProgressItem[] = ALL_IDS.map((id) => {
+      const cnt = globalUnlockedCounts[id];
+      const pct = activeGuests.length > 0 ? Math.round((cnt / totalGuests) * 1000) / 10 : 0;
+      const v = viewerRes ? viewerRes[id] : { progress: 0, target: id === 'ship_captain' ? 50 : id === 'wall_viral' ? 15 : id === 'media_viral' ? 30 : id === 'super_fan_liker' || id === 'legend_2026' ? 10 : 1, unlocked: false };
+      return {
+        id,
+        unlocked: v.unlocked,
+        progress: v.progress,
+        target: v.target,
+        unlockedCount: cnt,
+        unlockedPercent: pct
+      };
+    });
+
+    return {
+      totalGuests: activeGuests.length,
+      unlockedCount: items.filter((i) => i.unlocked).length,
+      totalCount: ALL_IDS.length,
+      items
+    };
+  }
+
   // ---- Super Admin Cleanup Helpers ----
   clearGuestsAndQuizResults(): { removedGuests: number } {
     const removedGuests = this.data.guests.length;
@@ -1313,6 +1449,7 @@ export class AppStore {
     this.data.quizHistory = [];
     this.data.activityLogs = [];
     this.data.personaResults = {};
+    this.data.guestExtras = {};
     // Reset test vote counts on photos, clips & recap without deleting uploaded items
     for (const p of this.data.galleryPhotos) {
       p.likesCount = 0;

@@ -616,6 +616,12 @@ export default function SouvenirCardPage() {
                 ? ['#FB7185', '#C084FC', '#FDE68A', '#FFFFFF']
                 : ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A', '#FFFFFF']
       });
+      if (guest?.sessionToken) {
+        apiFetch('/api/achievements/card-created', {
+          method: 'POST',
+          guestToken: guest.sessionToken
+        }).catch(() => {});
+      }
       if (rarity === 'SECRET') {
         socket?.emit('jackpot:cardSecret');
         setTimeout(() => {

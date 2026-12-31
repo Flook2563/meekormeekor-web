@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="62%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="52%" stop-color="#FCE7F3"/>
+      <stop offset="100%" stop-color="#FBCFE8"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="rose" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F9A8D4"/>
+      <stop offset="100%" stop-color="#DB2777"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="40" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="106" fill="#FFFFFF" fill-opacity="0.6" stroke="#FBBF24" stroke-width="5" stroke-dasharray="10 6"/>
+  <circle cx="128" cy="128" r="92" fill="url(#bg)" stroke="#F472B6" stroke-width="4"/>
+  <!-- Laurel Wreath -->
+  <path d="M72 178 C48 150, 48 104, 72 78" fill="none" stroke="#FBBF24" stroke-width="7" stroke-linecap="round"/>
+  <path d="M184 178 C208 150, 208 104, 184 78" fill="none" stroke="#FBBF24" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="56" cy="128" rx="10" ry="6" transform="rotate(-25 56 128)" fill="#FDE047" stroke="#D97706" stroke-width="2"/>
+  <ellipse cx="62" cy="100" rx="10" ry="6" transform="rotate(-45 62 100)" fill="#FDE047" stroke="#D97706" stroke-width="2"/>
+  <ellipse cx="62" cy="156" rx="10" ry="6" transform="rotate(20 62 156)" fill="#FDE047" stroke="#D97706" stroke-width="2"/>
+  <ellipse cx="200" cy="128" rx="10" ry="6" transform="rotate(25 200 128)" fill="#FDE047" stroke="#D97706" stroke-width="2"/>
+  <ellipse cx="194" cy="100" rx="10" ry="6" transform="rotate(45 194 100)" fill="#FDE047" stroke="#D97706" stroke-width="2"/>
+  <ellipse cx="194" cy="156" rx="10" ry="6" transform="rotate(-20 194 156)" fill="#FDE047" stroke="#D97706" stroke-width="2"/>
+  <!-- Royal Crown -->
+  <path d="M76 154 L68 88 L104 114 L128 70 L152 114 L188 88 L180 154 Z" fill="url(#gold)" stroke="#B45309" stroke-width="4.5" stroke-linejoin="round"/>
+  <rect x="74" y="152" width="108" height="22" rx="9" fill="url(#rose)" stroke="#9D174D" stroke-width="4"/>
+  <!-- Crown Jewels -->
+  <circle cx="68" cy="84" r="7" fill="#F472B6" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="128" cy="64" r="9" fill="#38BDF8" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="188" cy="84" r="7" fill="#F472B6" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="128" cy="163" r="6" fill="#FEF08A"/>
+  <circle cx="100" cy="163" r="4.5" fill="#FFFFFF"/>
+  <circle cx="156" cy="163" r="4.5" fill="#FFFFFF"/>
+  <!-- Center Heart -->
+  <path d="M128 144 C128 144, 114 134, 114 124 C114 118, 119 115, 124 117 C126 118, 127.5 120, 128 122 C128.5 120, 130 118, 132 117 C137 115, 142 118, 142 124 C142 134, 128 144, 128 144 Z" fill="#FFFFFF" opacity="0.9"/>
+  <!-- Sparkles -->
+  <path d="M128 182 L132 191 L141 195 L132 199 L128 208 L124 199 L115 195 L124 191 Z" fill="#F472B6"/>
+</svg>

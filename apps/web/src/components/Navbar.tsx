@@ -19,7 +19,8 @@ import {
   ChevronDown,
   Volume2,
   VolumeX,
-  Smile
+  Smile,
+  Trophy
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { GuestNameModal } from '@/components/GuestNameModal';
@@ -36,7 +37,6 @@ const PRIMARY_NAV = [
 const MORE_NAV = [
   { href: '/persona', label: 'ทายสายชาวแชท 🎭', icon: Smile, settingKey: 'personaEnabled' as const },
   { href: '/card', label: 'การ์ดที่ระลึก', icon: CreditCard, settingKey: 'cardEnabled' as const },
-  { href: '/gacha', label: 'ตู้กาชาเซียมซี', icon: Sparkles, settingKey: 'gachaEnabled' as const },
   { href: '/gallery', label: 'แกลเลอรีมีม', icon: Camera, settingKey: 'galleryEnabled' as const },
   { href: '/clips', label: 'คลิปแห่งปี', icon: Clapperboard, settingKey: 'clipsEnabled' as const },
   { href: '/qa', label: 'Q&A & โหวต', icon: HelpCircle, settingKey: 'qaEnabled' as const }
@@ -48,7 +48,6 @@ const ALL_MOBILE_NAV = [
   { href: '/wall', label: 'Wall', icon: MessageCircleHeart, settingKey: 'wallEnabled' as const },
   { href: '/doodle', label: 'วาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const },
   { href: '/persona', label: 'ทายสายแชท', icon: Smile, settingKey: 'personaEnabled' as const },
-  { href: '/gacha', label: 'กาชา', icon: Sparkles, settingKey: 'gachaEnabled' as const },
   { href: '/gallery', label: 'แกลเลอรี', icon: Camera, settingKey: 'galleryEnabled' as const },
   { href: '/clips', label: 'คลิปแห่งปี', icon: Clapperboard, settingKey: 'clipsEnabled' as const },
   { href: '/qa', label: 'Q&A', icon: HelpCircle, settingKey: 'qaEnabled' as const },
@@ -58,7 +57,7 @@ const ALL_MOBILE_NAV = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const { guest, onlineUsers, settings } = useApp();
+  const { guest, onlineUsers, settings, achievements, openAchievementModal } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
@@ -170,6 +169,24 @@ export function Navbar() {
                       </Link>
                     );
                   })}
+                  <div className="my-1 border-t border-pink-100" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setMoreOpen(false);
+                      openAchievementModal();
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-50"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Trophy className="h-4 w-4 shrink-0 text-amber-500" />
+                      สมุดความสำเร็จ
+                    </span>
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      {achievements?.unlockedCount ?? 0}/{achievements?.totalCount ?? 16}
+                    </span>
+                  </button>
                 </div>
               )}
             </div>
@@ -196,6 +213,21 @@ export function Navbar() {
             <Users className="h-3.5 w-3.5" />
             <span>{onlineUsers.toLocaleString()}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              openAchievementModal();
+            }}
+            title="สมุดสะสมความสำเร็จ 2026"
+            className="flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-gradient-to-r from-amber-50 to-pink-50 px-2.5 py-1 text-xs font-bold text-amber-800 transition hover:border-amber-400 hover:brightness-95"
+          >
+            <Trophy className="h-3.5 w-3.5 text-amber-500" />
+            <span>
+              {achievements?.unlockedCount ?? 0}/{achievements?.totalCount ?? 16}
+            </span>
+          </button>
 
           {guest && (
             <Link

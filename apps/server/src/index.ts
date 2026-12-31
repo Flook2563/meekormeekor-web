@@ -195,6 +195,7 @@ io.on('connection', (socket) => {
 
   socket.on('jackpot:cardSecret', () => {
     if (!guest || guest.isBanned) return;
+    store.recordGuestCardSecret(guest.id);
     if (announcedCardSecrets.has(guest.id)) return;
     announcedCardSecrets.add(guest.id);
     store.addActivityLog({
@@ -789,9 +790,30 @@ app.post('/api/persona/submit', async (req, reply) => {
 
 app.post('/api/relationship/heart', async (req) => {
   const body = (req.body ?? {}) as { count?: number };
-  const shipHeartCount = store.addShipHearts(typeof body.count === 'number' ? body.count : 1);
+  const count = typeof body.count === 'number' ? body.count : 1;
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  if (guest && !guest.isBanned) {
+    store.recordGuestShipHearts(guest.id, count);
+  }
+  const shipHeartCount = store.addShipHearts(count);
   scheduleShipHeartBroadcast();
   return { shipHeartCount };
+});
+
+// ---- Achievements (16 badges across all activities) ----
+app.get('/api/achievements', async (req) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  return store.getGuestAchievements(guest?.id);
+});
+
+app.post('/api/achievements/card-created', async (req, reply) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  if (!guest) return reply.code(401).send({ error: 'Guest required' });
+  store.recordGuestCardCreated(guest.id);
+  return { ok: true };
 });
 
 const coupleWishSchema = z.object({
@@ -940,51 +962,6 @@ app.delete('/api/admin/doodles/:id', { preHandler: requireAdmin }, async (req, r
 app.delete('/api/admin/doodles', { preHandler: requireAdmin }, async () => {
   store.clearDoodles();
   io.emit('doodle:updated', []);
-  return { ok: true };
-});
-
-// ---- Lucky Gacha Fortunes ----
-app.get('/api/gacha/fortunes', async () => store.listGachaFortunes());
-
-app.post('/api/gacha/draw', async (req, reply) => {
-  const settings = store.getSettings();
-  if (!settings.gachaEnabled) return reply.code(403).send({ error: 'ตู้กาชาปิดชั่วคราว' });
-  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
-  const guest = store.getGuestByToken(token);
-  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนสุ่มกาชา' });
-  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
-  const drawn = store.drawGachaFortune();
-  store.addActivityLog({
-    type: 'GACHA',
-    actorName: guest.displayName,
-    summary: `สุ่มกาชาได้ [${drawn.rarity}] ${drawn.title}`,
-    meta: drawn.rarity
-  });
-  if (drawn.rarity === 'SECRET') {
-    io.emit('jackpot:announce', {
-      authorName: guest.displayName,
-      source: 'gacha',
-      title: drawn.title,
-      ts: Date.now()
-    });
-  }
-  return drawn;
-});
-
-app.post('/api/admin/gacha/fortunes', { preHandler: requireAdmin }, async (req, reply) => {
-  const schema = z.object({
-    rarity: z.enum(['NORMAL', 'RARE', 'SSR', 'SECRET']),
-    title: z.string().min(1).max(80),
-    message: z.string().min(1).max(240)
-  });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) return reply.code(400).send({ error: 'ข้อมูลคำทำนายไม่ถูกต้อง' });
-  return store.addGachaFortune(parsed.data);
-});
-
-app.delete('/api/admin/gacha/fortunes/:id', { preHandler: requireAdmin }, async (req, reply) => {
-  const { id } = req.params as { id: string };
-  if (!store.deleteGachaFortune(id)) return reply.code(404).send({ error: 'Fortune not found' });
   return { ok: true };
 });
 

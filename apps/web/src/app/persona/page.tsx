@@ -1,16 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Sparkles,
   Play,
   ArrowLeft,
   Download,
   RotateCcw,
-  BookOpen,
-  X,
-  Users,
-  BarChart3
+  Users
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
@@ -20,7 +17,6 @@ import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import {
   PERSONAS,
-  PERSONA_LIST,
   PERSONA_STAGES,
   calculatePersonaResult,
   type PersonaDef,
@@ -50,7 +46,6 @@ export default function ChatPersonaGamePage() {
     null
   );
   const [globalStats, setGlobalStats] = useState<PersonaStatsResponse | null>(null);
-  const [showAllModal, setShowAllModal] = useState(false);
   const [exporting, setExporting] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
@@ -149,15 +144,6 @@ export default function ChatPersonaGamePage() {
     }
   }
 
-  const rankedGlobalStats = useMemo(() => {
-    const total = globalStats?.totalPlayers ?? 0;
-    return PERSONA_LIST.map((p) => {
-      const count = globalStats?.counts?.[p.id] ?? 0;
-      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-      return { persona: p, count, pct };
-    }).sort((a, b) => b.count - a.count);
-  }, [globalStats]);
-
   if (settings.personaEnabled === false) {
     return (
       <div className="min-h-screen pb-16">
@@ -177,7 +163,7 @@ export default function ChatPersonaGamePage() {
     <div className="min-h-screen pb-16">
       <Navbar />
 
-      <main className="mx-auto max-w-4xl px-4 pt-7 space-y-6">
+      <main className="mx-auto max-w-5xl px-4 pt-7 space-y-6">
         {/* Page Header */}
         <div className="text-center space-y-1.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3.5 py-1 text-xs font-bold text-pink-600 shadow-sm">
@@ -193,7 +179,7 @@ export default function ChatPersonaGamePage() {
 
         {/* ==================== INTRO PHASE ==================== */}
         {phase === 'intro' && (
-          <section className="glass-card neon-border mx-auto max-w-2xl overflow-hidden rounded-3xl">
+          <section className="glass-card neon-border mx-auto max-w-4xl overflow-hidden rounded-3xl">
             <div className="relative aspect-[16/9] w-full overflow-hidden bg-pink-50">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -205,12 +191,9 @@ export default function ChatPersonaGamePage() {
               <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-3 py-1 text-xs font-bold text-white shadow">
                 <span className="h-2 w-2 animate-ping rounded-full bg-white" /> LIVE SIMULATOR
               </span>
-              <div className="absolute bottom-4 left-4 right-4 text-white">
-                <p className="text-lg font-bold drop-shadow sm:text-xl">
+              <div className="absolute bottom-5 left-5 right-5 text-white">
+                <p className="text-xl font-bold drop-shadow sm:text-2xl">
                   พร้อมเข้าห้องไลฟ์หรือยัง, {displayName}? 🐻✨
-                </p>
-                <p className="text-xs text-pink-100 drop-shadow">
-                  8 สถานการณ์จริง (ใช้เวลา ~1 นาที) • รับการ์ดฉายา + แถบพลัง 4 ด้าน เซฟเป็นรูปแชร์ได้เลย!
                 </p>
               </div>
             </div>
@@ -228,19 +211,9 @@ export default function ChatPersonaGamePage() {
                 <button
                   type="button"
                   onClick={handleStart}
-                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-400 via-rose-400 to-pink-500 px-7 py-3 text-sm font-semibold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95"
+                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-400 via-rose-400 to-pink-500 px-8 py-3.5 text-sm font-semibold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95"
                 >
                   <Play className="h-4 w-4 fill-white" /> เริ่มจำลอง 1 คืนในไลฟ์เลย!
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playClick();
-                    setShowAllModal(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-white px-4 py-3 text-xs font-semibold text-pink-600 hover:bg-pink-50"
-                >
-                  <BookOpen className="h-4 w-4" /> ดูฉายาทั้งหมด 10 แบบ
                 </button>
               </div>
             </div>
@@ -285,7 +258,7 @@ export default function ChatPersonaGamePage() {
             {/* Split: Cozy Streamer Screen (Left) + Soft Pastel Live Chat (Right) */}
             <div className="grid border-b border-pink-100 md:grid-cols-5">
               {/* Left 3 cols: Streamer Screen */}
-              <div className="relative flex min-h-[240px] flex-col justify-between overflow-hidden bg-[#3a1f34] p-4 text-white md:col-span-3 sm:p-5">
+              <div className="relative flex min-h-[290px] sm:min-h-[340px] flex-col justify-between overflow-hidden bg-[#3a1f34] p-5 text-white md:col-span-3 sm:p-6">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/persona/meekor-live.jpg"
@@ -410,11 +383,11 @@ export default function ChatPersonaGamePage() {
           const myPct = Math.max(1, Math.round((myCount / total) * 100));
 
           return (
-            <div className="space-y-7">
+            <div className="space-y-6">
               {/* Exportable Result Card */}
               <div
                 ref={cardRef}
-                className={`mx-auto max-w-md overflow-hidden rounded-[2rem] border-2 bg-gradient-to-br p-6 shadow-neon-pink space-y-5 ${persona.cardBg} ${persona.cardBorder}`}
+                className={`mx-auto max-w-lg overflow-hidden rounded-[2rem] border-2 bg-gradient-to-br p-6 sm:p-7 shadow-neon-pink space-y-5 ${persona.cardBg} ${persona.cardBorder}`}
               >
                 <div className="flex items-center justify-between text-xs font-bold text-pink-600">
                   <span className={`rounded-full px-3 py-1 ${persona.badgeBg}`}>
@@ -500,9 +473,12 @@ export default function ChatPersonaGamePage() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between pt-1 text-[11px] font-semibold text-pink-600/85">
-                  <span>🌍 1 ใน {myPct}% ของชาวแชททั้งหมด</span>
-                  <span>meekormeekor.com</span>
+                <div className="rounded-2xl border border-pink-200/70 bg-white/80 px-4 py-2.5 text-center text-xs font-semibold text-pink-700">
+                  🌍 คุณคือ 1 ใน <strong>{myPct}%</strong> ของชาวแชทที่ได้ฉายา “{persona.title}”
+                </div>
+
+                <div className="text-right text-[11px] font-semibold text-pink-500/80">
+                  meekormeekor.com
                 </div>
               </div>
 
@@ -512,7 +488,7 @@ export default function ChatPersonaGamePage() {
                   type="button"
                   disabled={exporting}
                   onClick={handleSavePng}
-                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-400 via-rose-400 to-pink-500 px-6 py-2.5 text-xs font-semibold text-white shadow-neon-pink transition hover:brightness-105 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-400 via-rose-400 to-pink-500 px-6 py-3 text-xs font-semibold text-white shadow-neon-pink transition hover:brightness-105 disabled:opacity-50"
                 >
                   <Download className="h-4 w-4" />
                   {exporting ? 'กำลังสร้างรูป...' : 'บันทึกการ์ดผลลัพธ์ (PNG)'}
@@ -520,108 +496,15 @@ export default function ChatPersonaGamePage() {
                 <button
                   type="button"
                   onClick={handleStart}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-pink-300 bg-white px-4 py-2.5 text-xs font-semibold text-pink-600 hover:bg-pink-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-pink-300 bg-white px-5 py-3 text-xs font-semibold text-pink-600 hover:bg-pink-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> เล่นใหม่อีกรอบ
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playClick();
-                    setShowAllModal(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-white px-4 py-2.5 text-xs font-semibold text-meekor-ink/75 hover:bg-pink-50"
-                >
-                  <BookOpen className="h-3.5 w-3.5" /> ดูฉายาครบ 10 แบบ
-                </button>
               </div>
-
-              {/* Global Community Persona Breakdown */}
-              <section className="glass-card mx-auto max-w-2xl rounded-3xl p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-2 text-base font-bold text-pink-700">
-                    <BarChart3 className="h-4 w-4 text-pink-500" />
-                    สถิติสายชาวแชททั้งเว็บ ({total.toLocaleString()} คน)
-                  </h3>
-                  <span className="text-xs text-meekor-ink/60">ช่องพี่ไมเนอร์มีสายไหนเยอะสุด?</span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {rankedGlobalStats.map(({ persona: p, count, pct }) => {
-                    const isMe = p.id === persona.id;
-                    return (
-                      <div key={p.id} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span
-                            className={`font-semibold ${isMe ? 'text-pink-700 font-bold' : 'text-meekor-ink/80'}`}
-                          >
-                            {p.emoji} {p.title} {isMe && <span className="text-pink-500">(คุณ!)</span>}
-                          </span>
-                          <span className="font-semibold text-meekor-ink/65">
-                            {pct}% ({count.toLocaleString()} คน)
-                          </span>
-                        </div>
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-pink-100/80">
-                          <div
-                            style={{ width: `${Math.max(pct, count > 0 ? 4 : 0)}%` }}
-                            className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${
-                              isMe ? 'from-pink-500 to-rose-500' : p.accentGradient
-                            }`}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
             </div>
           );
         })()}
       </main>
-
-      {/* All 10 Personas Showcase Modal */}
-      {showAllModal && (
-        <div
-          onClick={() => setShowAllModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/45 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl border-2 border-pink-300 bg-white p-6 shadow-neon-pink space-y-4"
-          >
-            <button
-              type="button"
-              onClick={() => setShowAllModal(false)}
-              className="absolute right-4 top-4 rounded-full bg-pink-50 p-2 text-pink-600 hover:bg-pink-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <div>
-              <h2 className="text-lg font-bold text-pink-700">📖 ฉายาชาวแชททั้งหมด 10 แบบ</h2>
-              <p className="text-xs text-meekor-ink/60">
-                ลองเล่นดูว่านิสัยการดูไลฟ์ของคุณจะตรงกับสายไหน!
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {PERSONA_LIST.map((p) => (
-                <div
-                  key={p.id}
-                  className={`rounded-2xl border bg-gradient-to-br p-3.5 ${p.cardBg} ${p.cardBorder}`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-2xl">{p.emoji}</span>
-                    <div>
-                      <p className="text-sm font-bold text-meekor-ink">{p.title}</p>
-                      <p className="text-[11px] font-medium text-pink-600">{p.subtitle}</p>
-                    </div>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-meekor-ink/75">{p.description}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

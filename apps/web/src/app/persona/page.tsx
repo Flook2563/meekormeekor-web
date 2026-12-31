@@ -125,6 +125,9 @@ export default function ChatPersonaGamePage() {
   const [phase, setPhase] = useState<GamePhase>('intro');
   const [stageIdx, setStageIdx] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
+  const [choiceOrders, setChoiceOrders] = useState<number[][]>(() =>
+    PERSONA_STAGES.map((st) => st.choices.map((_, idx) => idx))
+  );
   const [pendingReply, setPendingReply] = useState<string | null>(null);
   const [result, setResult] = useState<{ persona: PersonaDef; stats: PersonaStatAxes } | null>(
     null
@@ -237,10 +240,22 @@ export default function ChatPersonaGamePage() {
     };
   }, [phase, stageIdx, currentStage]);
 
+  function buildShuffledOrders(): number[][] {
+    return PERSONA_STAGES.map((st) => {
+      const order = st.choices.map((_, idx) => idx);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      return order;
+    });
+  }
+
   function handleStart() {
     playSendSuccess();
     setStageIdx(0);
     setAnswers([]);
+    setChoiceOrders(buildShuffledOrders());
     setPendingReply(null);
     setResult(null);
     setPhase('playing');
@@ -601,20 +616,26 @@ export default function ChatPersonaGamePage() {
                   isTransitioning ? 'translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
                 }`}
               >
-                {currentStage.choices.map((c, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={Boolean(pendingReply) || isTransitioning}
-                    onClick={() => handlePickChoice(idx)}
-                    className="group flex h-full min-h-[72px] w-full items-center gap-3.5 rounded-2xl border border-pink-200 bg-pink-50/35 px-4 py-3.5 sm:px-5 sm:py-4 text-left text-sm font-semibold text-meekor-ink transition hover:-translate-y-0.5 hover:border-pink-400 hover:bg-pink-50 hover:shadow-sm active:scale-[0.99] disabled:opacity-60 sm:text-[15px]"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-rose-400 text-xs font-bold text-white shadow-sm">
-                      {String.fromCharCode(65 + idx)}
-                    </span>
-                    <span className="leading-snug">{c.label}</span>
-                  </button>
-                ))}
+                {(choiceOrders[stageIdx] ?? currentStage.choices.map((_, i) => i)).map(
+                  (origIdx, displayIdx) => {
+                    const c = currentStage.choices[origIdx];
+                    if (!c) return null;
+                    return (
+                      <button
+                        key={displayIdx}
+                        type="button"
+                        disabled={Boolean(pendingReply) || isTransitioning}
+                        onClick={() => handlePickChoice(origIdx)}
+                        className="group flex h-full min-h-[72px] w-full items-center gap-3.5 rounded-2xl border border-pink-200 bg-pink-50/35 px-4 py-3.5 sm:px-5 sm:py-4 text-left text-sm font-semibold text-meekor-ink transition hover:-translate-y-0.5 hover:border-pink-400 hover:bg-pink-50 hover:shadow-sm active:scale-[0.99] disabled:opacity-60 sm:text-[15px]"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-rose-400 text-xs font-bold text-white shadow-sm">
+                          {String.fromCharCode(65 + displayIdx)}
+                        </span>
+                        <span className="leading-snug">{c.label}</span>
+                      </button>
+                    );
+                  }
+                )}
               </div>
             </div>
           </section>

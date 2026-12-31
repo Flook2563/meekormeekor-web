@@ -198,14 +198,14 @@ export const PERSONA_LIST: PersonaDef[] = Object.values(PERSONAS);
 export const PERSONA_STAGES: PersonaStage[] = [
   {
     id: 1,
-    timeLabel: '🕗 20:00 น. • ด่านที่ 1 / 8',
+    timeLabel: '🕗 20:00 น. • ด่านที่ 1 / 10',
     sceneBadge: '🔔 เปิดไลฟ์แล้ว!',
     title: 'แจ้งเตือน Kick เด้ง! "MeekorMeekor is LIVE!"',
     speech: '“ฮัลโหลลล ทุกคนนน! ได้ยินเสียงไมเนอร์ไหม มาแล้วน้าาา 🐻✨”',
-    narrator: 'มือถือเด้งแจ้งเตือนว่าพี่ไมเนอร์เพิ่งเปิดสตรีม สิ่งแรกที่คุณทำคือ?',
+    narrator: 'มือถือเด้งแจ้งเตือนว่าไมเนอร์เพิ่งเปิดสตรีม สิ่งแรกที่คุณทำคือ?',
     chats: [
       { name: 'NongChat', color: 'text-pink-600', text: 'มาแล้วค้าบบบ!!' },
-      { name: 'MeeFan99', color: 'text-purple-600', text: 'เสียงชัดแจ๋วเลยครับพี่ไมเนอร์' },
+      { name: 'MeeFan99', color: 'text-purple-600', text: 'เสียงชัดแจ๋วเลยครับไมเนอร์' },
       { name: 'Koko34', color: 'text-emerald-600', text: 'ทันคนแรกมั้ยยย 555' }
     ],
     choices: [
@@ -213,35 +213,35 @@ export const PERSONA_STAGES: PersonaStage[] = [
         label: 'กดเข้าทันทีใน 0.5 วิ! พิมพ์ "มาแล้วครับ/ค่าา!" รายงานตัวคนแรกๆ',
         chatPreview: 'มาแล้วครับ/ค่าา! ทันคนแรกเลย! ⚡',
         weights: { speedster: 2, veteran: 1 },
-        stats: { speed: 20, support: 10 }
+        stats: { speed: 18, support: 8 }
       },
       {
-        label: 'เปิดจอทิ้งไว้ข้างๆ หยิบขนมมานั่งดูเงียบๆ ไม่ได้พิมพ์อะไร',
-        chatPreview: '(เปิดจอนั่งดูเงียบๆ พร้อมขนมในมือ 👀)',
+        label: 'เปิดจอนั่งยิ้มฟินๆ เงียบๆ หยิบขนมมากินข้างจอ สบายใจสุด',
+        chatPreview: '(เปิดจอนั่งดูเงียบๆ พร้อมขนมในมือ สบายใจสุด 👀)',
         weights: { lurker: 2 },
-        stats: { stealth: 22 }
+        stats: { stealth: 20 }
       },
       {
         label: 'เข้าไปถึงพิมพ์แซวทันที "วันนี้มาตรงเวลาจริงปะเนี่ยย 555"',
         chatPreview: 'วันนี้มาตรงเวลาจริงปะเนี่ยย 555 😈',
         weights: { troublemaker: 2, laugher: 1 },
-        stats: { chaos: 20, speed: 8 }
+        stats: { chaos: 18, speed: 6 }
       },
       {
-        label: 'ติดธุระอยู่ตอนนี้ เดี๋ยวค่อยไปตามดูย้อนหลังหรือคลิปตัดใน TikTok',
-        chatPreview: '(ติดธุระอยู่ เดี๋ยวตามดูคลิปตัด TikTok นะ 🎬)',
+        label: 'เปิดดูสดไปด้วย แต่ยังไงพรุ่งนี้ก็ต้องไปไถคลิปตัด TikTok เก็บซีนเด็ดซ้ำอีกรอบ!',
+        chatPreview: '(เปิดดูสดด้วย เดี๋ยวพรุ่งนี้ไถ TikTok เก็บตกซ้ำอีก! 🎬)',
         weights: { vod: 2 },
-        stats: { stealth: 18 }
+        stats: { stealth: 14, support: 6 }
       }
     ]
   },
   {
     id: 2,
-    timeLabel: '🕗 20:15 น. • ด่านที่ 2 / 8',
+    timeLabel: '🕗 20:15 น. • ด่านที่ 2 / 10',
     sceneBadge: '🎙️ คุยเล่นต้นไลฟ์',
-    title: 'ช่วงต้นไลฟ์ พี่ไมเนอร์นั่งคุยเล่นอัปเดตชีวิตกับแชทก่อนเข้าเกม',
+    title: 'ช่วงต้นไลฟ์ ไมเนอร์นั่งคุยเล่นอัปเดตชีวิตกับแชทก่อนเข้าเกม',
     speech: '“วันนี้ทุกคนเป็นไงกันบ้างงง เหนื่อยไหม มาคุยเล่นกันก่อนเข้าเมืองแป๊บนะ 💬”',
-    narrator: 'บรรยากาศต้นไลฟ์อบอุ่นสุดๆ พี่ไมเนอร์กำลังเล่าเรื่องวันนี้ให้แชทฟัง คุณทำอะไรอยู่?',
+    narrator: 'บรรยากาศต้นไลฟ์อบอุ่นสุดๆ ไมเนอร์กำลังเล่าเรื่องวันนี้ให้แชทฟัง คุณทำอะไรอยู่?',
     chats: [
       { name: 'SweetBear', color: 'text-pink-600', text: 'วันนี้เหนื่อยมาก แต่ได้ดูไลฟ์แล้วหายเลย 💖' },
       { name: 'PedTeam', color: 'text-amber-600', text: 'เล่ามาเลยครับ รอฟังอยู่!' },
@@ -249,38 +249,38 @@ export const PERSONA_STAGES: PersonaStage[] = [
     ],
     choices: [
       {
-        label: 'พิมพ์คุยโต้ตอบทันทุกประโยค! ถามไถ่และส่งกำลังใจให้พี่ไมเนอร์',
+        label: 'พิมพ์คุยโต้ตอบทันทุกประโยค! ถามไถ่และส่งกำลังใจให้ไมเนอร์รัวๆ',
         chatPreview: 'เหนื่อยเหมือนกันครับ แต่ได้มาดูไลฟ์แล้วมีแรงเลย 💖',
-        weights: { supporter: 2, veteran: 1 },
-        stats: { support: 20, speed: 12 }
+        weights: { supporter: 2 },
+        stats: { support: 18, speed: 8 }
       },
       {
         label: 'ปาโดเนทเปิดประเดิมต้นไลฟ์! ทักทายเสียงดังพร้อมหยอดมุกแซว 1 ดอก',
         chatPreview: '💸 [โดเนท] เปิดประเดิมให้เลยครับ วันนี้อย่าเพิ่งบิดนะ! 555',
         weights: { donator: 2, troublemaker: 1 },
-        stats: { chaos: 15, support: 10, speed: 10 }
+        stats: { chaos: 12, support: 10, speed: 8 }
       },
       {
-        label: 'เปิดฟังเสียงพี่ไมเนอร์เพลินๆ เหมือนพอดแคสต์ระหว่างทำอย่างอื่น ไม่ค่อยพิมพ์',
+        label: 'เปิดฟังเสียงไมเนอร์เพลินๆ เหมือนพอดแคสต์ระหว่างทำอย่างอื่น สบายหูมาก',
         chatPreview: '(เปิดฟังเสียงเพลินๆ เหมือนพอดแคสต์ 🎧)',
         weights: { lurker: 2, vod: 1 },
-        stats: { stealth: 20 }
+        stats: { stealth: 18 }
       },
       {
-        label: 'นั่งฟังพี่ไมเนอร์เล่าแล้วย้อนนึกถึงเรื่องเก่าๆ ตั้งแต่ยุค Luvtown ยัน Runtown',
+        label: 'นั่งฟังไมเนอร์เล่าแล้วย้อนนึกถึงเรื่องเก่าๆ ตั้งแต่ยุค Luvtown ยัน Runtown',
         chatPreview: 'อยู่ฟังมาตั้งแต่ Luvtown ยัน Runtown เลยครับ 👑',
         weights: { veteran: 2, supporter: 1 },
-        stats: { support: 15, speed: 8 }
+        stats: { support: 14, speed: 6 }
       }
     ]
   },
   {
     id: 3,
-    timeLabel: '🕣 20:35 น. • ด่านที่ 3 / 8',
+    timeLabel: '🕣 20:35 น. • ด่านที่ 3 / 10',
     sceneBadge: '😂 โป๊ะแตกกลางไลฟ์!',
-    title: 'จังหวะพี่ไมเนอร์ "โก๊ะ / พูดลิ้นพันกัน / โป๊ะแตก" กลางไลฟ์',
+    title: 'จังหวะไมเนอร์ "โก๊ะ / พูดลิ้นพันกัน / โป๊ะแตก" กลางไลฟ์',
     speech: '“อุ๊ยยย! เดี๋ยวนะ เมื่อกี้ไมเนอร์ไม่ได้พูดผิดนะ ทุกคนฟังผิดเองงง! 🙈”',
-    narrator: 'พี่ไมเนอร์เผลอทำอะไรเปิ่นๆ จนแชทกำลังแตก คุณตอบสนองยังไง?',
+    narrator: 'ไมเนอร์เผลอทำอะไรเปิ่นๆ จนแชทกำลังแตก คุณตอบสนองยังไง?',
     chats: [
       { name: 'LaughKing', color: 'text-rose-500', text: '55555555555 โป๊ะเต็มๆ เลยครับ!' },
       { name: 'ClipMaker', color: 'text-fuchsia-600', text: 'หลักฐานชัดมาก หนีไม่รอดแล้ว!' },
@@ -289,37 +289,37 @@ export const PERSONA_STAGES: PersonaStage[] = [
     choices: [
       {
         label: 'ปาโดเนทล้อซ้ำทันที! ให้เสียงโดเนทอ่านประจานกลางไลฟ์ไปเลย!',
-        chatPreview: '💸 [โดเนท] ฟังชัดเต็มสองหูเลยครับพี่ไมเนอร์ แก้ตัวไม่ทันแล้ว 555',
+        chatPreview: '💸 [โดเนท] ฟังชัดเต็มสองหูเลยครับ แก้ตัวไม่ทันแล้ว 555',
         weights: { donator: 2, troublemaker: 1 },
-        stats: { chaos: 20, speed: 10 }
+        stats: { chaos: 18, speed: 8 }
       },
       {
         label: 'พิมพ์ "5555555555" ยาวสามบรรทัด ขำจนท้องแข็งไหลไปกับแชท',
         chatPreview: '555555555555555 ขำไม่ไหวแล้ววว 😂',
-        weights: { laugher: 2, speedster: 1 },
-        stats: { chaos: 12, speed: 15 }
+        weights: { laugher: 2 },
+        stats: { chaos: 10, speed: 12 }
       },
       {
         label: 'รีบแคปช็อต / กดอัดคลิปไว้ทันที! เตรียมตัดลง TikTok หรือส่งมีมแห่งปี',
         chatPreview: '(กดอัดคลิปทันพอดี! เตรียมส่งเข้าชิงมีมแห่งปี 🎨🎬)',
         weights: { creative: 2, vod: 1 },
-        stats: { chaos: 10, stealth: 10 }
+        stats: { chaos: 8, stealth: 8 }
       },
       {
-        label: 'พิมพ์โอ๋ปลอบใจ "ไม่เป็นไรนะพี่ไมเนอร์ โก๊ะๆ แบบนี้แหละน่ารักดีออก 🐻💖"',
-        chatPreview: 'ไม่เป็นไรนะพี่ไมเนอร์ โก๊ะๆ แบบนี้แหละน่ารักดีออก 🐻💖',
+        label: 'พิมพ์โอ๋ปลอบใจ "ไม่เป็นไรนะไมเนอร์ โก๊ะๆ แบบนี้แหละน่ารักดีออก 🐻💖"',
+        chatPreview: 'ไม่เป็นไรนะไมเนอร์ โก๊ะๆ แบบนี้แหละน่ารักดีออก 🐻💖',
         weights: { supporter: 2 },
-        stats: { support: 22 }
+        stats: { support: 18 }
       }
     ]
   },
   {
     id: 4,
-    timeLabel: '🕘 20:50 น. • ด่านที่ 4 / 8',
+    timeLabel: '🕘 20:50 น. • ด่านที่ 4 / 10',
     sceneBadge: '💕 ซีนหวานน้ำตาลขึ้น!',
-    title: 'ซีนหวานกลางไลฟ์! พี่ไมเนอร์เจอกับเฮียลี บรรยากาศชมพูเต็มจอ',
+    title: 'ซีนหวานกลางไลฟ์! ไมเนอร์เจอกับเฮียลี บรรยากาศชมพูเต็มจอ',
     speech: '“งื้อออ อย่าแซวกันสิแชท แค่คุยกันเฉยๆ เองนะะะ 😳💕”',
-    narrator: 'ในเกมพี่ไมเนอร์กับเฮียลีกำลังคุยกันมุ้งมิ้ง จนมดแทบขึ้นจอ คุณทำยังไง?',
+    narrator: 'ในเกมไมเนอร์กับเฮียลีกำลังคุยกันมุ้งมิ้ง จนมดแทบขึ้นจอ คุณทำยังไง?',
     chats: [
       { name: 'Ship99', color: 'text-pink-600', text: 'เรือแล่นแล้วววว หวานตัดขา!! 🚢💕' },
       { name: 'DuckFan', color: 'text-amber-600', text: 'เฮียลีมาแล้ววว ยิ้มแก้มแตกเลยนะไมเนอร์' },
@@ -329,36 +329,36 @@ export const PERSONA_STAGES: PersonaStage[] = [
       {
         label: 'พิมพ์ชงสุดแรงเกิด! "เรือแล่นแล้ววว! หวานตัดขา! ขอมดขึ้นจอหน่อย!"',
         chatPreview: 'เรือแล่นแล้ววว! หวานตัดขา! ขอมดขึ้นจอหน่อย! 🚢💕',
-        weights: { captain: 2, laugher: 1 },
-        stats: { support: 18, speed: 14 }
+        weights: { captain: 2 },
+        stats: { support: 16, speed: 10 }
       },
       {
         label: 'รีบกดอัดหน้าจอ! ซีนนี้ต้องตัดคลิปใส่เพลงหวานๆ ลง TikTok แจกเพื่อนๆ',
         chatPreview: '(อัดหน้าจอเรียบร้อย ซีนนี้ต้องใส่เพลงหวานลง TikTok! 🎬💕)',
         weights: { creative: 2, captain: 1 },
-        stats: { support: 15, stealth: 8 }
+        stats: { support: 12, stealth: 6 }
       },
       {
-        label: 'นั่งยิ้มเขินจิกหมอนอยู่หน้าจอคนเดียว แต่ไม่ได้พิมพ์อะไรลงแชทเลย',
-        chatPreview: '(นั่งยิ้มเขินจิกหมอนอยู่คนเดียวเงียบๆ 😳)',
+        label: 'นั่งยิ้มเขินจิกหมอนอยู่หน้าจอคนเดียวแบบเงียบๆ ฟินมาก',
+        chatPreview: '(นั่งยิ้มเขินจิกหมอนอยู่คนเดียวเงียบๆ ฟินมาก 😳)',
         weights: { lurker: 2, captain: 1 },
-        stats: { stealth: 20, support: 12 }
+        stats: { stealth: 18, support: 10 }
       },
       {
         label: 'พิมพ์แซวขำๆ "อุ๊ยยย ไมเนอร์เขินจนหูแดงแล้วนะนั่น 5555"',
         chatPreview: 'อุ๊ยยย ไมเนอร์เขินจนหูแดงแล้วนะนั่น 5555 😂',
         weights: { laugher: 2, troublemaker: 1 },
-        stats: { chaos: 16, support: 8 }
+        stats: { chaos: 14, support: 6 }
       }
     ]
   },
   {
     id: 5,
-    timeLabel: '🕘 21:05 น. • ด่านที่ 5 / 8',
+    timeLabel: '🕘 21:05 น. • ด่านที่ 5 / 10',
     sceneBadge: '🍜 ครบ 1 ชั่วโมง!',
-    title: 'ผ่านไป 1 ชั่วโมงเป๊ะ! พี่ไมเนอร์หยิบของกินมากินกลางไลฟ์อีกแล้ว',
+    title: 'ผ่านไป 1 ชั่วโมงเป๊ะ! ไมเนอร์หยิบของกินมากินกลางไลฟ์อีกแล้ว',
     speech: '“แฮะๆ ทุกคนนน หิวอีกแล้วอะ ขอกินคำนึงนะ แป๊บเดียวจริงๆ 🍜”',
-    narrator: 'เพิ่งกินไปเมื่อชั่วโมงที่แล้ว เผลอแป๊บเดียวพี่ไมเนอร์หยิบของกินมากินหน้ากล้องอีกรอบ!',
+    narrator: 'เพิ่งกินไปเมื่อชั่วโมงที่แล้ว เผลอแป๊บเดียวไมเนอร์หยิบของกินมากินหน้ากล้องอีกรอบ!',
     chats: [
       { name: 'Koko34', color: 'text-emerald-600', text: 'กินอีกแล้วหรอครับ 55555 🐻' },
       { name: 'WAKUB', color: 'text-pink-600', text: 'ตรงเวลาเป๊ะทุกชั่วโมงเลยนะ!' },
@@ -366,34 +366,73 @@ export const PERSONA_STAGES: PersonaStage[] = [
     ],
     choices: [
       {
-        label: 'แซวทันที "ครบ 1 ชั่วโมงเป๊ะเลยนะครับพี่ไมเนอร์ นาฬิกาปลุกท้องทำงานอีกแล้ว 555"',
+        label: 'แซวทันที "ครบ 1 ชั่วโมงเป๊ะเลยนะครับ นาฬิกาปลุกท้องทำงานอีกแล้ว 555"',
         chatPreview: 'ครบ 1 ชั่วโมงเป๊ะเลยนะครับ นาฬิกาปลุกท้องทำงานอีกแล้ว 555 🍜',
-        weights: { troublemaker: 2, laugher: 1 },
-        stats: { chaos: 20, speed: 10 }
+        weights: { troublemaker: 2 },
+        stats: { chaos: 18, speed: 8 }
       },
       {
         label: 'ปาโดเนทแซวให้เสียงเด้งกลางไลฟ์ "กินเก่งขนาดนี้ เดี๋ยวแก้มกลมเป็นลูกหมีจริงๆ นะ!"',
         chatPreview: '💸 [โดเนท] กินเก่งขนาดนี้ เดี๋ยวแก้มกลมเป็นลูกหมีจริงๆ นะ! 🐻',
-        weights: { donator: 2, creative: 1 },
-        stats: { chaos: 16, support: 10 }
+        weights: { donator: 2 },
+        stats: { chaos: 14, support: 8 }
       },
       {
-        label: 'พิมพ์เอ็นดู "กินให้อร่อยนะครับพี่ไมเนอร์ กินเยอะๆ แชทชอบดู 💖"',
-        chatPreview: 'กินให้อร่อยนะครับพี่ไมเนอร์ กินเยอะๆ แชทชอบดู 💖',
+        label: 'พิมพ์เอ็นดู "กินให้อร่อยนะครับไมเนอร์ กินเยอะๆ แชทชอบดู 💖"',
+        chatPreview: 'กินให้อร่อยนะครับไมเนอร์ กินเยอะๆ แชทชอบดู 💖',
         weights: { supporter: 2, veteran: 1 },
-        stats: { support: 22 }
+        stats: { support: 18 }
       },
       {
-        label: 'เห็นแล้วหิวตามเงียบๆ ลุกไปต้มมาม่า/หยิบขนมมากินหน้าจอเป็นเพื่อนด้วยเลย',
-        chatPreview: '(หิวตามจนต้องลุกไปต้มมาม่ากินหน้าจอด้วยเลย 🍜👀)',
-        weights: { lurker: 2, laugher: 1 },
-        stats: { stealth: 18 }
+        label: 'ขำลั่นแล้วเดินไปต้มมาม่า/หยิบขนมมากินหน้าจอเป็นเพื่อนด้วยเลย 555',
+        chatPreview: '(ขำลั่นแล้วเดินไปต้มมาม่ากินหน้าจอเป็นเพื่อนด้วยเลย 555 🍜)',
+        weights: { laugher: 2, lurker: 1 },
+        stats: { stealth: 12, chaos: 6 }
       }
     ]
   },
   {
     id: 6,
-    timeLabel: '🕙 22:10 น. • ด่านที่ 6 / 8',
+    timeLabel: '🕤 21:40 น. • ด่านที่ 6 / 10',
+    sceneBadge: '🎵 พักเบรกเปิดเพลงคลอ',
+    title: 'ไมเนอร์พักเบรกเปิดเพลงคลอเบาๆ แล้วชวนแชทคุยเรื่อยเปื่อย',
+    speech: '“พักสายตากันแป๊บนึงนะทุกคน ฟังเพลงคลอไปคุยกันไป ชิลๆ เนอะ 🎵✨”',
+    narrator: 'ช่วงเวลาสบายๆ กลางไลฟ์ เสียงเพลงเพราะๆ คลอเบาๆ คุณกำลังทำอะไรอยู่?',
+    chats: [
+      { name: 'SafeZone', color: 'text-purple-600', text: 'เพลงเพราะมากครับ ช่วงนี้เหมือนเซฟโซนเลย 🎵' },
+      { name: 'DrawBear', color: 'text-pink-600', text: 'กำลังวาดรูปให้ไมเนอร์ไปด้วยเลยครับ 🎨' },
+      { name: 'FastHand', color: 'text-amber-600', text: 'ไมเนอร์ชอบเพลงแนวไหนครับช่วงนี้?' }
+    ],
+    choices: [
+      {
+        label: 'เปิดฟังเพลงคลอเพลินๆ นั่งพักสายตาเงียบๆ รู้สึกเป็นเซฟโซนมาก',
+        chatPreview: '(เปิดฟังเพลงคลอเพลินๆ พักสายตาเงียบๆ สบายใจจัง 🎵👀)',
+        weights: { lurker: 2, supporter: 1 },
+        stats: { stealth: 18, support: 8 }
+      },
+      {
+        label: 'นั่งวาดรูปแฟนอาร์ต / แต่งมีมส่งให้ไมเนอร์ไปด้วยระหว่างฟังเพลง',
+        chatPreview: '(นั่งวาดรูป/แต่งมีมไปด้วยระหว่างฟังเพลงเพลินๆ 🎨✨)',
+        weights: { creative: 2 },
+        stats: { stealth: 8, support: 10 }
+      },
+      {
+        label: 'พิมพ์ตอบคำถามไมเนอร์ไวกว่าใครเพื่อน ชงเรื่องคุยต่อไม่ให้แชทเงียบ!',
+        chatPreview: 'เพลงนี้เข้ากับคืนนี้สุดๆ เลยครับ! ช่วงนี้ชอบฟังแนวไหนอีกครับ ⚡',
+        weights: { speedster: 2 },
+        stats: { speed: 18, support: 8 }
+      },
+      {
+        label: 'พิมพ์ปั่นชวนแชทเล่นมุกแกล้งไมเนอร์จนไมเนอร์หันมามองค้อน 555',
+        chatPreview: 'แชทครับ รวมพลังแซวไมเนอร์กันหน่อย 555 😈',
+        weights: { troublemaker: 2, laugher: 1 },
+        stats: { chaos: 18, speed: 8 }
+      }
+    ]
+  },
+  {
+    id: 7,
+    timeLabel: '🕙 22:15 น. • ด่านที่ 7 / 10',
     sceneBadge: '🚨 ดราม่าแชทเข้า!',
     title: 'จู่ๆ มีคนโผล่มา "สปอยล์ / รำ" กลางแชทตอนกำลังอิน!',
     speech: '“เอ๊ะ เดี๋ยวนะทุกคน อย่าเพิ่งสปอยล์กันสิ ไมเนอร์อยากเล่นเองน้า 🥺”',
@@ -405,36 +444,36 @@ export const PERSONA_STAGES: PersonaStage[] = [
     ],
     choices: [
       {
-        label: 'พิมพ์ช่วยเตือนสติทันที "อย่าสปอยล์ครับ ปล่อยให้พี่ไมเนอร์เล่นเองนะ!"',
-        chatPreview: 'อย่าสปอยล์ครับ ปล่อยให้พี่ไมเนอร์เล่นเองนะ! 🛡️',
+        label: 'พิมพ์ช่วยเตือนสติทันที "อย่าสปอยล์ครับ ปล่อยให้ไมเนอร์เล่นเองนะ!"',
+        chatPreview: 'อย่าสปอยล์ครับ ปล่อยให้ไมเนอร์เล่นเองนะ! 🛡️',
         weights: { veteran: 2, supporter: 1 },
-        stats: { support: 18, speed: 12 }
+        stats: { support: 14, speed: 10 }
       },
       {
         label: 'รัวสแปมอีโมจิ/หัวใจเต็มแชท ดันข้อความสปอยล์ให้หลุดจอไปให้ไวที่สุด!',
         chatPreview: '💖🐻✨💖🐻✨💖🐻✨ (ดันแชทกลบสปอยล์ไวที่สุด!)',
-        weights: { speedster: 2, supporter: 1 },
-        stats: { speed: 24, support: 14 }
-      },
-      {
-        label: 'นิ่งๆ ไม่พิมพ์ต่อความยาวสาวความยืด ปล่อย Mod จัดการแล้วดูสตรีมต่อชิลๆ',
-        chatPreview: '(นิ่งๆ ไม่ดราม่า ปล่อย Mod จัดการแล้วดูต่อชิลๆ 👀)',
-        weights: { lurker: 2, veteran: 1 },
-        stats: { stealth: 20 }
+        weights: { speedster: 2 },
+        stats: { speed: 20, support: 10 }
       },
       {
         label: 'พิมพ์ดักคอติดตลก "Mod ครับ ขอบินฟรี 1 ที่ให้คนข้างบนหน่อย 555"',
         chatPreview: 'Mod ครับ ขอบินฟรี 1 ที่ให้คนข้างบนหน่อย 555 ✈️',
-        weights: { laugher: 2, troublemaker: 1 },
-        stats: { chaos: 18, speed: 10 }
+        weights: { laugher: 2 },
+        stats: { chaos: 14, speed: 8 }
+      },
+      {
+        label: 'แซวปั่นใส่คนสปอยล์แบบขำๆ "ใจเย็นครับพี่ อย่าเพิ่งเฉลยตอนจบสิ 555"',
+        chatPreview: 'ใจเย็นครับพี่ อย่าเพิ่งเฉลยตอนจบสิ 555 😈',
+        weights: { troublemaker: 2 },
+        stats: { chaos: 16, speed: 8 }
       }
     ]
   },
   {
-    id: 7,
-    timeLabel: '🕚 23:05 น. • ด่านที่ 7 / 8',
+    id: 8,
+    timeLabel: '🕚 23:05 น. • ด่านที่ 8 / 10',
     sceneBadge: '📱 มีพิรุธ!!',
-    title: 'พี่ไมเนอร์หยิบมือถือขึ้นมาอ่าน แล้วยิ้มกริ่ม... ก่อนบอกว่า "เดี๋ยวลงไลฟ์ก่อนนะ"',
+    title: 'ไมเนอร์หยิบมือถือขึ้นมาอ่าน แล้วยิ้มกริ่ม... ก่อนบอกว่า "เดี๋ยวลงไลฟ์ก่อนนะ"',
     speech: '“อุ๊ย... เอ้อ ทุกคน เดี๋ยววันนี้ไมเนอร์ขอลงไลฟ์ก่อนน้าา ไว้เจอกันพรุ่งนี้ 😊📱”',
     narrator: 'รอยยิ้มนี้... ชาวแชททั้งห้องรู้ทันทันทีว่าใครทักมา!! คุณจะแซวว่ายังไง?',
     chats: [
@@ -446,69 +485,117 @@ export const PERSONA_STAGES: PersonaStage[] = [
       {
         label: 'แซวทันที! "อ๋อออ เป็ดทักมาตามแล้วใช่ไหมมม ยิ้มมีพิรุธขนาดนี้รู้เลยนะะะ 🐥😏"',
         chatPreview: 'อ๋อออ เป็ดทักมาตามแล้วใช่ไหมมม ยิ้มมีพิรุธขนาดนี้รู้เลยนะะะ 🐥😏',
-        weights: { captain: 2, troublemaker: 1 },
-        stats: { chaos: 16, support: 16, speed: 12 }
+        weights: { captain: 2 },
+        stats: { chaos: 14, support: 14 }
       },
       {
         label: 'ปาโดเนทส่งท้าย "รับทราบครับ กัปตันเป็ดเรียกตัวแล้ว เชิญลงไลฟ์ได้เลย! 💸"',
         chatPreview: '💸 [โดเนท] รับทราบครับ กัปตันเป็ดเรียกตัวแล้ว เชิญลงไลฟ์ได้เลย!',
         weights: { donator: 2, captain: 1 },
-        stats: { chaos: 12, support: 18 }
+        stats: { chaos: 10, support: 14 }
       },
       {
-        label: 'รีบกดอัดช็อต "ยิ้มมีพิรุธ" ไว้เป็นหลักฐาน เตรียมตัดคลิปแซวลง TikTok!',
-        chatPreview: '(อัดช็อตยิ้มมีพิรุธไว้แล้ว พรุ่งนี้เจอกันใน TikTok! 🎬😏)',
-        weights: { creative: 2, vod: 1 },
-        stats: { chaos: 12, stealth: 8 }
+        label: 'พิมพ์แซวทันควันใน 0.1 วิ "จับได้แล้ววว!! พิมพ์ตอบมือถือไวกว่าแชทอีกนะ!"',
+        chatPreview: 'จับได้แล้ววว!! พิมพ์ตอบมือถือไวกว่าแชทอีกนะ! ⚡',
+        weights: { speedster: 2 },
+        stats: { speed: 18, chaos: 10 }
       },
       {
-        label: 'พิมพ์เข้าใจ "ไปพักเถอะครับพี่ไมเนอร์ เดี๋ยวพรุ่งนี้ค่อยมาตามดูใหม่นะ 💖"',
-        chatPreview: 'ไปพักเถอะครับพี่ไมเนอร์ เดี๋ยวพรุ่งนี้ค่อยมาตามดูใหม่นะ 💖',
-        weights: { supporter: 2, vod: 1 },
-        stats: { support: 20 }
+        label: 'เข้าใจเลย ปล่อยไปพักเถอะ เดี๋ยวพรุ่งนี้ค่อยไปตามเก็บคลิปตัดช็อตยิ้มนี้ใน TikTok!',
+        chatPreview: 'ไปพักเถอะครับ เดี๋ยวพรุ่งนี้ตามดูคลิปตัดช็อตยิ้มใน TikTok นะ 🎬💖',
+        weights: { vod: 2, supporter: 1 },
+        stats: { stealth: 12, support: 12 }
       }
     ]
   },
   {
-    id: 8,
-    timeLabel: '🕚 23:15 น. • ด่านที่ 8 / 8',
+    id: 9,
+    timeLabel: '🕚 23:15 น. • ด่านที่ 9 / 10',
     sceneBadge: '🐻 ปิดสตรีมคืนนี้',
     title: 'ช่วงบอกลาปิดสตรีมคืนนี้ ประโยคสุดท้ายที่คุณฝากไว้ (หรือคิดในใจ) คือ?',
     speech: '“ขอบคุณทุกคนที่มาอยู่ด้วยกันคืนนี้นะครับ ฝันดีน้าาา เจอกันไลฟ์หน้า บ๊ายบายยย 💖🐻”',
     narrator: 'หน้าจอไลฟ์กำลังจะดับลง ประโยคสุดท้ายของคุณก่อนจบค่ำคืนนี้คือ...',
     chats: [
-      { name: 'SweetBear', color: 'text-pink-600', text: 'ฝันดีค้าบบบพี่ไมเนอร์ 💖' },
+      { name: 'SweetBear', color: 'text-pink-600', text: 'ฝันดีค้าบบบไมเนอร์ 💖' },
       { name: 'Ship99', color: 'text-rose-500', text: 'ไปหวานกับเฮียลีต่อได้เลยครับ 🐻❤️🐥' },
       { name: 'MeeFan99', color: 'text-purple-600', text: 'เจอกันพรุ่งนี้ครับ ห้ามบิดนะ 555' }
     ],
     choices: [
       {
-        label: '"ฝันดีนะพี่ไมเนอร์ ขอบคุณที่มาสร้างความสุขให้กันคืนนี้ครับ 💖"',
-        chatPreview: 'ฝันดีนะพี่ไมเนอร์ ขอบคุณที่มาสร้างความสุขให้กันคืนนี้ครับ 💖',
+        label: '"ฝันดีนะไมเนอร์ ขอบคุณที่มาสร้างความสุขให้กันคืนนี้ครับ 💖"',
+        chatPreview: 'ฝันดีนะไมเนอร์ ขอบคุณที่มาสร้างความสุขให้กันคืนนี้ครับ 💖',
         weights: { supporter: 2 },
-        stats: { support: 22 }
+        stats: { support: 18 }
       },
       {
         label: '"ฝันดีครับ อย่าลืมไปหวานกับเฮียลีต่อนะะะ 🐻❤️🐥"',
         chatPreview: 'ฝันดีครับ อย่าลืมไปหวานกับเฮียลีต่อนะะะ 🐻❤️🐥',
         weights: { captain: 2 },
-        stats: { support: 20, chaos: 6 }
+        stats: { support: 16, chaos: 6 }
       },
       {
         label: '"เจอกันไลฟ์หน้าครับ ห้ามบิดนะ รู้ทันหมดแล้ว! 5555"',
         chatPreview: 'เจอกันไลฟ์หน้าครับ ห้ามบิดนะ รู้ทันหมดแล้ว! 5555 👑',
-        weights: { veteran: 2, troublemaker: 1 },
-        stats: { chaos: 14, speed: 12 }
+        weights: { veteran: 2 },
+        stats: { chaos: 12, speed: 10 }
       },
       {
         label: 'กดปิดจอเงียบๆ ยิ้มมุมปาก แล้วรอไถคลิปไฮไลต์ใน TikTok พรุ่งนี้',
         chatPreview: '(ปิดจอเงียบๆ ยิ้มมุมปาก รอไถ TikTok พรุ่งนี้ 🎬👀)',
         weights: { vod: 2, lurker: 1 },
-        stats: { stealth: 20 }
+        stats: { stealth: 16 }
+      }
+    ]
+  },
+  {
+    id: 10,
+    timeLabel: '☀️ 09:00 น. (เช้าวันถัดมา) • ด่านที่ 10 / 10',
+    sceneBadge: '🎬 ฟีด TikTok ยามเช้า',
+    title: 'ตื่นเช้ามาเปิด TikTok เจอคลิปตัดจากไลฟ์เมื่อคืนเด้งเต็มฟีด!',
+    speech: '“ตื่นกันหรือยังงง เมื่อคืนสนุกมากเลย ขอบคุณทุกคนที่ตัดคลิปน่ารักๆ ให้น้าาา 💕”',
+    narrator: 'เช้าวันใหม่เปิดมือถือมาเจอคลิปไฮไลต์เมื่อคืนเต็มหน้าฟีด คุณทำอะไรเป็นสิ่งแรก?',
+    chats: [
+      { name: 'TikTokFan', color: 'text-sky-600', text: 'ดูสดแล้วก็ยังมาไถดูซ้ำอีกครับ 555 🎬' },
+      { name: 'EditPro', color: 'text-fuchsia-600', text: 'คลิปที่ผมตัดเองขึ้นฟีดแล้ววว 🎨' },
+      { name: 'Ship99', color: 'text-pink-600', text: 'แชร์ซีนหวานให้เพื่อนดูวนไป!' }
+    ],
+    choices: [
+      {
+        label: 'กดไลก์แล้วไถดูวนซ้ำทุกคลิป! ดูสดแล้วก็ยังชอบดูย้อนหลังเก็บตกอีก',
+        chatPreview: '(กดไลก์ไถดูวนซ้ำทุกคลิป เก็บตกทุกช็อตเด็ด! 🎬)',
+        weights: { vod: 2 },
+        stats: { stealth: 14, support: 10 }
+      },
+      {
+        label: 'ภูมิใจสุดๆ เพราะคลิปนั้นฉันเป็นคนตัด / ส่งมีมเข้าชิงเองแหละ!',
+        chatPreview: 'ภูมิใจสุดๆ คลิปที่ตัดเมื่อคืนขึ้นฟีดแล้ว! 🎨✨',
+        weights: { creative: 2 },
+        stats: { chaos: 8, support: 12 }
+      },
+      {
+        label: 'รีบกดแชร์คลิปซีนหวานไมเนอร์-เฮียลีให้เพื่อนดู "ดูความหวานคู่นี้สิแก!!"',
+        chatPreview: 'ส่งต่อความหวานเรือไมเนอร์-เฮียลีให้เพื่อนทั้งแก๊ง! 🚢💕',
+        weights: { captain: 2 },
+        stats: { support: 16, speed: 8 }
+      },
+      {
+        label: 'เข้าไปคอมเมนต์เล่าบริบทในคลิปให้คนดูหน้าใหม่เข้าใจตำนานช่องนี้!',
+        chatPreview: 'ขออนุญาตเล่าตำนานช่องนี้ให้คนมาใหม่ฟังนะครับ 👑',
+        weights: { veteran: 2 },
+        stats: { support: 14, speed: 8 }
       }
     ]
   }
 ];
+
+const SPECIALTY_PERSONAS = new Set<PersonaId>([
+  'donator',
+  'creative',
+  'vod',
+  'captain',
+  'troublemaker',
+  'lurker'
+]);
 
 export function calculatePersonaResult(selectedIndices: number[]): {
   persona: PersonaDef;
@@ -540,8 +627,7 @@ export function calculatePersonaResult(selectedIndices: number[]): {
     veteran: 0
   };
 
-  // Compute max achievable points per persona across all 8 stages for fair normalization
-  const maxPossible: Record<PersonaId, number> = {
+  const primaryHits: Record<PersonaId, number> = {
     troublemaker: 0,
     lurker: 0,
     captain: 0,
@@ -553,22 +639,12 @@ export function calculatePersonaResult(selectedIndices: number[]): {
     creative: 0,
     veteran: 0
   };
-  for (const stage of PERSONA_STAGES) {
-    for (const id of allIds) {
-      let stageMax = 0;
-      for (const c of stage.choices) {
-        const w = c.weights[id] ?? 0;
-        if (w > stageMax) stageMax = w;
-      }
-      maxPossible[id] += stageMax;
-    }
-  }
 
   const rawStats: PersonaStatAxes = {
-    chaos: 20,
-    support: 22,
-    stealth: 16,
-    speed: 18
+    chaos: 16,
+    support: 18,
+    stealth: 14,
+    speed: 16
   };
 
   selectedIndices.forEach((choiceIdx, stageIdx) => {
@@ -577,7 +653,10 @@ export function calculatePersonaResult(selectedIndices: number[]): {
     if (!choice) return;
 
     for (const [pid, pts] of Object.entries(choice.weights)) {
-      scores[pid as PersonaId] += pts ?? 0;
+      const id = pid as PersonaId;
+      const val = pts ?? 0;
+      scores[id] += val;
+      if (val >= 2) primaryHits[id] += 1;
     }
     rawStats.chaos += choice.stats.chaos ?? 0;
     rawStats.support += choice.stats.support ?? 0;
@@ -585,28 +664,29 @@ export function calculatePersonaResult(selectedIndices: number[]): {
     rawStats.speed += choice.stats.speed ?? 0;
   });
 
-  // Blend raw score + normalized affinity so personas with fewer total stages compete fairly
-  const weightedAffinity = (id: PersonaId) => {
-    const raw = scores[id];
-    if (raw <= 0) return 0;
-    const norm = raw / Math.max(1, maxPossible[id]);
-    return norm * 100 + raw * 3.5;
+  // Specialty Combo Bonus (+25%) when player consistently picks 2+ primary choices of a specialty persona
+  const finalScore = (id: PersonaId) => {
+    let s = scores[id];
+    if (SPECIALTY_PERSONAS.has(id) && primaryHits[id] >= 2) {
+      s *= 1.25;
+    }
+    return s;
   };
 
-  let bestAffinity = -1;
+  let bestScore = -1;
   let tiedBest: PersonaId[] = [];
   for (const id of allIds) {
-    const aff = weightedAffinity(id);
-    if (aff > bestAffinity + 0.01) {
-      bestAffinity = aff;
+    const s = finalScore(id);
+    if (s > bestScore + 0.01) {
+      bestScore = s;
       tiedBest = [id];
-    } else if (Math.abs(aff - bestAffinity) <= 0.01) {
+    } else if (Math.abs(s - bestScore) <= 0.01) {
       tiedBest.push(id);
     }
   }
 
-  // Fair deterministic tie-breaker based on the player's unique 8-choice pattern (no single-persona bias!)
-  const patternHash = selectedIndices.reduce((acc, c, i) => acc * 7 + (c + 1) * (i + 3), 13);
+  // Fair deterministic tie-breaker based on the player's unique 10-choice pattern
+  const patternHash = selectedIndices.reduce((acc, c, i) => acc * 7 + (c + 1) * (i + 3), 17);
   const bestId: PersonaId =
     tiedBest.length > 0 ? tiedBest[patternHash % tiedBest.length] : 'supporter';
 

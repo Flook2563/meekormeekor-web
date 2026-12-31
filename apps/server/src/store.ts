@@ -908,9 +908,13 @@ export class AppStore {
   }
 
   addCoupleWishesBulk(
-    items: Array<{ authorName: string; content: string; createdAt?: string }>
+    items: Array<{ authorName: string; content: string; createdAt?: string }>,
+    replaceSeeded = false
   ): CoupleWish[] {
     if (!this.data.coupleWishes) this.data.coupleWishes = [];
+    if (replaceSeeded) {
+      this.data.coupleWishes = this.data.coupleWishes.filter((w) => w.guestId !== 'community-seed');
+    }
     const existingContents = new Set(this.data.coupleWishes.map((w) => w.content.trim()));
     const created: CoupleWish[] = [];
     for (const item of items) {
@@ -920,14 +924,14 @@ export class AppStore {
       const wish: CoupleWish = {
         id: crypto.randomUUID(),
         guestId: 'community-seed',
-        authorName: item.authorName.trim().slice(0, 40) || '💌 กำลังใจจากชาวแชท',
+        authorName: item.authorName.trim().slice(0, 40) || 'กำลังใจจากชาวแชท',
         content: clean.slice(0, 200),
         createdAt: item.createdAt ?? new Date().toISOString()
       };
       this.data.coupleWishes.unshift(wish);
       created.push(wish);
     }
-    if (created.length > 0) {
+    if (created.length > 0 || replaceSeeded) {
       this.scheduleSave();
     }
     return created;

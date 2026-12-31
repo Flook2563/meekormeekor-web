@@ -858,6 +858,7 @@ app.post(
   { preHandler: requireSuperAdmin },
   async (req, reply) => {
     const schema = z.object({
+      replaceSeeded: z.boolean().optional(),
       items: z
         .array(
           z.object({
@@ -878,7 +879,8 @@ app.post(
         authorName: sanitizeText(it.authorName),
         content: maskProfanity(sanitizeText(it.content)),
         createdAt: it.createdAt
-      }))
+      })),
+      Boolean(parsed.data.replaceSeeded)
     );
     io.emit('relationship:wishesUpdated', store.listCoupleWishes());
     return { ok: true, added: created.length, total: store.listCoupleWishes().length };

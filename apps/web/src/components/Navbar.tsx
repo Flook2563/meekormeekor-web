@@ -18,7 +18,8 @@ import {
   Clapperboard,
   ChevronDown,
   Volume2,
-  VolumeX
+  VolumeX,
+  Smile
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { GuestNameModal } from '@/components/GuestNameModal';
@@ -33,6 +34,7 @@ const PRIMARY_NAV = [
 ];
 
 const MORE_NAV = [
+  { href: '/persona', label: 'ทายสายชาวแชท 🎭', icon: Smile, settingKey: 'personaEnabled' as const },
   { href: '/card', label: 'การ์ดที่ระลึก', icon: CreditCard, settingKey: 'cardEnabled' as const },
   { href: '/gacha', label: 'ตู้กาชาเซียมซี', icon: Sparkles, settingKey: 'gachaEnabled' as const },
   { href: '/gallery', label: 'แกลเลอรีมีม', icon: Camera, settingKey: 'galleryEnabled' as const },
@@ -45,6 +47,7 @@ const ALL_MOBILE_NAV = [
   { href: '/quiz', label: 'Quiz', icon: Gamepad2, settingKey: 'quizEnabled' as const },
   { href: '/wall', label: 'Wall', icon: MessageCircleHeart, settingKey: 'wallEnabled' as const },
   { href: '/doodle', label: 'วาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const },
+  { href: '/persona', label: 'ทายสายแชท', icon: Smile, settingKey: 'personaEnabled' as const },
   { href: '/gacha', label: 'กาชา', icon: Sparkles, settingKey: 'gachaEnabled' as const },
   { href: '/gallery', label: 'แกลเลอรี', icon: Camera, settingKey: 'galleryEnabled' as const },
   { href: '/clips', label: 'คลิปแห่งปี', icon: Clapperboard, settingKey: 'clipsEnabled' as const },

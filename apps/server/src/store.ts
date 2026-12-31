@@ -46,6 +46,7 @@ interface PersistedData {
   >;
   quizHistory: QuizHistoryRun[];
   activityLogs: ActivityLogEntry[];
+  personaResults: Record<string, string>;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -289,7 +290,8 @@ function createSeedData(): PersistedData {
     siteSettings: { ...DEFAULT_SITE_SETTINGS },
     quizFinalResults: {},
     quizHistory: [],
-    activityLogs: []
+    activityLogs: [],
+    personaResults: {}
   };
 }
 
@@ -356,7 +358,8 @@ export class AppStore {
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
           quizFinalResults: parsed.quizFinalResults ?? {},
           quizHistory: parsed.quizHistory ?? [],
-          activityLogs: parsed.activityLogs ?? []
+          activityLogs: parsed.activityLogs ?? [],
+          personaResults: parsed.personaResults ?? {}
         };
         this.rebuildGuestIndexes();
         console.log('🐘 [PostgreSQL] Hydrated state from database');
@@ -405,7 +408,8 @@ export class AppStore {
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
           quizFinalResults: parsed.quizFinalResults ?? {},
           quizHistory: parsed.quizHistory ?? [],
-          activityLogs: parsed.activityLogs ?? []
+          activityLogs: parsed.activityLogs ?? [],
+          personaResults: parsed.personaResults ?? {}
         };
       }
     } catch (err) {
@@ -1217,6 +1221,30 @@ export class AppStore {
     return true;
   }
 
+  // ---- Persona Game Global Stats ----
+  recordPersonaResult(key: string, personaId: string) {
+    if (!this.data.personaResults) this.data.personaResults = {};
+    // Keep 1 entry per guest/session key so replaying updates their slot without inflating total %
+    this.data.personaResults[key] = personaId;
+    this.scheduleSave();
+    return this.getPersonaStats(key);
+  }
+
+  getPersonaStats(viewerKey?: string) {
+    const map = this.data.personaResults ?? {};
+    const counts: Record<string, number> = {};
+    let totalPlayers = 0;
+    for (const pid of Object.values(map)) {
+      counts[pid] = (counts[pid] ?? 0) + 1;
+      totalPlayers += 1;
+    }
+    return {
+      totalPlayers,
+      counts,
+      myPersonaId: viewerKey ? (map[viewerKey] ?? null) : null
+    };
+  }
+
   // ---- Public Community Stats ----
   getPublicStats() {
     const approvedPhotos = this.listGalleryPhotos(false);
@@ -1284,6 +1312,7 @@ export class AppStore {
     this.data.quizFinalResults = {};
     this.data.quizHistory = [];
     this.data.activityLogs = [];
+    this.data.personaResults = {};
     // Reset test vote counts on photos, clips & recap without deleting uploaded items
     for (const p of this.data.galleryPhotos) {
       p.likesCount = 0;

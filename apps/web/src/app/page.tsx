@@ -22,7 +22,8 @@ import {
   Trophy,
   Flame,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Smile
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { ReactionBar } from '@/components/ReactionBar';
@@ -195,6 +196,15 @@ export default function HomePage() {
       icon: Sparkles,
       badge: 'Gacha 2027',
       accent: 'from-purple-400 to-fuchsia-400'
+    },
+    {
+      href: '/persona',
+      enabled: settings.personaEnabled ?? true,
+      title: 'คุณคือชาวแชทสายไหน? 🎭',
+      desc: 'จำลอง 1 คืนในไลฟ์พี่ไมเนอร์ 8 ด่าน ค้นหาฉายาชาวแชท 10 แบบ พร้อมการ์ด PNG!',
+      icon: Smile,
+      badge: 'Persona',
+      accent: 'from-pink-400 to-purple-400'
     }
   ].filter((item) => item.enabled);
 

@@ -732,6 +732,42 @@ app.get('/api/relationship/extras', async () => ({
   wishes: store.listCoupleWishes()
 }));
 
+// ---- Chat Persona Game Stats ----
+const VALID_PERSONA_IDS = [
+  'troublemaker',
+  'lurker',
+  'captain',
+  'supporter',
+  'speedster',
+  'laugher',
+  'donator',
+  'vod',
+  'creative',
+  'veteran'
+] as const;
+
+app.get('/api/persona/stats', async (req) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  return store.getPersonaStats(guest?.id);
+});
+
+const personaSubmitSchema = z.object({
+  personaId: z.enum(VALID_PERSONA_IDS),
+  anonKey: z.string().min(4).max(64).optional()
+});
+
+app.post('/api/persona/submit', async (req, reply) => {
+  const parsed = personaSubmitSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: 'ข้อมูลผลลัพธ์ไม่ถูกต้อง' });
+  }
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  const key = guest?.id ?? (parsed.data.anonKey ? `anon:${parsed.data.anonKey}` : `ip:${req.ip}`);
+  return store.recordPersonaResult(key, parsed.data.personaId);
+});
+
 app.post('/api/relationship/heart', async (req) => {
   const body = (req.body ?? {}) as { count?: number };
   const shipHeartCount = store.addShipHearts(typeof body.count === 'number' ? body.count : 1);

@@ -252,6 +252,24 @@ export interface ActivityLogEntry {
   createdAt: string;
 }
 
+export type PersonaId =
+  | 'troublemaker'
+  | 'lurker'
+  | 'captain'
+  | 'supporter'
+  | 'speedster'
+  | 'laugher'
+  | 'donator'
+  | 'vod'
+  | 'creative'
+  | 'veteran';
+
+export interface PersonaStatsResponse {
+  totalPlayers: number;
+  counts: Record<string, number>;
+  myPersonaId?: PersonaId | null;
+}
+
 export interface SiteSettings {
   quizEnabled: boolean;
   wallEnabled: boolean;
@@ -262,6 +280,7 @@ export interface SiteSettings {
   gachaEnabled: boolean;
   galleryEnabled: boolean;
   clipsEnabled: boolean;
+  personaEnabled: boolean;
   wallAutoApprove: boolean;
   qaAutoApprove: boolean;
   eventTitle: string;
@@ -292,6 +311,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   gachaEnabled: true,
   galleryEnabled: true,
   clipsEnabled: true,
+  personaEnabled: true,
   wallAutoApprove: false,
   qaAutoApprove: true,
   eventTitle: 'MeekorMeekor Year-End Recap 2026',

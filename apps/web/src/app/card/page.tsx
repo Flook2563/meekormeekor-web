@@ -24,6 +24,8 @@ import {
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { PERSONAS, type PersonaDef } from '@/lib/personaData';
+import type { PersonaStatsResponse } from '@meekor/shared';
 import { playClick, playDrawDot, playShake, playVictory } from '@/lib/sfx';
 
 type CardRarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'SR' | 'UR' | 'SSR' | 'SECRET';
@@ -442,6 +444,8 @@ export default function SouvenirCardPage() {
   const [isScratched, setIsScratched] = useState(false);
   const [watchingPreset, setWatchingPreset] = useState<string>('none');
   const [customWatching, setCustomWatching] = useState<string>('');
+  const [myPersona, setMyPersona] = useState<PersonaDef | null>(null);
+  const [showPersonaBadge, setShowPersonaBadge] = useState<boolean>(false);
 
   // 3D Tilt + Holographic glare state
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
@@ -499,7 +503,35 @@ export default function SouvenirCardPage() {
     })
       .then((data) => setQuizSummary(data.latestQuiz))
       .catch(() => {});
-  }, [guest?.sessionToken]);
+
+    // Load user's earned Chat Persona (from localStorage first, then verify via server)
+    let localFound: PersonaDef | null = null;
+    try {
+      const raw = localStorage.getItem('meekor_persona_saved_result_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { personaId?: string; guestId?: string | null };
+        if (!parsed.guestId || parsed.guestId === guest.id) {
+          const p = parsed.personaId
+            ? PERSONAS[parsed.personaId as keyof typeof PERSONAS]
+            : undefined;
+          if (p) localFound = p;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    if (localFound) setMyPersona(localFound);
+
+    apiFetch<PersonaStatsResponse>('/api/persona/stats', {
+      guestToken: guest.sessionToken
+    })
+      .then((stats) => {
+        if (stats.myPersonaId && stats.myPersonaId in PERSONAS) {
+          setMyPersona(PERSONAS[stats.myPersonaId]);
+        }
+      })
+      .catch(() => {});
+  }, [guest?.id, guest?.sessionToken]);
 
   function markScratched() {
     if (isScratched) return;
@@ -730,16 +762,31 @@ export default function SouvenirCardPage() {
               <h2 className={`mt-0.5 truncate text-3xl font-extrabold ${rarityStyle.titleColor}`}>
                 🐾 {guest.displayName}
               </h2>
-              {activeWatchingTag && (
-                <span
-                  className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold shadow-sm ${
-                    isDark
-                      ? 'border-rose-300/40 bg-white/10 text-rose-100'
-                      : 'border-pink-200 bg-white/90 text-pink-600'
-                  }`}
-                >
-                  💘 โดนตก: {activeWatchingTag}
-                </span>
+              {(activeWatchingTag || (showPersonaBadge && myPersona)) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {activeWatchingTag && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold shadow-sm ${
+                        isDark
+                          ? 'border-rose-300/40 bg-white/10 text-rose-100'
+                          : 'border-pink-200 bg-white/90 text-pink-600'
+                      }`}
+                    >
+                      💘 โดนตก: {activeWatchingTag}
+                    </span>
+                  )}
+                  {showPersonaBadge && myPersona && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold shadow-sm ${
+                        isDark
+                          ? 'border-amber-300/45 bg-amber-400/15 text-amber-100'
+                          : 'border-purple-200 bg-purple-50/95 text-purple-700'
+                      }`}
+                    >
+                      {myPersona.emoji} {myPersona.title}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
 
@@ -934,7 +981,11 @@ export default function SouvenirCardPage() {
   return (
     <div className="min-h-screen pb-16">
       <Navbar />
-      <main className="mx-auto max-w-2xl px-4 pt-8 space-y-6 text-center">
+      <main
+        className={`mx-auto px-4 pt-8 space-y-6 text-center ${
+          stage === 'REVEALED' ? 'max-w-5xl' : 'max-w-2xl'
+        }`}
+      >
         <div className="space-y-2">
           <h1 className="text-3xl font-extrabold text-pink-700">
             🎫 การ์ดที่ระลึกส่งท้ายปี 2026
@@ -1050,208 +1101,276 @@ export default function SouvenirCardPage() {
                 </div>
               )}
 
-              {/* Aspect Ratio Switcher + 3D Flip Button */}
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-2xl border border-pink-200 bg-white/90 p-1.5 shadow-sm">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playClick();
-                      setAspect('standard');
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                      aspect === 'standard'
-                        ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
-                        : 'text-meekor-ink/70 hover:bg-pink-50'
-                    }`}
-                  >
-                    <CreditCard className="h-3.5 w-3.5" /> การ์ดปกติ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playClick();
-                      setAspect('story');
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                      aspect === 'story'
-                        ? 'bg-gradient-to-r from-pink-400 to-purple-400 text-white shadow-sm'
-                        : 'text-meekor-ink/70 hover:bg-pink-50'
-                    }`}
-                  >
-                    <Smartphone className="h-3.5 w-3.5" /> IG Story (9:16)
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    playClick();
-                    setIsFlipped((v) => !v);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-2xl border border-purple-300 bg-purple-50 px-4 py-2.5 text-xs font-extrabold text-purple-700 shadow-sm transition hover:bg-purple-100 active:scale-95"
-                >
-                  <RotateCw
-                    className={`h-3.5 w-3.5 transition-transform duration-500 ${
-                      isFlipped ? 'rotate-180' : ''
-                    }`}
-                  />
-                  {isFlipped ? 'กลับไปด้านหน้า' : 'พลิกดูด้านหลัง 3D'}
-                </button>
-              </div>
-
-              {/* 3D Tilt + Flip Wrapper + Export Container */}
-              <div
-                className={`flex justify-center ${justRevealed ? 'animate-card-reveal' : ''}`}
-                style={{ perspective: '1200px' }}
-              >
-                <div
-                  ref={exportRef}
-                  onPointerMove={handlePointerMove}
-                  onPointerLeave={handlePointerLeave}
-                  style={{
-                    transform: downloading
-                      ? 'none'
-                      : `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-                    transition: tilt.active ? 'transform 80ms ease-out' : 'transform 400ms ease-out'
-                  }}
-                  className={
-                    aspect === 'story'
-                      ? `relative flex w-full max-w-[380px] aspect-[9/16] flex-col items-center justify-between overflow-hidden rounded-[2rem] p-5 shadow-neon-pink ${
-                          isDark
-                            ? 'bg-gradient-to-b from-[#160B24] via-[#261136] to-[#120A1E]'
-                            : 'bg-gradient-to-b from-[#FFE5F1] via-[#FFF6FA] to-[#F3E8FF]'
-                        }`
-                      : 'w-full max-w-md'
-                  }
-                >
-                  {aspect === 'story' && (
-                    <div
-                      className={`z-10 flex w-full items-center justify-between px-2 pt-1 text-[11px] font-extrabold ${
-                        isDark ? 'text-rose-200' : 'text-pink-600'
-                      }`}
-                    >
-                      <span>✨ MEEKORMEEKOR 2026</span>
-                      <span>{sticker} VIP PASS</span>
-                    </div>
-                  )}
-
-                  {downloading ? (
-                    <div className="w-full">{isFlipped ? renderBackFace() : renderFrontFace()}</div>
-                  ) : (
-                    <div
-                      className="relative w-full"
-                      style={{
-                        transformStyle: 'preserve-3d',
-                        transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-                        transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)'
-                      }}
-                    >
-                      <div style={{ backfaceVisibility: 'hidden' }}>{renderFrontFace()}</div>
-                      <div
-                        className="absolute inset-0 flex items-center"
-                        style={{
-                          backfaceVisibility: 'hidden',
-                          transform: 'rotateY(180deg)'
+              {/* 2-Column Studio Layout (Desktop: Card Left | Unified Customization Panel Right) */}
+              <div className="grid items-start gap-7 lg:grid-cols-12">
+                {/* Left 7 cols: Switches + 3D Card + Save PNG */}
+                <div className="space-y-4 lg:col-span-7">
+                  {/* Aspect Ratio Switcher + 3D Flip Button */}
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <div className="inline-flex items-center gap-1.5 rounded-2xl border border-pink-200 bg-white/90 p-1.5 shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setAspect('standard');
                         }}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                          aspect === 'standard'
+                            ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                            : 'text-meekor-ink/70 hover:bg-pink-50'
+                        }`}
                       >
-                        {renderBackFace()}
-                      </div>
+                        <CreditCard className="h-3.5 w-3.5" /> การ์ดปกติ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setAspect('story');
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                          aspect === 'story'
+                            ? 'bg-gradient-to-r from-pink-400 to-purple-400 text-white shadow-sm'
+                            : 'text-meekor-ink/70 hover:bg-pink-50'
+                        }`}
+                      >
+                        <Smartphone className="h-3.5 w-3.5" /> IG Story (9:16)
+                      </button>
                     </div>
-                  )}
 
-                  {aspect === 'story' && (
-                    <div
-                      className={`z-10 pb-1 text-center text-[11px] font-bold ${
-                        isDark ? 'text-rose-200/80' : 'text-pink-500'
-                      }`}
-                    >
-                      meekormeekor.com • Year-End 2026 💖
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Watching Since Optional Tag Picker */}
-              <div className="glass-card mx-auto max-w-lg rounded-2xl p-4 space-y-2.5 text-left">
-                <p className="text-xs font-extrabold text-pink-700">
-                  💘 ป้าย “โดนตกตั้งแต่เมื่อไหร่?”{' '}
-                  <span className="font-normal text-meekor-ink/55">(เลือกใส่หรือไม่ใส่ก็ได้)</span>
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {WATCHING_SINCE_PRESETS.map((p) => (
                     <button
-                      key={p.id}
                       type="button"
                       onClick={() => {
                         playClick();
-                        setWatchingPreset(p.id);
+                        setIsFlipped((v) => !v);
                       }}
-                      className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
-                        watchingPreset === p.id
-                          ? 'border-pink-400 bg-pink-500 text-white shadow-sm'
-                          : 'border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
-                      }`}
+                      className="inline-flex items-center gap-1.5 rounded-2xl border border-purple-300 bg-purple-50 px-4 py-2.5 text-xs font-bold text-purple-700 shadow-sm transition hover:bg-purple-100 active:scale-95"
                     >
-                      {p.label}
+                      <RotateCw
+                        className={`h-3.5 w-3.5 transition-transform duration-500 ${
+                          isFlipped ? 'rotate-180' : ''
+                        }`}
+                      />
+                      {isFlipped ? 'กลับไปด้านหน้า' : 'พลิกดูด้านหลัง 3D'}
                     </button>
-                  ))}
-                </div>
-                {watchingPreset === 'custom' && (
-                  <input
-                    type="text"
-                    maxLength={32}
-                    value={customWatching}
-                    onChange={(e) => setCustomWatching(e.target.value)}
-                    placeholder="พิมพ์เองสั้นๆ เช่น ตั้งแต่คลิปวาตาชูได..."
-                    className="w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2 text-xs text-meekor-ink focus:border-pink-400 focus:outline-none"
-                  />
-                )}
-              </div>
+                  </div>
 
-              {/* Corner Sticker Picker */}
-              <div className="glass-card mx-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5">
-                <span className="mr-1 text-xs font-bold text-pink-600">สติกเกอร์มุมการ์ด:</span>
-                {STICKER_PRESETS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    title={s.label}
-                    onClick={() => {
-                      playClick();
-                      setSticker(s.emoji);
-                    }}
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl border text-lg transition ${
-                      sticker === s.emoji
-                        ? 'scale-110 border-pink-400 bg-pink-100 shadow-sm'
-                        : 'border-pink-200 bg-white hover:bg-pink-50'
-                    }`}
+                  {/* 3D Tilt + Flip Wrapper + Export Container */}
+                  <div
+                    className={`flex justify-center ${justRevealed ? 'animate-card-reveal' : ''}`}
+                    style={{ perspective: '1200px' }}
                   >
-                    {s.emoji}
-                  </button>
-                ))}
-              </div>
+                    <div
+                      ref={exportRef}
+                      onPointerMove={handlePointerMove}
+                      onPointerLeave={handlePointerLeave}
+                      style={{
+                        transform: downloading
+                          ? 'none'
+                          : `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+                        transition: tilt.active ? 'transform 80ms ease-out' : 'transform 400ms ease-out'
+                      }}
+                      className={
+                        aspect === 'story'
+                          ? `relative flex w-full max-w-[380px] aspect-[9/16] flex-col items-center justify-between overflow-hidden rounded-[2rem] p-5 shadow-neon-pink ${
+                              isDark
+                                ? 'bg-gradient-to-b from-[#160B24] via-[#261136] to-[#120A1E]'
+                                : 'bg-gradient-to-b from-[#FFE5F1] via-[#FFF6FA] to-[#F3E8FF]'
+                            }`
+                          : 'w-full max-w-md'
+                      }
+                    >
+                      {aspect === 'story' && (
+                        <div
+                          className={`z-10 flex w-full items-center justify-between px-2 pt-1 text-[11px] font-extrabold ${
+                            isDark ? 'text-rose-200' : 'text-pink-600'
+                          }`}
+                        >
+                          <span>✨ MEEKORMEEKOR 2026</span>
+                          <span>{sticker} VIP PASS</span>
+                        </div>
+                      )}
 
-              {/* Download Button */}
-              <div className="flex flex-col items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  disabled={downloading}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-purple-400 px-8 py-3.5 text-sm font-bold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95 disabled:opacity-50"
-                >
-                  <Download className="h-4 w-4" />
-                  {downloading
-                    ? 'กำลังสร้างรูปการ์ด...'
-                    : isFlipped
-                      ? 'บันทึกรูปการ์ดด้านหลัง (PNG)'
-                      : aspect === 'story'
-                        ? 'บันทึกรูปลง IG Story (9:16 PNG)'
-                        : 'บันทึกรูปการ์ดด้านหน้า (PNG)'}
-                </button>
-                <p className="text-[11px] text-meekor-ink/55">
-                  เกรดการ์ดและข้อความถูกบันทึกไว้ให้คุณแล้ว กลับมาเปิดดูเมื่อไหร่ก็จะเป็นใบเดิม ✨
-                </p>
+                      {downloading ? (
+                        <div className="w-full">{isFlipped ? renderBackFace() : renderFrontFace()}</div>
+                      ) : (
+                        <div
+                          className="relative w-full"
+                          style={{
+                            transformStyle: 'preserve-3d',
+                            transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                            transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)'
+                          }}
+                        >
+                          <div style={{ backfaceVisibility: 'hidden' }}>{renderFrontFace()}</div>
+                          <div
+                            className="absolute inset-0 flex items-center"
+                            style={{
+                              backfaceVisibility: 'hidden',
+                              transform: 'rotateY(180deg)'
+                            }}
+                          >
+                            {renderBackFace()}
+                          </div>
+                        </div>
+                      )}
+
+                      {aspect === 'story' && (
+                        <div
+                          className={`z-10 pb-1 text-center text-[11px] font-bold ${
+                            isDark ? 'text-rose-200/80' : 'text-pink-500'
+                          }`}
+                        >
+                          meekormeekor.com • Year-End 2026 💖
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Download Button */}
+                  <div className="flex flex-col items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleDownload}
+                      disabled={downloading}
+                      className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-purple-400 px-8 py-3.5 text-sm font-bold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95 disabled:opacity-50"
+                    >
+                      <Download className="h-4 w-4" />
+                      {downloading
+                        ? 'กำลังสร้างรูปการ์ด...'
+                        : isFlipped
+                          ? 'บันทึกรูปการ์ดด้านหลัง (PNG)'
+                          : aspect === 'story'
+                            ? 'บันทึกรูปลง IG Story (9:16 PNG)'
+                            : 'บันทึกรูปการ์ดด้านหน้า (PNG)'}
+                    </button>
+                    <p className="text-[11px] text-meekor-ink/55">
+                      เกรดการ์ดและข้อความถูกบันทึกไว้ให้คุณแล้ว กลับมาเปิดดูเมื่อไหร่ก็จะเป็นใบเดิม ✨
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right 5 cols: Unified Clean Customization Studio Panel */}
+                <aside className="glass-card neon-border rounded-3xl p-5 sm:p-6 text-left space-y-5 lg:col-span-5">
+                  <div className="border-b border-pink-100 pb-3">
+                    <h2 className="text-sm font-bold text-pink-700">🎨 ตกแต่งการ์ด VIP ของคุณ</h2>
+                    <p className="text-[11px] text-meekor-ink/60">
+                      ปรับป้ายและสติกเกอร์แล้วดูตัวอย่างเปลี่ยนสดๆ ด้านข้างได้เลย
+                    </p>
+                  </div>
+
+                  {/* 1. Corner Sticker Picker */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-pink-700">✨ สติกเกอร์มุมการ์ด</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {STICKER_PRESETS.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          title={s.label}
+                          onClick={() => {
+                            playClick();
+                            setSticker(s.emoji);
+                          }}
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl border text-lg transition ${
+                            sticker === s.emoji
+                              ? 'scale-110 border-pink-400 bg-pink-100 shadow-sm'
+                              : 'border-pink-200 bg-white hover:bg-pink-50'
+                          }`}
+                        >
+                          {s.emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 2. Watching Since Tag */}
+                  <div className="space-y-2 border-t border-pink-100 pt-4">
+                    <p className="text-xs font-bold text-pink-700">
+                      💘 ป้าย “โดนตกตั้งแต่เมื่อไหร่?”{' '}
+                      <span className="font-normal text-meekor-ink/55">(เลือกใส่ได้)</span>
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {WATCHING_SINCE_PRESETS.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            setWatchingPreset(p.id);
+                          }}
+                          className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                            watchingPreset === p.id
+                              ? 'border-pink-400 bg-pink-500 text-white shadow-sm'
+                              : 'border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                    {watchingPreset === 'custom' && (
+                      <input
+                        type="text"
+                        maxLength={32}
+                        value={customWatching}
+                        onChange={(e) => setCustomWatching(e.target.value)}
+                        placeholder="พิมพ์เองสั้นๆ เช่น ตั้งแต่คลิปวาตาชูได..."
+                        className="w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2 text-xs text-meekor-ink focus:border-pink-400 focus:outline-none"
+                      />
+                    )}
+                  </div>
+
+                  {/* 3. Optional Chat Persona Title Badge (from /persona game) */}
+                  <div className="space-y-2 border-t border-pink-100 pt-4">
+                    <p className="text-xs font-bold text-purple-700">
+                      🎭 ป้ายฉายาชาวแชท{' '}
+                      <span className="font-normal text-meekor-ink/55">(จากเกมทายสายชาวแชท)</span>
+                    </p>
+                    {myPersona ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            setShowPersonaBadge(false);
+                          }}
+                          className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                            !showPersonaBadge
+                              ? 'border-pink-400 bg-pink-500 text-white shadow-sm'
+                              : 'border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+                          }`}
+                        >
+                          ไม่ใส่
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            setShowPersonaBadge(true);
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                            showPersonaBadge
+                              ? 'border-purple-400 bg-purple-500 text-white shadow-sm'
+                              : 'border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100'
+                          }`}
+                        >
+                          {myPersona.emoji} {myPersona.title}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-purple-200 bg-purple-50/50 px-3.5 py-2.5 text-[11px] text-meekor-ink/65">
+                        <span>ยังไม่มีฉายาชาวแชท</span>
+                        <Link
+                          href="/persona"
+                          className="font-bold text-purple-600 underline hover:text-purple-800"
+                        >
+                          ไปเล่นทายสายชาวแชท →
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                </aside>
               </div>
             </div>
           )

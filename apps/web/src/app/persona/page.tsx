@@ -35,10 +35,12 @@ import {
 
 type GamePhase = 'intro' | 'playing' | 'analyzing' | 'result';
 
+const SAVED_RESULT_KEY = 'meekor_persona_saved_result_v1';
+
 function PersonaRadarChart({ stats }: { stats: PersonaStatAxes }) {
   const cx = 140;
-  const cy = 112;
-  const r = 64;
+  const cy = 116;
+  const r = 74;
 
   const diamondPoints = (scale: number) =>
     [
@@ -56,15 +58,15 @@ function PersonaRadarChart({ stats }: { stats: PersonaStatAxes }) {
   const statPoly = `${pTop.x},${pTop.y} ${pRight.x},${pRight.y} ${pBottom.x},${pBottom.y} ${pLeft.x},${pLeft.y}`;
 
   return (
-    <svg viewBox="0 0 280 224" className="mx-auto h-auto w-full max-w-[260px] select-none">
+    <svg viewBox="0 0 280 232" className="mx-auto h-auto w-full select-none">
       {/* Concentric MMO diamond rings */}
       {[1, 0.75, 0.5, 0.25].map((scale) => (
         <polygon
           key={scale}
           points={diamondPoints(scale)}
-          fill={scale === 1 ? 'rgba(255,244,248,0.8)' : 'none'}
+          fill={scale === 1 ? 'rgba(255,244,248,0.85)' : 'none'}
           stroke="#FBCFE8"
-          strokeWidth={scale === 1 ? 1.5 : 1}
+          strokeWidth={scale === 1 ? 1.6 : 1}
         />
       ))}
       {/* Cross axes */}
@@ -82,26 +84,26 @@ function PersonaRadarChart({ stats }: { stats: PersonaStatAxes }) {
 
       {/* Vertex Dots */}
       {[pTop, pRight, pBottom, pLeft].map((pt, i) => (
-        <circle key={i} cx={pt.x} cy={pt.y} r="4" fill="#EC4899" stroke="#FFFFFF" strokeWidth="1.5" />
+        <circle key={i} cx={pt.x} cy={pt.y} r="4.5" fill="#EC4899" stroke="#FFFFFF" strokeWidth="1.8" />
       ))}
 
       {/* Axis Labels */}
-      <text x={cx} y={24} textAnchor="middle" fontSize="11" fontWeight="700" fill="#BE185D">
+      <text x={cx} y={22} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#BE185D">
         😈 ป่วน {stats.chaos}%
       </text>
-      <text x={cx + r + 10} y={cy - 4} textAnchor="start" fontSize="11" fontWeight="700" fill="#E11D48">
+      <text x={cx + r + 8} y={cy - 4} textAnchor="start" fontSize="11.5" fontWeight="700" fill="#E11D48">
         💖 ซัพพอร์ต
       </text>
-      <text x={cx + r + 10} y={cy + 11} textAnchor="start" fontSize="11" fontWeight="700" fill="#E11D48">
+      <text x={cx + r + 8} y={cy + 12} textAnchor="start" fontSize="11.5" fontWeight="700" fill="#E11D48">
         {stats.support}%
       </text>
-      <text x={cx} y={cy + r + 24} textAnchor="middle" fontSize="11" fontWeight="700" fill="#7E22CE">
+      <text x={cx} y={cy + r + 24} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#7E22CE">
         👀 ซุ่ม {stats.stealth}%
       </text>
-      <text x={cx - r - 10} y={cy - 4} textAnchor="end" fontSize="11" fontWeight="700" fill="#D97706">
+      <text x={cx - r - 8} y={cy - 4} textAnchor="end" fontSize="11.5" fontWeight="700" fill="#D97706">
         ⚡ ไวแชท
       </text>
-      <text x={cx - r - 10} y={cy + 11} textAnchor="end" fontSize="11" fontWeight="700" fill="#D97706">
+      <text x={cx - r - 8} y={cy + 12} textAnchor="end" fontSize="11.5" fontWeight="700" fill="#D97706">
         {stats.speed}%
       </text>
     </svg>
@@ -134,6 +136,29 @@ export default function ChatPersonaGamePage() {
   const [visibleChatCount, setVisibleChatCount] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
+
+  // Restore saved result when returning from another page (unless user clicks Play Again)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SAVED_RESULT_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        personaId?: string;
+        stats?: PersonaStatAxes;
+        guestId?: string | null;
+      };
+      if (parsed.guestId && guest?.id && parsed.guestId !== guest.id) return;
+      const found = parsed.personaId
+        ? PERSONAS[parsed.personaId as keyof typeof PERSONAS]
+        : undefined;
+      if (found && parsed.stats) {
+        setResult({ persona: found, stats: parsed.stats });
+        setPhase('result');
+      }
+    } catch {
+      // ignore
+    }
+  }, [guest?.id]);
 
   useEffect(() => {
     apiFetch<PersonaStatsResponse>('/api/persona/stats', {
@@ -223,6 +248,11 @@ export default function ChatPersonaGamePage() {
 
   function handleResetToIntro() {
     playClick();
+    try {
+      localStorage.removeItem(SAVED_RESULT_KEY);
+    } catch {
+      // ignore
+    }
     setStageIdx(0);
     setAnswers([]);
     setPendingReply(null);
@@ -277,6 +307,18 @@ export default function ChatPersonaGamePage() {
         playAnalyzing();
         const computed = calculatePersonaResult(nextAnswers);
         setResult(computed);
+        try {
+          localStorage.setItem(
+            SAVED_RESULT_KEY,
+            JSON.stringify({
+              personaId: computed.persona.id,
+              stats: computed.stats,
+              guestId: guest?.id ?? null
+            })
+          );
+        } catch {
+          // ignore
+        }
 
         apiFetch<PersonaStatsResponse>('/api/persona/submit', {
           method: 'POST',
@@ -680,7 +722,7 @@ export default function ChatPersonaGamePage() {
                             </span>
                           </div>
                           <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-pink-600/85">
-                            <span>คุณคือ 1 ใน {myPct}% ที่ได้ฉายานี้</span>
+                            <span>#MeekorMeekor2026</span>
                             <span>meekormeekor.com</span>
                           </div>
                         </div>

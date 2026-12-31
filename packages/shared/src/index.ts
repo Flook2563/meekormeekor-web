@@ -241,7 +241,9 @@ export type ActivityLogType =
   | 'CARD_SECRET'
   | 'CLIP_SUBMIT'
   | 'PHOTO_SUBMIT'
-  | 'QUIZ_FINISH';
+  | 'QUIZ_FINISH'
+  | 'PERSONA'
+  | 'COUPLE_WISH';
 
 export interface ActivityLogEntry {
   id: string;

@@ -35,6 +35,8 @@ interface HistoryPayload {
     totalDoodles: number;
     totalGallery: number;
     totalClips: number;
+    totalPersonaPlayers?: number;
+    totalCoupleWishes?: number;
     totalActivityLogs: number;
   };
   guests: GuestWithPresence[];
@@ -73,7 +75,9 @@ const LOG_BADGE: Record<ActivityLogType, { label: string; cls: string }> = {
   CARD_SECRET: { label: '💎 การ์ด SECRET', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
   CLIP_SUBMIT: { label: '🎬 ส่งคลิป', cls: 'bg-pink-100 text-pink-700 border-pink-200' },
   PHOTO_SUBMIT: { label: '📸 ส่งภาพ', cls: 'bg-sky-100 text-sky-700 border-sky-200' },
-  QUIZ_FINISH: { label: '🏆 จบ Quiz', cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' }
+  QUIZ_FINISH: { label: '🏆 จบ Quiz', cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+  PERSONA: { label: '🎭 สายชาวแชท', cls: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200' },
+  COUPLE_WISH: { label: '💕 อวยพรคู่รัก', cls: 'bg-rose-100 text-rose-700 border-rose-200' }
 };
 
 const PAGE_SIZE = 30;
@@ -296,7 +300,7 @@ export default function AdminHistoryPage() {
 
         {/* Overview Stats */}
         {data && (
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {[
               ['👥 ผู้เล่นทั้งหมด', data.stats.totalGuests],
               ['🏆 รอบ Quiz ที่จบ', data.stats.totalQuizRuns],
@@ -304,7 +308,9 @@ export default function AdminHistoryPage() {
               ['💬 คำตอบ Q&A', data.stats.totalQAResponses],
               ['🎨 ภาพวาด', data.stats.totalDoodles],
               ['📸 รูปแกลเลอรี', data.stats.totalGallery],
-              ['🎬 คลิป TikTok', data.stats.totalClips]
+              ['🎬 คลิป TikTok', data.stats.totalClips],
+              ['🎭 ทายสายชาวแชท', data.stats.totalPersonaPlayers ?? 0],
+              ['💕 อวยพรคู่รัก', data.stats.totalCoupleWishes ?? 0]
             ].map(([label, val]) => (
               <div
                 key={String(label)}
@@ -682,6 +688,8 @@ export default function AdminHistoryPage() {
               {(
                 [
                   ['ALL', 'ทั้งหมด'],
+                  ['PERSONA', '🎭 สายชาวแชท'],
+                  ['COUPLE_WISH', '💕 อวยพรคู่รัก'],
                   ['GACHA', '🔮 กาชา'],
                   ['CARD_SECRET', '💎 การ์ด SECRET'],
                   ['CLIP_SUBMIT', '🎬 ส่งคลิป'],

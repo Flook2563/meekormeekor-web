@@ -757,6 +757,19 @@ const personaSubmitSchema = z.object({
   anonKey: z.string().min(4).max(64).optional()
 });
 
+const PERSONA_LABELS: Record<(typeof VALID_PERSONA_IDS)[number], string> = {
+  troublemaker: '😈 ชาวแชทสายป่วน',
+  lurker: '👀 ชาวแชทสายซุ่มเงียบ',
+  captain: '🚢 กัปตันเรือไมเนอร์-เฮียลี',
+  supporter: '💖 ชาวแชทสายซัพพอร์ต',
+  speedster: '⚡ ชาวแชทมือไว',
+  laugher: '😂 ชาวแชทสายขำ',
+  donator: '💸 ชาวแชทสายโดเนทแซว',
+  vod: '🎬 ชาวแชทสายย้อนหลัง',
+  creative: '🎨 ชาวแชทสายครีเอทีฟ',
+  veteran: '👑 ชาวแชทพันธุ์แท้'
+};
+
 app.post('/api/persona/submit', async (req, reply) => {
   const parsed = personaSubmitSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -765,7 +778,13 @@ app.post('/api/persona/submit', async (req, reply) => {
   const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
   const guest = token ? store.getGuestByToken(token) : undefined;
   const key = guest?.id ?? (parsed.data.anonKey ? `anon:${parsed.data.anonKey}` : `ip:${req.ip}`);
-  return store.recordPersonaResult(key, parsed.data.personaId);
+  const stats = store.recordPersonaResult(key, parsed.data.personaId);
+  store.addActivityLog({
+    type: 'PERSONA',
+    actorName: guest?.displayName ?? 'ชาวแชท',
+    summary: `เล่นทายสายชาวแชท ได้ฉายา "${PERSONA_LABELS[parsed.data.personaId]}"`
+  });
+  return stats;
 });
 
 app.post('/api/relationship/heart', async (req) => {
@@ -802,6 +821,11 @@ app.post('/api/relationship/wishes', async (req, reply) => {
     guestId: guest.id,
     authorName: guest.displayName,
     content: cleanContent
+  });
+  store.addActivityLog({
+    type: 'COUPLE_WISH',
+    actorName: guest.displayName,
+    summary: `ฝากคำอวยพรหน้า Relationship: "${cleanContent.slice(0, 60)}${cleanContent.length > 60 ? '...' : ''}"`
   });
   io.emit('relationship:wishNew', wish);
   return wish;
@@ -1340,6 +1364,8 @@ app.get('/api/admin/history', { preHandler: requireAdmin }, async () => {
   const doodles = store.listDoodles();
   const gallery = store.listGalleryPhotos(true);
   const clips = store.listClips(true);
+  const personaStats = store.getPersonaStats();
+  const coupleWishes = store.listCoupleWishes();
 
   return {
     stats: {
@@ -1351,6 +1377,8 @@ app.get('/api/admin/history', { preHandler: requireAdmin }, async () => {
       totalDoodles: doodles.length,
       totalGallery: gallery.length,
       totalClips: clips.length,
+      totalPersonaPlayers: personaStats.totalPlayers,
+      totalCoupleWishes: coupleWishes.length,
       totalActivityLogs: activityLogs.length
     },
     guests,

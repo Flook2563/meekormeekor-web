@@ -188,17 +188,18 @@ export default function ChatPersonaGamePage() {
 
     setTimeout(() => {
       setIsTransitioning(true);
-    }, 520);
+    }, 420);
 
     setTimeout(() => {
       setAnswers(nextAnswers);
       setPendingReply(null);
-      setIsTransitioning(false);
 
       if (stageIdx + 1 < PERSONA_STAGES.length) {
         setStageIdx(stageIdx + 1);
+        requestAnimationFrame(() => setIsTransitioning(false));
       } else {
         // Finished all 8 stages!
+        setIsTransitioning(false);
         setPhase('analyzing');
         playAnalyzing();
         const computed = calculatePersonaResult(nextAnswers);
@@ -226,7 +227,7 @@ export default function ChatPersonaGamePage() {
           });
         }, 950);
       }
-    }, 760);
+    }, 620);
   }
 
   async function handleSavePng() {
@@ -273,7 +274,7 @@ export default function ChatPersonaGamePage() {
         {/* Page Header */}
         <div className="text-center space-y-1.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3.5 py-1 text-xs font-bold text-pink-600 shadow-sm">
-            <Sparkles className="h-3.5 w-3.5" /> 1 คืนในไลฟ์พี่ไมเนอร์
+            <Sparkles className="h-3.5 w-3.5" /> 1 คืนในไลฟ์ MeekorMeekor
           </span>
           <h1 className="text-2xl font-bold text-pink-700 sm:text-3xl">
             🎭 คุณคือชาวแชทสายไหน?
@@ -361,20 +362,15 @@ export default function ChatPersonaGamePage() {
               />
             </div>
 
-            {/* Split: Cozy Streamer Screen (Left) + Soft Pastel Live Chat (Right) */}
-            <div
-              key={`stage-${currentStage.id}`}
-              className={`animate-vn-scene grid border-b border-pink-100 transition-opacity duration-200 md:grid-cols-5 ${
-                isTransitioning ? 'opacity-0' : 'opacity-100'
-              }`}
-            >
-              {/* Left 3 cols: Streamer Screen */}
-              <div className="relative flex min-h-[340px] sm:min-h-[420px] flex-col justify-between overflow-hidden bg-[#3a1f34] p-5 text-white md:col-span-3 sm:p-7">
+            {/* Split: Cozy Streamer Screen (Left) + Soft Pastel Live Chat (Right) — NEVER unmount image container! */}
+            <div className="grid border-b border-pink-100 md:grid-cols-5">
+              {/* Left 3 cols: Persistent Streamer Screen (zero flicker!) */}
+              <div className="relative flex min-h-[220px] md:min-h-[420px] flex-col justify-between overflow-hidden bg-[#3a1f34] p-4 text-white md:col-span-3 sm:p-7">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/persona/meekor-live.jpg"
                   alt="MeekorMeekor Stream"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 transition-transform duration-700"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2b1326]/95 via-[#2b1326]/45 to-[#2b1326]/40" />
 
@@ -383,25 +379,31 @@ export default function ChatPersonaGamePage() {
                   <span className="rounded-full bg-black/50 px-3 py-1 font-semibold backdrop-blur-sm">
                     Kick • MeekorMeekor
                   </span>
-                  <span className="rounded-full bg-pink-500/95 px-3 py-1 font-bold shadow">
+                  <span
+                    className={`rounded-full bg-pink-500/95 px-3 py-1 font-bold shadow transition-opacity duration-200 ${
+                      isTransitioning ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  >
                     {currentStage.sceneBadge}
                   </span>
                 </div>
 
-                {/* Visual Novel Speech Bubble (Typewriter — click to skip typing) */}
+                {/* Visual Novel Speech Bubble (Typewriter — smooth text fade, never unmounts!) */}
                 <div
                   onClick={() => setTypedChars(currentStage.speech.length)}
-                  className="relative z-10 my-5 flex cursor-pointer items-start gap-3.5"
+                  className={`relative z-10 my-3 sm:my-5 flex cursor-pointer items-start gap-3 transition-all duration-200 ${
+                    isTransitioning ? 'translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
+                  }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/images/brand/meekor-icon.jpg"
                     alt="MeekorMeekor"
-                    className="h-14 w-14 shrink-0 rounded-2xl border-2 border-pink-300 object-cover shadow-md"
+                    className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-2xl border-2 border-pink-300 object-cover shadow-md"
                   />
-                  <div className="min-h-[84px] flex-1 rounded-2xl rounded-tl-sm bg-white/95 px-5 py-3.5 text-meekor-ink shadow-md">
-                    <p className="text-xs font-bold text-pink-600">พี่ไมเนอร์ (MeekorMeekor)</p>
-                    <p className="mt-1 text-base font-bold leading-relaxed sm:text-lg">
+                  <div className="min-h-[82px] sm:min-h-[92px] flex-1 rounded-2xl rounded-tl-sm bg-white/95 px-4 py-3 sm:px-5 sm:py-3.5 text-meekor-ink shadow-md">
+                    <p className="text-xs font-bold text-pink-600">MeekorMeekor (ไมเนอร์)</p>
+                    <p className="mt-1 text-sm font-bold leading-relaxed sm:text-lg">
                       {currentStage.speech.slice(0, typedChars)}
                       {typedChars < currentStage.speech.length && (
                         <span className="ml-0.5 inline-block h-4 w-1 animate-pulse bg-pink-400 align-middle" />
@@ -411,19 +413,27 @@ export default function ChatPersonaGamePage() {
                 </div>
 
                 {/* Narrator Box */}
-                <p className="relative z-10 rounded-xl bg-black/50 px-4 py-2.5 text-sm leading-relaxed text-pink-100 backdrop-blur-sm">
+                <p
+                  className={`relative z-10 rounded-xl bg-black/50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm leading-relaxed text-pink-100 backdrop-blur-sm transition-opacity duration-200 ${
+                    isTransitioning ? 'opacity-0' : 'opacity-100'
+                  }`}
+                >
                   {currentStage.narrator}
                 </p>
               </div>
 
               {/* Right 2 cols: Live Chat Box (Staggered Pop-in with Real Community Names!) */}
-              <div className="flex flex-col justify-between bg-[#fff9fc] p-5 md:col-span-2">
+              <div className="flex flex-col justify-between bg-[#fff9fc] p-4 sm:p-5 md:col-span-2">
                 <div>
-                  <div className="mb-3 flex items-center justify-between border-b border-pink-100 pb-2 text-xs font-bold text-pink-600">
+                  <div className="mb-2.5 sm:mb-3 flex items-center justify-between border-b border-pink-100 pb-2 text-xs font-bold text-pink-600">
                     <span>💬 แชทสดในไลฟ์</span>
                     <span className="text-emerald-600">● Live</span>
                   </div>
-                  <div className="space-y-2.5 text-sm">
+                  <div
+                    className={`space-y-2 sm:space-y-2.5 text-xs sm:text-sm transition-opacity duration-200 ${
+                      isTransitioning ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  >
                     {stageChats.slice(0, visibleChatCount).map((ch, idx) => (
                       <div
                         key={`${currentStage.id}-ch-${idx}`}
@@ -437,13 +447,13 @@ export default function ChatPersonaGamePage() {
                 </div>
 
                 {/* User Reply Pop-In */}
-                <div className="mt-4">
+                <div className="mt-3 sm:mt-4">
                   {pendingReply ? (
-                    <div className="animate-vn-chat rounded-xl border border-pink-300 bg-pink-100/90 px-3.5 py-2.5 text-sm font-bold text-pink-800 shadow-sm">
+                    <div className="animate-vn-chat rounded-xl border border-pink-300 bg-pink-100/90 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-pink-800 shadow-sm">
                       🐾 {displayName}: <span className="font-semibold">{pendingReply}</span>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-pink-200 bg-white/70 px-3.5 py-2.5 text-xs text-pink-400">
+                    <div className="rounded-xl border border-dashed border-pink-200 bg-white/70 px-3.5 py-2 text-xs text-pink-400">
                       เลือกคำตอบด้านล่างเพื่อส่งแชท...
                     </div>
                   )}
@@ -451,34 +461,36 @@ export default function ChatPersonaGamePage() {
               </div>
             </div>
 
-            {/* Bottom: 4 Interactive Choices (Staggered Visual Novel Reveal) */}
-            <div
-              key={`choices-${currentStage.id}`}
-              className={`bg-white/95 p-5 sm:p-7 space-y-3.5 transition-opacity duration-200 ${
-                isTransitioning ? 'opacity-0' : 'opacity-100'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Bottom: 4 Interactive Choices (Uniform Height, Vertically Centered, Zero Remount Flicker!) */}
+            <div className="bg-white/95 p-4 sm:p-7 space-y-3.5">
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 transition-opacity duration-200 ${
+                  isTransitioning ? 'opacity-0' : 'opacity-100'
+                }`}
+              >
                 <p className="text-sm font-bold text-pink-700 sm:text-base">
                   👇 {currentStage.title}
                 </p>
                 <span className="text-xs text-meekor-ink/55">เลือก 1 ข้อ</span>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div
+                className={`grid auto-rows-fr gap-3 sm:grid-cols-2 transition-all duration-200 ${
+                  isTransitioning ? 'translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
+                }`}
+              >
                 {currentStage.choices.map((c, idx) => (
                   <button
                     key={idx}
                     type="button"
-                    disabled={Boolean(pendingReply)}
+                    disabled={Boolean(pendingReply) || isTransitioning}
                     onClick={() => handlePickChoice(idx)}
-                    style={{ animationDelay: `${idx * 65}ms` }}
-                    className="animate-vn-choice group flex w-full items-start gap-3 rounded-2xl border border-pink-200 bg-pink-50/35 px-4 py-3.5 sm:px-5 sm:py-4 text-left text-sm font-semibold text-meekor-ink transition hover:-translate-y-0.5 hover:border-pink-400 hover:bg-pink-50 hover:shadow-sm active:scale-[0.99] disabled:opacity-60 sm:text-[15px]"
+                    className="group flex h-full min-h-[72px] w-full items-center gap-3.5 rounded-2xl border border-pink-200 bg-pink-50/35 px-4 py-3.5 sm:px-5 sm:py-4 text-left text-sm font-semibold text-meekor-ink transition hover:-translate-y-0.5 hover:border-pink-400 hover:bg-pink-50 hover:shadow-sm active:scale-[0.99] disabled:opacity-60 sm:text-[15px]"
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-rose-400 text-xs font-bold text-white shadow-sm">
                       {String.fromCharCode(65 + idx)}
                     </span>
-                    <span className="leading-relaxed">{c.label}</span>
+                    <span className="leading-snug">{c.label}</span>
                   </button>
                 ))}
               </div>

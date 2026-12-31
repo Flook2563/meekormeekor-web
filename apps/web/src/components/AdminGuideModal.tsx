@@ -6,7 +6,6 @@ import {
   ArrowRight,
   BookOpen,
   Gamepad2,
-  Shield,
   ShieldCheck,
   Tv,
   X
@@ -18,7 +17,7 @@ interface AdminGuideModalProps {
   onClose: () => void;
 }
 
-type AdminGuideTab = 'quiz' | 'obs' | 'moderation' | 'roles';
+type AdminGuideTab = 'quiz' | 'obs' | 'moderation';
 
 const OBS_STAGES = [
   {
@@ -84,7 +83,7 @@ export function AdminGuideModal({ open, onClose }: AdminGuideModalProps) {
                   📖 คู่มือคุมงานหลังบ้าน & OBS Stage (Admin Runbook)
                 </h2>
                 <p className="text-xs text-meekor-ink/60">
-                  ขั้นตอนเปิด Live Quiz, ตั้งค่า OBS Browser Source, ตรวจอนุมัติ และการใช้ปุ่มรีเซ็ต
+                  ขั้นตอนเปิด Live Quiz, ตั้งค่า OBS Browser Source, ตรวจอนุมัติ และวงล้อสุ่มแจกรางวัล
                 </p>
               </div>
             </div>
@@ -108,8 +107,7 @@ export function AdminGuideModal({ open, onClose }: AdminGuideModalProps) {
               [
                 ['quiz', '🎮 วิธีเปิด Live Quiz', Gamepad2],
                 ['obs', '📺 คู่มือ OBS Stage (7 หน้า)', Tv],
-                ['moderation', '🛡️ ตรวจอนุมัติ & วงล้อสุ่ม', ShieldCheck],
-                ['roles', '🔐 สิทธิ์ Admin & รีเซ็ต', Shield]
+                ['moderation', '🛡️ ตรวจอนุมัติ & วงล้อสุ่ม', ShieldCheck]
               ] as const
             ).map(([key, label, Icon]) => (
               <button
@@ -243,35 +241,6 @@ export function AdminGuideModal({ open, onClose }: AdminGuideModalProps) {
                 <p className="text-xs leading-relaxed text-meekor-ink/75">
                   ในหน้าวงล้อสามารถเลือกกลุ่มรายชื่อได้ทั้ง <strong>ชาวแชททั้งหมด</strong>, <strong>คนที่เขียน Wall</strong>, หรือ <strong>ผู้เล่น Live Quiz แยกตามรอบที่จบไปแล้ว</strong> — ส่วนหน้า `/admin/history` ใช้ดูรายชื่อคนที่ออนไลน์อยู่ตอนนี้, ผล Quiz ย้อนหลัง, และกด <strong>Export CSV</strong> เก็บไว้ได้
                 </p>
-              </div>
-            </div>
-          )}
-
-          {tab === 'roles' && (
-            <div className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-pink-200 bg-white/95 p-4 space-y-1.5">
-                  <p className="text-sm font-bold text-pink-700">🛡️ สิทธิ์ Admin ทั่วไป</p>
-                  <ul className="space-y-1 text-xs text-meekor-ink/75 list-disc list-inside">
-                    <li>คุม Live Quiz ทุกรอบ & เปิด OBS Stage ทุกหน้า</li>
-                    <li>อนุมัติ / ซ่อน / ลบ Wall, Q&A, คลิป, ภาพ, วาดรูป</li>
-                    <li>ดูประวัติกิจกรรม, รายชื่อผู้เล่น, แบนผู้เล่นเกรียน</li>
-                    <li>เปิด/ปิดเมนูฟีเจอร์ทั่วไปแบบ Real-time</li>
-                  </ul>
-                </div>
-
-                <div className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 space-y-1.5">
-                  <p className="text-sm font-bold text-amber-800">👑 สิทธิ์ Super Admin</p>
-                  <ul className="space-y-1 text-xs text-meekor-ink/75 list-disc list-inside">
-                    <li>ทำได้ทุกอย่างของ Admin + แก้ไขหน้า <strong>Relationship</strong></li>
-                    <li>เปิด/ปิดเมนู Relationship และจัดการคำอวยพรคู่รัก</li>
-                    <li>ใช้งานปุ่ม <strong>Pre-Live Reset / ล้างรายชื่อทดสอบ</strong> (ต้องกดปุ่มแสดงโซนอันตราย + พิมพ์ <code>RESET</code> เพื่อกันเผลอกด)</li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-xs leading-relaxed text-rose-900">
-                <strong>⚠️ หมายเหตุเรื่อง Pre-Live Reset:</strong> ปุ่มล้างข้อมูลก่อนเริ่มไลฟ์จะเคลียร์เฉพาะรายชื่อ Guest ทดสอบ, Wall, วาดรูป, คำตอบ Q&A และรีเซ็ตยอดหัวใจเป็น 0 — <strong>จะไม่ลบชุดคำถาม Quiz, ข้อมูล Relationship, รูปแกลเลอรี, คลิป TikTok และการตั้งค่าเว็บ</strong>ครับ (Session Admin อยู่ได้ 24 ชม. หลังล็อกอิน)
               </div>
             </div>
           )}

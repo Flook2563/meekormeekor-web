@@ -298,6 +298,35 @@ export interface AchievementsResponse {
   items: AchievementProgressItem[];
 }
 
+export type RadarActorRole = 'guest' | 'admin' | 'superadmin' | 'anon';
+
+export type RadarCategory = 'PAGE' | 'STAGE' | 'WISH_READ' | 'MEDIA' | 'ADMIN';
+
+export interface RadarPresenceEntry {
+  socketId: string;
+  actorName: string;
+  role: RadarActorRole;
+  page: string;
+  enteredAt: string;
+  lastActiveAt: string;
+}
+
+export interface RadarLogEntry {
+  id: string;
+  category: RadarCategory;
+  role: RadarActorRole;
+  actorName: string;
+  page: string;
+  action: string;
+  detail?: string;
+  createdAt: string;
+}
+
+export interface RadarSnapshot {
+  presence: RadarPresenceEntry[];
+  logs: RadarLogEntry[];
+}
+
 export interface SiteSettings {
   quizEnabled: boolean;
   wallEnabled: boolean;

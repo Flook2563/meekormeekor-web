@@ -5,6 +5,11 @@ import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import { Server as SocketIOServer } from 'socket.io';
 import { z } from 'zod';
+import type {
+  RadarActorRole,
+  RadarCategory,
+  RadarPresenceEntry
+} from '@meekor/shared';
 import { config } from './config.js';
 import {
   getAdminRole,
@@ -49,6 +54,57 @@ let clipsBroadcastDirty = false;
 let lastReactionBroadcastAt = 0;
 const announcedCardSecrets = new Set<string>();
 const onlineGuestConnections = new Map<string, number>();
+const livePresence = new Map<string, RadarPresenceEntry>();
+let radarPresenceDirty = false;
+
+function getPresenceSnapshot(): RadarPresenceEntry[] {
+  return Array.from(livePresence.values()).sort((a, b) =>
+    b.lastActiveAt.localeCompare(a.lastActiveAt)
+  );
+}
+
+function pushRadarLog(input: {
+  category: RadarCategory;
+  role: RadarActorRole;
+  actorName: string;
+  page: string;
+  action: string;
+  detail?: string;
+}) {
+  const entry = store.addRadarLog(input);
+  io.to('superadmin:radar').emit('radar:logNew', entry);
+  return entry;
+}
+
+const PAGE_LABELS: Record<string, string> = {
+  '/': 'หน้าแรก',
+  '/quiz': 'Live Quiz',
+  '/wall': 'Message Wall',
+  '/relationship': 'Relationship (หมี & เป็ด)',
+  '/doodle': 'กระดานวาดรูป',
+  '/persona': 'ทายสายชาวแชท',
+  '/card': 'การ์ดที่ระลึก VIP',
+  '/gallery': 'แกลเลอรีภาพ',
+  '/clips': 'คลิป TikTok แห่งปี',
+  '/qa': 'Q&A & โหวต',
+  '/stage/quiz': 'OBS Stage: Quiz',
+  '/stage/wall': 'OBS Stage: Message Wall',
+  '/stage/qa': 'OBS Stage: Q&A',
+  '/stage/doodle': 'OBS Stage: กระดานวาดรูป',
+  '/stage/wheel': 'OBS Stage: วงล้อสุ่ม',
+  '/stage/awards': 'OBS Stage: ประกาศรางวัล Top 3',
+  '/stage/relationship': 'OBS Stage: คำอวยพรคู่รัก',
+  '/admin': 'Admin Dashboard',
+  '/admin/quiz': 'Admin: คุม Live Quiz',
+  '/admin/moderation': 'Admin: Moderation Wall & Q&A',
+  '/admin/fun': 'Admin: Fun CMS',
+  '/admin/history': 'Admin: ประวัติ & สถิติ',
+  '/admin/relationship': 'Admin: Relationship CMS'
+};
+
+function labelForPage(page: string): string {
+  return PAGE_LABELS[page] ?? page;
+}
 
 function markGuestOnline(guestId: string) {
   onlineGuestConnections.set(guestId, (onlineGuestConnections.get(guestId) ?? 0) + 1);
@@ -80,6 +136,10 @@ setInterval(() => {
     clipsBroadcastDirty = false;
     io.emit('clips:updated', store.listClips(false));
   }
+  if (radarPresenceDirty) {
+    radarPresenceDirty = false;
+    io.to('superadmin:radar').emit('radar:presence', getPresenceSnapshot());
+  }
 }, 500);
 
 // ==========================================
@@ -94,7 +154,28 @@ io.on('connection', (socket) => {
 
   let guest = guestToken ? store.getGuestByToken(guestToken) : undefined;
   let trackedGuestId: string | null = null;
-  const isAdmin = verifyAdminToken(adminToken);
+  let socketAdminRole = getAdminRole(adminToken);
+  const isAdmin = socketAdminRole !== null;
+  let lastLoggedPage = '';
+
+  const resolveRadarActor = (): { role: RadarActorRole; actorName: string } => {
+    if (socketAdminRole === 'superadmin') {
+      return {
+        role: 'superadmin',
+        actorName: guest?.displayName ? `${guest.displayName} (Super)` : 'Super Admin'
+      };
+    }
+    if (socketAdminRole === 'admin') {
+      return {
+        role: 'admin',
+        actorName: guest?.displayName ? `${guest.displayName} (Admin)` : 'Admin'
+      };
+    }
+    if (guest) {
+      return { role: 'guest', actorName: guest.displayName };
+    }
+    return { role: 'anon', actorName: `ผู้เยี่ยมชม #${socket.id.slice(0, 4)}` };
+  };
 
   const attachGuest = (nextGuest: typeof guest) => {
     if (!nextGuest) return;
@@ -211,7 +292,105 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('superadmin:radarSubscribe', (payload?: { token?: string }) => {
+    const role = getAdminRole(payload?.token ?? adminToken);
+    if (role !== 'superadmin') return;
+    socketAdminRole = 'superadmin';
+    socket.join('superadmin:radar');
+    socket.emit('radar:snapshot', {
+      presence: getPresenceSnapshot(),
+      logs: store.listRadarLogs()
+    });
+  });
+
+  socket.on(
+    'presence:page',
+    (payload: { page?: string; adminToken?: string | null; guestToken?: string | null }) => {
+      const page = typeof payload?.page === 'string' ? payload.page.slice(0, 120) : '/';
+      if (payload?.adminToken !== undefined) {
+        socketAdminRole = payload.adminToken ? getAdminRole(payload.adminToken) : null;
+      }
+      if (payload?.guestToken) {
+        const found = store.getGuestByToken(payload.guestToken);
+        if (found) attachGuest(found);
+      }
+      const { role, actorName } = resolveRadarActor();
+      const nowIso = new Date().toISOString();
+      const prev = livePresence.get(socket.id);
+      livePresence.set(socket.id, {
+        socketId: socket.id,
+        actorName,
+        role,
+        page,
+        enteredAt: prev && prev.page === page ? prev.enteredAt : nowIso,
+        lastActiveAt: nowIso
+      });
+      radarPresenceDirty = true;
+
+      if (page !== lastLoggedPage && page !== '/admin/radar') {
+        lastLoggedPage = page;
+        const category: RadarCategory = page.startsWith('/stage')
+          ? 'STAGE'
+          : page.startsWith('/admin')
+            ? 'ADMIN'
+            : 'PAGE';
+        pushRadarLog({
+          category,
+          role,
+          actorName,
+          page,
+          action: `เปิดหน้า ${labelForPage(page)}`
+        });
+      }
+    }
+  );
+
+  socket.on(
+    'radar:event',
+    (payload: {
+      category?: RadarCategory;
+      page?: string;
+      action?: string;
+      detail?: string;
+      adminToken?: string | null;
+      guestToken?: string | null;
+    }) => {
+      if (!payload?.action || typeof payload.action !== 'string') return;
+      if (payload.adminToken !== undefined) {
+        socketAdminRole = payload.adminToken ? getAdminRole(payload.adminToken) : null;
+      }
+      if (payload.guestToken) {
+        const found = store.getGuestByToken(payload.guestToken);
+        if (found) attachGuest(found);
+      }
+      const allowedCats: RadarCategory[] = ['PAGE', 'STAGE', 'WISH_READ', 'MEDIA', 'ADMIN'];
+      const category: RadarCategory = allowedCats.includes(payload.category as RadarCategory)
+        ? (payload.category as RadarCategory)
+        : 'PAGE';
+      const { role, actorName } = resolveRadarActor();
+      const page = typeof payload.page === 'string' ? payload.page.slice(0, 120) : lastLoggedPage || '/';
+      const existing = livePresence.get(socket.id);
+      if (existing) {
+        existing.lastActiveAt = new Date().toISOString();
+        existing.actorName = actorName;
+        existing.role = role;
+        radarPresenceDirty = true;
+      }
+      pushRadarLog({
+        category,
+        role,
+        actorName,
+        page,
+        action: sanitizeText(payload.action).slice(0, 160),
+        detail: payload.detail ? sanitizeText(payload.detail).slice(0, 220) : undefined
+      });
+    }
+  );
+
   socket.on('disconnect', () => {
+    if (livePresence.delete(socket.id)) {
+      radarPresenceDirty = true;
+    }
     if (trackedGuestId) {
       markGuestOffline(trackedGuestId);
       trackedGuestId = null;
@@ -314,7 +493,35 @@ app.post('/api/admin/login', async (req, reply) => {
     path: '/',
     maxAge: 60 * 60 * 24
   });
+  const gToken = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const gProfile = gToken ? store.getGuestByToken(gToken) : undefined;
+  pushRadarLog({
+    category: 'ADMIN',
+    role,
+    actorName: gProfile?.displayName
+      ? `${gProfile.displayName} (${role === 'superadmin' ? 'Super' : 'Admin'})`
+      : role === 'superadmin'
+        ? 'Super Admin'
+        : 'Admin',
+    page: '/admin',
+    action: role === 'superadmin' ? 'ล็อกอินสิทธิ์ Super Admin' : 'ล็อกอินสิทธิ์ Admin'
+  });
   return { ok: true, token, role };
+});
+
+// ---- Super Admin Live Radar & Hidden Audit Log ----
+app.get('/api/superadmin/radar', { preHandler: requireSuperAdmin }, async () => ({
+  presence: getPresenceSnapshot(),
+  logs: store.listRadarLogs()
+}));
+
+app.delete('/api/superadmin/radar/logs', { preHandler: requireSuperAdmin }, async () => {
+  store.clearRadarLogs();
+  io.to('superadmin:radar').emit('radar:snapshot', {
+    presence: getPresenceSnapshot(),
+    logs: []
+  });
+  return { ok: true };
 });
 
 app.get('/api/admin/me', { preHandler: requireAdmin }, async (req) => {

@@ -21,7 +21,7 @@ import { playClick, playLike, playSendSuccess } from '@/lib/sfx';
 const CLIPS_PER_PAGE = 9;
 
 export default function ClipsOfTheYearPage() {
-  const { guest, socket } = useApp();
+  const { guest, socket, trackRadarEvent } = useApp();
   const [clips, setClips] = useState<ClipItem[]>([]);
   const [page, setPage] = useState(1);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
@@ -309,6 +309,7 @@ export default function ClipsOfTheYearPage() {
                             href={clip.tiktokUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() => trackRadarEvent('MEDIA', `เปิดดูคลิป TikTok "${clip.title}"`)}
                             className="rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-bold text-white"
                           >
                             เปิดดูคลิปใน TikTok ↗
@@ -338,7 +339,10 @@ export default function ClipsOfTheYearPage() {
                         <button
                           type="button"
                           disabled={!guest || Boolean(likingIds[clip.id])}
-                          onClick={() => handleLike(clip.id)}
+                          onClick={() => {
+                            trackRadarEvent('MEDIA', `กดหัวใจโหวตคลิป "${clip.title}"`);
+                            handleLike(clip.id);
+                          }}
                           className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-bold transition active:scale-95 ${
                             isLiked
                               ? 'border-pink-400 bg-pink-100 text-pink-700'

@@ -16,7 +16,8 @@ import {
   Copy,
   Check,
   History,
-  BookOpen
+  BookOpen,
+  Radio
 } from 'lucide-react';
 import type { SiteSettings } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
@@ -333,6 +334,19 @@ export default function AdminOverviewPage() {
                   ดูผล Quiz ย้อนหลังแยกทุกรอบ, รายชื่อผู้เล่น และบันทึกกิจกรรม + Export CSV
                 </p>
               </Link>
+
+              {isSuperAdmin && (
+                <Link
+                  href="/admin/radar"
+                  className="glass-card rounded-2xl border border-rose-300/80 bg-gradient-to-br from-white via-rose-50/40 to-purple-50/40 p-5 transition hover:-translate-y-0.5 hover:border-rose-400"
+                >
+                  <Radio className="h-7 w-7 text-rose-500" />
+                  <h2 className="mt-3 text-lg font-bold text-meekor-ink">Live Radar & Audit Log</h2>
+                  <p className="mt-1 text-xs text-meekor-ink/70">
+                    ดูสดๆ ใครเปิดหน้าไหนอยู่ + ประวัติการอ่านคำอวยพร / Stage / คลิป (Super Admin)
+                  </p>
+                </Link>
+              )}
             </div>
 
             {/* OBS Stage Quick Links + 1-Click Copy */}

@@ -8,6 +8,7 @@ import {
   type AchievementId,
   type AchievementsResponse,
   type GuestProfile,
+  type RadarCategory,
   type SiteSettings
 } from '@meekor/shared';
 import { apiFetch, SOCKET_URL } from '@/lib/api';
@@ -42,6 +43,7 @@ interface AppContextValue {
   openAchievementModal: () => void;
   closeAchievementModal: () => void;
   refreshAchievements: () => Promise<void>;
+  trackRadarEvent: (category: RadarCategory, action: string, detail?: string) => void;
   setGuestName: (displayName: string) => Promise<GuestProfile>;
   logoutGuest: () => void;
   loginAdmin: (passcode: string) => Promise<void>;
@@ -204,6 +206,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshAchievements().catch(() => {});
   }, [guestHydrated, guest?.id, pathname, refreshAchievements]);
 
+  // Silent page presence tracking for Super Admin Live Radar
+  useEffect(() => {
+    if (!socket || !pathname) return;
+    const emitPage = () => {
+      socket.emit('presence:page', {
+        page: pathname,
+        adminToken: adminToken ?? null,
+        guestToken: guest?.sessionToken ?? null
+      });
+    };
+    emitPage();
+    socket.on('connect', emitPage);
+    return () => {
+      socket.off('connect', emitPage);
+    };
+  }, [socket, pathname, adminToken, guest?.sessionToken]);
+
+  const trackRadarEvent = useCallback(
+    (category: RadarCategory, action: string, detail?: string) => {
+      if (!socket) return;
+      socket.emit('radar:event', {
+        category,
+        page: pathname || '/',
+        action,
+        detail,
+        adminToken: adminToken ?? null,
+        guestToken: guest?.sessionToken ?? null
+      });
+    },
+    [socket, pathname, adminToken, guest?.sessionToken]
+  );
+
   useEffect(() => {
     const savedGuest = (() => {
       try {
@@ -354,6 +388,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         openAchievementModal,
         closeAchievementModal,
         refreshAchievements,
+        trackRadarEvent,
         setGuestName,
         logoutGuest,
         loginAdmin,

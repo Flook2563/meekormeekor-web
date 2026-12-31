@@ -14,7 +14,7 @@ function resolveImg(url: string) {
 }
 
 export default function MemeGalleryPage() {
-  const { guest, socket } = useApp();
+  const { guest, socket, trackRadarEvent } = useApp();
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [likingIds, setLikingIds] = useState<Record<string, boolean>>({});
@@ -286,7 +286,10 @@ export default function MemeGalleryPage() {
                   <div>
                     <button
                       type="button"
-                      onClick={() => setZoomPhoto(photo)}
+                      onClick={() => {
+                    setZoomPhoto(photo);
+                    trackRadarEvent('MEDIA', `เปิดดูรูปแกลเลอรี "${photo.title}"`);
+                  }}
                       className="block w-full overflow-hidden rounded-2xl border border-pink-100 bg-pink-50"
                     >
                       <img

@@ -73,7 +73,7 @@ function exportMessagesToCsv(messages: WallMessage[]) {
 }
 
 export default function WallStageOBSPage() {
-  const { socket } = useApp();
+  const { socket, trackRadarEvent } = useApp();
   const [allMessages, setAllMessages] = useState<WallMessage[]>([]);
   const [visibleCards, setVisibleCards] = useState<WallMessage[]>([]);
   const [spotlight, setSpotlight] = useState<WallMessage | null>(null);
@@ -190,6 +190,11 @@ export default function WallStageOBSPage() {
         clearInterval(timer);
         setSpotlight(picked);
         setShuffling(false);
+        trackRadarEvent(
+          'WISH_READ',
+          `สุ่มเปิดอ่านข้อความ Wall ของ "${picked.authorName}"`,
+          picked.content.slice(0, 90)
+        );
         playSendSuccess();
         confetti({
           particleCount: 45,
@@ -298,6 +303,11 @@ export default function WallStageOBSPage() {
                   onClick={() => {
                     playClick();
                     setSpotlight(m);
+                    trackRadarEvent(
+                      'WISH_READ',
+                      `เปิดอ่านข้อความ Wall ของ "${m.authorName}"`,
+                      m.content.slice(0, 90)
+                    );
                   }}
                   style={{
                     transform: isHovered ? 'rotate(0deg) scale(1.08)' : `rotate(${deg}deg)`

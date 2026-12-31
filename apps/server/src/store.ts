@@ -21,6 +21,9 @@ import {
   type Quiz,
   type QuizHistoryRun,
   type QuizQuestion,
+  type RadarActorRole,
+  type RadarCategory,
+  type RadarLogEntry,
   type RecapItem,
   type RecapSection,
   type SiteSettings,
@@ -48,6 +51,7 @@ interface PersistedData {
   activityLogs: ActivityLogEntry[];
   personaResults: Record<string, string>;
   guestExtras: Record<string, { shipHeartsSent?: number; cardCreated?: boolean; cardSecret?: boolean }>;
+  radarLogs: RadarLogEntry[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -255,7 +259,8 @@ function createSeedData(): PersistedData {
     quizHistory: [],
     activityLogs: [],
     personaResults: {},
-    guestExtras: {}
+    guestExtras: {},
+    radarLogs: []
   };
 }
 
@@ -323,7 +328,8 @@ export class AppStore {
           quizHistory: parsed.quizHistory ?? [],
           activityLogs: parsed.activityLogs ?? [],
           personaResults: parsed.personaResults ?? {},
-          guestExtras: parsed.guestExtras ?? {}
+          guestExtras: parsed.guestExtras ?? {},
+          radarLogs: parsed.radarLogs ?? []
         };
         this.rebuildGuestIndexes();
         console.log('🐘 [PostgreSQL] Hydrated state from database');
@@ -373,7 +379,8 @@ export class AppStore {
           quizHistory: parsed.quizHistory ?? [],
           activityLogs: parsed.activityLogs ?? [],
           personaResults: parsed.personaResults ?? {},
-          guestExtras: parsed.guestExtras ?? {}
+          guestExtras: parsed.guestExtras ?? {},
+          radarLogs: parsed.radarLogs ?? []
         };
       }
     } catch (err) {
@@ -1435,6 +1442,41 @@ export class AppStore {
   }
 
   // ---- Super Admin Cleanup Helpers ----
+  addRadarLog(input: {
+    category: RadarCategory;
+    role: RadarActorRole;
+    actorName: string;
+    page: string;
+    action: string;
+    detail?: string;
+  }): RadarLogEntry {
+    if (!this.data.radarLogs) this.data.radarLogs = [];
+    const entry: RadarLogEntry = {
+      id: crypto.randomUUID(),
+      category: input.category,
+      role: input.role,
+      actorName: input.actorName.slice(0, 48),
+      page: input.page.slice(0, 120),
+      action: input.action.slice(0, 160),
+      detail: input.detail ? input.detail.slice(0, 220) : undefined,
+      createdAt: new Date().toISOString()
+    };
+    this.data.radarLogs.unshift(entry);
+    if (this.data.radarLogs.length > 600) {
+      this.data.radarLogs = this.data.radarLogs.slice(0, 600);
+    }
+    this.scheduleSave();
+    return entry;
+  }
+
+  listRadarLogs(limit = 600): RadarLogEntry[] {
+    return (this.data.radarLogs ?? []).slice(0, limit);
+  }
+
+  clearRadarLogs(): void {
+    this.data.radarLogs = [];
+    this.scheduleSave();
+  }
   clearGuestsAndQuizResults(): { removedGuests: number } {
     const removedGuests = this.data.guests.length;
     this.data.guests = [];

@@ -39,7 +39,7 @@ function sampleWishes(all: CoupleWish[], maxCount: number): CoupleWish[] {
 }
 
 export default function RelationshipStageOBSPage() {
-  const { socket, settings } = useApp();
+  const { socket, settings, trackRadarEvent } = useApp();
   const [allWishes, setAllWishes] = useState<CoupleWish[]>([]);
   const [visibleWishes, setVisibleWishes] = useState<CoupleWish[]>([]);
   const [shipHeartCount, setShipHeartCount] = useState(0);
@@ -161,6 +161,11 @@ export default function RelationshipStageOBSPage() {
         clearInterval(timer);
         setSpotlight(picked);
         setShuffling(false);
+        trackRadarEvent(
+          'WISH_READ',
+          `สุ่มเปิดอ่านคำอวยพรของ "${picked.authorName}"`,
+          picked.content.slice(0, 90)
+        );
         playSendSuccess();
         confetti({
           particleCount: 45,
@@ -249,6 +254,11 @@ export default function RelationshipStageOBSPage() {
                   onClick={() => {
                     playClick();
                     setSpotlight(w);
+                    trackRadarEvent(
+                      'WISH_READ',
+                      `เปิดอ่านคำอวยพรของ "${w.authorName}"`,
+                      w.content.slice(0, 90)
+                    );
                   }}
                   style={{ transform: `rotate(${deg}deg)` }}
                   className={`group relative flex min-h-[130px] flex-col justify-between rounded-2xl border-2 p-4 text-left shadow-sm transition-all duration-200 hover:z-30 hover:scale-105 hover:opacity-100 hover:shadow-neon-pink ${colorCls} ${

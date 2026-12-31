@@ -38,9 +38,9 @@ type GamePhase = 'intro' | 'playing' | 'analyzing' | 'result';
 const SAVED_RESULT_KEY = 'meekor_persona_saved_result_v1';
 
 function PersonaRadarChart({ stats }: { stats: PersonaStatAxes }) {
-  const cx = 140;
-  const cy = 116;
-  const r = 74;
+  const cx = 160;
+  const cy = 118;
+  const r = 68;
 
   const diamondPoints = (scale: number) =>
     [
@@ -58,7 +58,7 @@ function PersonaRadarChart({ stats }: { stats: PersonaStatAxes }) {
   const statPoly = `${pTop.x},${pTop.y} ${pRight.x},${pRight.y} ${pBottom.x},${pBottom.y} ${pLeft.x},${pLeft.y}`;
 
   return (
-    <svg viewBox="0 0 280 232" className="mx-auto h-auto w-full select-none">
+    <svg viewBox="0 0 320 236" className="mx-auto h-auto w-full select-none">
       {/* Concentric MMO diamond rings */}
       {[1, 0.75, 0.5, 0.25].map((scale) => (
         <polygon
@@ -87,23 +87,23 @@ function PersonaRadarChart({ stats }: { stats: PersonaStatAxes }) {
         <circle key={i} cx={pt.x} cy={pt.y} r="4.5" fill="#EC4899" stroke="#FFFFFF" strokeWidth="1.8" />
       ))}
 
-      {/* Axis Labels */}
-      <text x={cx} y={22} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#BE185D">
-        😈 ป่วน {stats.chaos}%
+      {/* Axis Labels (generous left/right margin so Thai text never clips!) */}
+      <text x={cx} y={24} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#BE185D">
+        😈 ความป่วน {stats.chaos}%
       </text>
-      <text x={cx + r + 8} y={cy - 4} textAnchor="start" fontSize="11.5" fontWeight="700" fill="#E11D48">
+      <text x={cx + r + 10} y={cy - 4} textAnchor="start" fontSize="11.5" fontWeight="700" fill="#E11D48">
         💖 ซัพพอร์ต
       </text>
-      <text x={cx + r + 8} y={cy + 12} textAnchor="start" fontSize="11.5" fontWeight="700" fill="#E11D48">
+      <text x={cx + r + 10} y={cy + 12} textAnchor="start" fontSize="11.5" fontWeight="700" fill="#E11D48">
         {stats.support}%
       </text>
       <text x={cx} y={cy + r + 24} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#7E22CE">
-        👀 ซุ่ม {stats.stealth}%
+        👀 สายซุ่ม {stats.stealth}%
       </text>
-      <text x={cx - r - 8} y={cy - 4} textAnchor="end" fontSize="11.5" fontWeight="700" fill="#D97706">
-        ⚡ ไวแชท
+      <text x={cx - r - 10} y={cy - 4} textAnchor="end" fontSize="11.5" fontWeight="700" fill="#D97706">
+        ⚡ ความไว
       </text>
-      <text x={cx - r - 8} y={cy + 12} textAnchor="end" fontSize="11.5" fontWeight="700" fill="#D97706">
+      <text x={cx - r - 10} y={cy + 12} textAnchor="end" fontSize="11.5" fontWeight="700" fill="#D97706">
         {stats.speed}%
       </text>
     </svg>
@@ -650,8 +650,8 @@ export default function ChatPersonaGamePage() {
                   <div
                     className={`overflow-hidden rounded-[1.8rem] border-2 bg-gradient-to-br shadow-neon-pink ${persona.cardBg} ${persona.cardBorder}`}
                   >
-                    {/* Top Artwork Window (16:10 Full-Bleed Chibi Illustration) */}
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-pink-100">
+                    {/* Top Artwork Window (4:3 on mobile so text never covers chibi face, 16:10 on desktop) */}
+                    <div className="relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden bg-pink-100">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={persona.imageUrl}

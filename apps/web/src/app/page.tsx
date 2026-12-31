@@ -201,7 +201,7 @@ export default function HomePage() {
       href: '/persona',
       enabled: settings.personaEnabled ?? true,
       title: 'คุณคือชาวแชทสายไหน? 🎭',
-      desc: 'จำลอง 1 คืนในไลฟ์พี่ไมเนอร์ 8 ด่าน ค้นหาฉายาชาวแชท 10 แบบ พร้อมการ์ด PNG!',
+      desc: 'จำลอง 1 คืนในไลฟ์พี่ไมเนอร์ ลุ้นค้นหาฉายาชาวแชทของคุณ พร้อมการ์ด PNG!',
       icon: Smile,
       badge: 'Persona',
       accent: 'from-pink-400 to-purple-400'

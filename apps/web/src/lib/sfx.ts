@@ -140,3 +140,29 @@ export function playVictory() {
     playTone(n, idx === notes.length - 1 ? 0.5 : 0.16, 'triangle', 0.17, idx * 0.12);
   });
 }
+
+/** Crisp bubbly live-chat message pop */
+export function playChatPop() {
+  playTone(540, 0.065, 'sine', 0.11, 0, 760);
+  playTone(880, 0.08, 'triangle', 0.09, 0.055, 1020);
+}
+
+/** Soft descending UI back click */
+export function playBackClick() {
+  playTone(620, 0.075, 'sine', 0.09, 0, 420);
+}
+
+/** Magical twinkling calculation arpeggio while analyzing persona */
+export function playAnalyzing() {
+  const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+  notes.forEach((n, idx) => {
+    playTone(n, 0.11, 'sine', 0.1, idx * 0.11, n * 1.06);
+  });
+}
+
+/** Cute camera shutter + sparkle when saving PNG card */
+export function playShutter() {
+  playTone(1200, 0.04, 'triangle', 0.12, 0, 480);
+  playTone(987.77, 0.1, 'sine', 0.11, 0.06);
+  playTone(1318.5, 0.18, 'sine', 0.12, 0.13);
+}

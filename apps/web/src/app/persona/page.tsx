@@ -22,7 +22,16 @@ import {
   type PersonaDef,
   type PersonaStatAxes
 } from '@/lib/personaData';
-import { playClick, playSendSuccess, playVictory } from '@/lib/sfx';
+import {
+  playAnalyzing,
+  playBackClick,
+  playChatPop,
+  playClick,
+  playSendSuccess,
+  playShutter,
+  playTypePop,
+  playVictory
+} from '@/lib/sfx';
 
 type GamePhase = 'intro' | 'playing' | 'analyzing' | 'result';
 
@@ -62,7 +71,7 @@ export default function ChatPersonaGamePage() {
   const displayName = guest?.displayName || 'ชาวแชท';
 
   function handleStart() {
-    playClick();
+    playSendSuccess();
     setStageIdx(0);
     setAnswers([]);
     setPendingReply(null);
@@ -72,7 +81,7 @@ export default function ChatPersonaGamePage() {
 
   function handleBackOne() {
     if (pendingReply || stageIdx <= 0) return;
-    playClick();
+    playBackClick();
     setAnswers((prev) => prev.slice(0, -1));
     setStageIdx((i) => Math.max(0, i - 1));
   }
@@ -82,7 +91,7 @@ export default function ChatPersonaGamePage() {
     const choice = currentStage.choices[choiceIdx];
     if (!choice) return;
 
-    playSendSuccess();
+    playChatPop();
     setPendingReply(choice.chatPreview);
     const nextAnswers = [...answers, choiceIdx];
 
@@ -92,9 +101,11 @@ export default function ChatPersonaGamePage() {
 
       if (stageIdx + 1 < PERSONA_STAGES.length) {
         setStageIdx(stageIdx + 1);
+        playTypePop();
       } else {
         // Finished all 8 stages!
         setPhase('analyzing');
+        playAnalyzing();
         const computed = calculatePersonaResult(nextAnswers);
         setResult(computed);
 
@@ -118,14 +129,14 @@ export default function ChatPersonaGamePage() {
             origin: { y: 0.58 },
             colors: ['#F472B6', '#FBCFE8', '#C084FC', '#FDE68A', '#38BDF8']
           });
-        }, 900);
+        }, 950);
       }
     }, 650);
   }
 
   async function handleSavePng() {
     if (!cardRef.current || exporting) return;
-    playClick();
+    playShutter();
     setExporting(true);
     try {
       const dataUrl = await toPng(cardRef.current, {
@@ -167,7 +178,7 @@ export default function ChatPersonaGamePage() {
         {/* Page Header */}
         <div className="text-center space-y-1.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3.5 py-1 text-xs font-bold text-pink-600 shadow-sm">
-            <Sparkles className="h-3.5 w-3.5" /> 1 คืนในไลฟ์พี่ไมเนอร์ • 8 ด่าน 10 ฉายา
+            <Sparkles className="h-3.5 w-3.5" /> 1 คืนในไลฟ์พี่ไมเนอร์
           </span>
           <h1 className="text-2xl font-bold text-pink-700 sm:text-3xl">
             🎭 คุณคือชาวแชทสายไหน?
@@ -495,7 +506,10 @@ export default function ChatPersonaGamePage() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleStart}
+                  onClick={() => {
+                    playClick();
+                    handleStart();
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-pink-300 bg-white px-5 py-3 text-xs font-semibold text-pink-600 hover:bg-pink-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> เล่นใหม่อีกรอบ

@@ -3,6 +3,7 @@ import type { PersonaId } from '@meekor/shared';
 export interface PersonaDef {
   id: PersonaId;
   emoji: string;
+  imageUrl: string;
   title: string;
   subtitle: string;
   description: string;
@@ -43,6 +44,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   troublemaker: {
     id: 'troublemaker',
     emoji: '😈',
+    imageUrl: '/images/persona/troublemaker.jpg',
     title: 'ชาวแชทสายป่วน',
     subtitle: 'ตัวตึงขี้แซวประจำช่อง',
     description:
@@ -57,6 +59,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   lurker: {
     id: 'lurker',
     emoji: '👀',
+    imageUrl: '/images/persona/lurker.jpg',
     title: 'ชาวแชทสายซุ่มเงียบ',
     subtitle: 'นินจาหน้าจอผู้รู้ทุกเหตุการณ์',
     description:
@@ -71,6 +74,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   captain: {
     id: 'captain',
     emoji: '🚢',
+    imageUrl: '/images/persona/captain.jpg',
     title: 'กัปตันเรือไมเนอร์-เฮียลี',
     subtitle: 'สายชงระดับตำนาน',
     description:
@@ -85,6 +89,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   supporter: {
     id: 'supporter',
     emoji: '💖',
+    imageUrl: '/images/persona/supporter.jpg',
     title: 'ชาวแชทสายซัพพอร์ต',
     subtitle: 'พลังบวก 100% ของพี่ไมเนอร์',
     description:
@@ -99,6 +104,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   speedster: {
     id: 'speedster',
     emoji: '⚡',
+    imageUrl: '/images/persona/speedster.jpg',
     title: 'ชาวแชทมือไว',
     subtitle: 'สปีดแสง 0.1 วินาที',
     description:
@@ -113,6 +119,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   laugher: {
     id: 'laugher',
     emoji: '😂',
+    imageUrl: '/images/persona/laugher.jpg',
     title: 'ชาวแชทสายขำ',
     subtitle: 'เสียงหัวเราะประจำช่อง',
     description:
@@ -127,6 +134,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   donator: {
     id: 'donator',
     emoji: '💸',
+    imageUrl: '/images/persona/donator.jpg',
     title: 'ชาวแชทสายโดเนทแซว',
     subtitle: 'สายเปย์ตัวตึงผู้มาพร้อมเสียงเด้ง',
     description:
@@ -141,6 +149,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   vod: {
     id: 'vod',
     emoji: '🎬',
+    imageUrl: '/images/persona/vod.jpg',
     title: 'ชาวแชทสายย้อนหลัง',
     subtitle: 'ทีม TikTok & คลิปไฮไลต์',
     description:
@@ -155,6 +164,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   creative: {
     id: 'creative',
     emoji: '🎨',
+    imageUrl: '/images/persona/creative.jpg',
     title: 'ชาวแชทสายครีเอทีฟ',
     subtitle: 'เจ้าพ่อ/เจ้าแม่มีม & คลิปตัด',
     description:
@@ -169,6 +179,7 @@ export const PERSONAS: Record<PersonaId, PersonaDef> = {
   veteran: {
     id: 'veteran',
     emoji: '👑',
+    imageUrl: '/images/persona/veteran.jpg',
     title: 'ชาวแชทพันธุ์แท้',
     subtitle: 'เดอะแบกทุกยุค Luvtown ยัน Runtown',
     description:

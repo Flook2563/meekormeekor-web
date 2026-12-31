@@ -35,6 +35,79 @@ import {
 
 type GamePhase = 'intro' | 'playing' | 'analyzing' | 'result';
 
+function PersonaRadarChart({ stats }: { stats: PersonaStatAxes }) {
+  const cx = 140;
+  const cy = 112;
+  const r = 64;
+
+  const diamondPoints = (scale: number) =>
+    [
+      `${cx},${cy - r * scale}`,
+      `${cx + r * scale},${cy}`,
+      `${cx},${cy + r * scale}`,
+      `${cx - r * scale},${cy}`
+    ].join(' ');
+
+  const pTop = { x: cx, y: cy - r * (stats.chaos / 100) };
+  const pRight = { x: cx + r * (stats.support / 100), y: cy };
+  const pBottom = { x: cx, y: cy + r * (stats.stealth / 100) };
+  const pLeft = { x: cx - r * (stats.speed / 100), y: cy };
+
+  const statPoly = `${pTop.x},${pTop.y} ${pRight.x},${pRight.y} ${pBottom.x},${pBottom.y} ${pLeft.x},${pLeft.y}`;
+
+  return (
+    <svg viewBox="0 0 280 224" className="mx-auto h-auto w-full max-w-[260px] select-none">
+      {/* Concentric MMO diamond rings */}
+      {[1, 0.75, 0.5, 0.25].map((scale) => (
+        <polygon
+          key={scale}
+          points={diamondPoints(scale)}
+          fill={scale === 1 ? 'rgba(255,244,248,0.8)' : 'none'}
+          stroke="#FBCFE8"
+          strokeWidth={scale === 1 ? 1.5 : 1}
+        />
+      ))}
+      {/* Cross axes */}
+      <line x1={cx} y1={cy - r} x2={cx} y2={cy + r} stroke="#F9A8D4" strokeWidth="1" strokeDasharray="3 3" />
+      <line x1={cx - r} y1={cy} x2={cx + r} y2={cy} stroke="#F9A8D4" strokeWidth="1" strokeDasharray="3 3" />
+
+      {/* Stat Filled Area */}
+      <polygon
+        points={statPoly}
+        fill="rgba(244, 114, 182, 0.34)"
+        stroke="#EC4899"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+
+      {/* Vertex Dots */}
+      {[pTop, pRight, pBottom, pLeft].map((pt, i) => (
+        <circle key={i} cx={pt.x} cy={pt.y} r="4" fill="#EC4899" stroke="#FFFFFF" strokeWidth="1.5" />
+      ))}
+
+      {/* Axis Labels */}
+      <text x={cx} y={24} textAnchor="middle" fontSize="11" fontWeight="700" fill="#BE185D">
+        😈 ป่วน {stats.chaos}%
+      </text>
+      <text x={cx + r + 10} y={cy - 4} textAnchor="start" fontSize="11" fontWeight="700" fill="#E11D48">
+        💖 ซัพพอร์ต
+      </text>
+      <text x={cx + r + 10} y={cy + 11} textAnchor="start" fontSize="11" fontWeight="700" fill="#E11D48">
+        {stats.support}%
+      </text>
+      <text x={cx} y={cy + r + 24} textAnchor="middle" fontSize="11" fontWeight="700" fill="#7E22CE">
+        👀 ซุ่ม {stats.stealth}%
+      </text>
+      <text x={cx - r - 10} y={cy - 4} textAnchor="end" fontSize="11" fontWeight="700" fill="#D97706">
+        ⚡ ไวแชท
+      </text>
+      <text x={cx - r - 10} y={cy + 11} textAnchor="end" fontSize="11" fontWeight="700" fill="#D97706">
+        {stats.speed}%
+      </text>
+    </svg>
+  );
+}
+
 function getAnonKey(): string {
   if (typeof window === 'undefined') return '';
   let key = localStorage.getItem('meekor_persona_anon_key');
@@ -231,14 +304,21 @@ export default function ChatPersonaGamePage() {
   }
 
   async function handleSavePng() {
-    if (!cardRef.current || exporting) return;
+    const node = cardRef.current;
+    if (!node || exporting) return;
     playShutter();
     setExporting(true);
     try {
-      const dataUrl = await toPng(cardRef.current, {
+      const dataUrl = await toPng(node, {
         cacheBust: true,
         pixelRatio: 2,
-        backgroundColor: '#FFF4F8'
+        width: node.offsetWidth,
+        height: node.offsetHeight,
+        backgroundColor: '#FFF4F8',
+        style: {
+          margin: '0',
+          transform: 'none'
+        }
       });
       const link = document.createElement('a');
       link.download = `meekor-persona-${result?.persona.id ?? 'result'}.png`;
@@ -521,101 +601,92 @@ export default function ChatPersonaGamePage() {
 
           return (
             <div className="space-y-6">
-              {/* Exportable Result Card */}
-              <div
-                ref={cardRef}
-                className={`mx-auto max-w-lg overflow-hidden rounded-[2rem] border-2 bg-gradient-to-br p-6 sm:p-7 shadow-neon-pink space-y-5 ${persona.cardBg} ${persona.cardBorder}`}
-              >
-                <div className="flex items-center justify-between text-xs font-bold text-pink-600">
-                  <span className={`rounded-full px-3 py-1 ${persona.badgeBg}`}>
-                    MEEKOR CHAT PERSONA • 2026
-                  </span>
-                  <span>🐾 {displayName}</span>
-                </div>
-
-                <div className="text-center space-y-2">
+              {/* Outer Centering Wrapper (NO ref here so toPng never shifts right!) */}
+              <div className="mx-auto w-full max-w-2xl">
+                <div ref={cardRef} className="w-full rounded-[2.2rem] bg-[#FFF4F8] p-2.5 sm:p-3">
+                  {/* Collectible RPG Character Card */}
                   <div
-                    className={`mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br text-5xl shadow-md ${persona.accentGradient}`}
+                    className={`overflow-hidden rounded-[1.8rem] border-2 bg-gradient-to-br shadow-neon-pink ${persona.cardBg} ${persona.cardBorder}`}
                   >
-                    {persona.emoji}
-                  </div>
-                  <p className="text-xs font-semibold text-pink-500">ฉายาชาวแชทของคุณคือ...</p>
-                  <h2 className="text-2xl font-bold text-pink-700">{persona.title}</h2>
-                  <p className="text-xs font-semibold text-meekor-ink/60">{persona.subtitle}</p>
-                  <p className="pt-1 text-xs leading-relaxed text-meekor-ink/80">
-                    {persona.description}
-                  </p>
-                  <div className="rounded-2xl border border-pink-200/80 bg-white/85 px-4 py-2.5 text-xs font-semibold text-pink-700">
-                    {persona.catchphrase}
-                  </div>
-                </div>
-
-                {/* 4 Stat Bars */}
-                <div className="space-y-2.5 rounded-2xl border border-pink-100 bg-white/90 p-4 text-xs">
-                  <div>
-                    <div className="mb-1 flex justify-between font-semibold">
-                      <span>😈 ความป่วน & ขี้แซว</span>
-                      <span className="text-rose-600">{stats.chaos}%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-rose-100">
-                      <div
-                        style={{ width: `${stats.chaos}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-rose-400 to-orange-400"
+                    {/* Top Artwork Window (16:10 Full-Bleed Chibi Illustration) */}
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-pink-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={persona.imageUrl}
+                        alt={persona.title}
+                        className="h-full w-full object-cover"
                       />
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-1 flex justify-between font-semibold">
-                      <span>💖 พลังซัพพอร์ต & ชงเรือ</span>
-                      <span className="text-pink-600">{stats.support}%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-pink-100">
-                      <div
-                        style={{ width: `${stats.support}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-pink-400 to-rose-400"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-1 flex justify-between font-semibold">
-                      <span>👀 สกิลซุ่ม & ชิล</span>
-                      <span className="text-purple-600">{stats.stealth}%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-purple-100">
-                      <div
-                        style={{ width: `${stats.stealth}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-purple-400 to-indigo-400"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-1 flex justify-between font-semibold">
-                      <span>⚡ ความไว & เดอะแบกแชท</span>
-                      <span className="text-amber-600">{stats.speed}%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-amber-100">
-                      <div
-                        style={{ width: `${stats.speed}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-amber-400 to-yellow-500"
-                      />
-                    </div>
-                  </div>
-                </div>
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2d1326]/90 via-[#2d1326]/15 to-black/25" />
 
-                {/* Buddy + Global % */}
-                <div className="flex items-center justify-between rounded-2xl bg-pink-100/70 px-4 py-2.5 text-xs">
-                  <span className="font-medium text-meekor-ink/75">🤝 คู่หูที่เข้าขากับคุณ:</span>
-                  <span className="font-bold text-pink-700">
-                    {buddy.emoji} {buddy.title}
-                  </span>
-                </div>
+                      {/* Top Corner Pills */}
+                      <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2 text-xs font-bold">
+                        <span className="rounded-full bg-white/90 px-3 py-1 text-pink-700 shadow-sm backdrop-blur-sm">
+                          MEEKOR CHAT PERSONA • 2026
+                        </span>
+                        <span className="rounded-full bg-pink-500/90 px-3 py-1 text-white shadow-sm backdrop-blur-sm">
+                          🐾 {displayName}
+                        </span>
+                      </div>
 
-                <div className="rounded-2xl border border-pink-200/70 bg-white/80 px-4 py-2.5 text-center text-xs font-semibold text-pink-700">
-                  🌍 คุณคือ 1 ใน <strong>{myPct}%</strong> ของชาวแชทที่ได้ฉายา “{persona.title}”
-                </div>
+                      {/* Bottom Title Banner Overlay */}
+                      <div className="absolute inset-x-5 bottom-4 flex flex-wrap items-end justify-between gap-2 text-white">
+                        <div>
+                          <p className="text-xs font-semibold text-pink-200 drop-shadow">
+                            ฉายาชาวแชทของคุณคือ...
+                          </p>
+                          <h2 className="mt-0.5 text-2xl font-bold tracking-tight drop-shadow sm:text-3xl">
+                            {persona.emoji} {persona.title}
+                          </h2>
+                          <p className="text-xs font-medium text-pink-100/95 drop-shadow">
+                            {persona.subtitle}
+                          </p>
+                        </div>
+                        <span className="rounded-full border border-white/30 bg-black/45 px-3 py-1 text-xs font-semibold text-pink-100 backdrop-blur-sm">
+                          🌍 1 ใน {myPct}% ของชาวแชท
+                        </span>
+                      </div>
+                    </div>
 
-                <div className="text-right text-[11px] font-semibold text-pink-500/80">
-                  meekormeekor.com
+                    {/* Bottom RPG Status Body (2 Columns: Left MMO Radar Chart | Right Lore & Quote) */}
+                    <div className="grid items-center gap-4 p-5 sm:grid-cols-12 sm:p-6">
+                      {/* Left 6 cols: SVG MMO 4-Axis Radar Chart */}
+                      <div className="flex flex-col items-center justify-center rounded-2xl border border-pink-200/80 bg-white/85 p-3 sm:col-span-6">
+                        <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-pink-500">
+                          ✦ Chat Stat Radar
+                        </p>
+                        <PersonaRadarChart stats={stats} />
+                      </div>
+
+                      {/* Right 6 cols: Description, Catchphrase, Buddy */}
+                      <div className="flex h-full flex-col justify-between space-y-3 sm:col-span-6">
+                        <div className="space-y-2.5">
+                          <div className="rounded-2xl border border-pink-200/80 bg-white/90 p-3.5">
+                            <p className="text-[11px] font-bold text-pink-500">นิสัยประจำไลฟ์</p>
+                            <p className="mt-1 text-xs leading-relaxed text-meekor-ink/85 sm:text-sm">
+                              {persona.description}
+                            </p>
+                          </div>
+
+                          <div className="rounded-2xl border border-pink-200/80 bg-pink-50/90 px-3.5 py-2.5 text-xs font-semibold leading-relaxed text-pink-700">
+                            {persona.catchphrase}
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between rounded-2xl border border-pink-200/70 bg-white/90 px-3.5 py-2.5 text-xs">
+                            <span className="font-medium text-meekor-ink/70">🤝 คู่หูในแชท:</span>
+                            <span className="font-bold text-pink-700">
+                              {buddy.emoji} {buddy.title}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-pink-600/85">
+                            <span>คุณคือ 1 ใน {myPct}% ที่ได้ฉายานี้</span>
+                            <span>meekormeekor.com</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 

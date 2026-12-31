@@ -163,3 +163,50 @@ body {
 .animate-wish-marquee:hover {
   animation-play-state: paused;
 }
+
+/* Visual Novel Persona Game Animations */
+@keyframes vnSceneIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes vnChatSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes vnChoiceIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-vn-scene {
+  animation: vnSceneIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-vn-chat {
+  animation: vnChatSlide 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-vn-choice {
+  opacity: 0;
+  animation: vnChoiceIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

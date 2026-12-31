@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sparkles,
   Play,
@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
-import type { PersonaStatsResponse } from '@meekor/shared';
+import type { PersonaStatsResponse, WallMessage } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
@@ -56,6 +56,10 @@ export default function ChatPersonaGamePage() {
   );
   const [globalStats, setGlobalStats] = useState<PersonaStatsResponse | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [communityNames, setCommunityNames] = useState<string[]>([]);
+  const [typedChars, setTypedChars] = useState(0);
+  const [visibleChatCount, setVisibleChatCount] = useState(0);
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -64,11 +68,76 @@ export default function ChatPersonaGamePage() {
     })
       .then(setGlobalStats)
       .catch(() => {});
+
+    // Pull real viewer names from Message Wall to populate simulated live chat!
+    apiFetch<WallMessage[]>('/api/wall')
+      .then((list) => {
+        const seen = new Set<string>();
+        const names: string[] = [];
+        for (const m of list) {
+          const clean = m.authorName?.trim();
+          if (!clean || seen.has(clean)) continue;
+          seen.add(clean);
+          names.push(clean);
+        }
+        // Shuffle community names once
+        for (let i = names.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [names[i], names[j]] = [names[j], names[i]];
+        }
+        setCommunityNames(names);
+      })
+      .catch(() => {});
   }, [guest?.sessionToken]);
 
   const currentStage = PERSONA_STAGES[stageIdx];
   const progressPct = Math.round(((stageIdx + 1) / PERSONA_STAGES.length) * 100);
   const displayName = guest?.displayName || 'ชาวแชท';
+
+  // Map real community viewer names (excluding player's own name) onto each stage's simulated chat
+  const stageChats = useMemo(() => {
+    if (!currentStage) return [];
+    const pool = communityNames.filter(
+      (n) => n.toLowerCase() !== displayName.toLowerCase()
+    );
+    return currentStage.chats.map((ch, idx) => {
+      if (pool.length === 0) return ch;
+      const realName = pool[(stageIdx * 3 + idx) % pool.length];
+      return { ...ch, name: realName };
+    });
+  }, [currentStage, communityNames, displayName, stageIdx]);
+
+  // Visual Novel Typewriter + Staggered Live Chat Pop-In on each stage change
+  useEffect(() => {
+    if (phase !== 'playing' || !currentStage) return;
+    setTypedChars(0);
+    setVisibleChatCount(0);
+
+    const fullLen = currentStage.speech.length;
+    let cur = 0;
+    const typeTimer = setInterval(() => {
+      cur += 2;
+      if (cur >= fullLen) {
+        setTypedChars(fullLen);
+        clearInterval(typeTimer);
+      } else {
+        setTypedChars(cur);
+        if (cur % 8 === 0) playTypePop();
+      }
+    }, 26);
+
+    const chatTimers = currentStage.chats.map((_, idx) =>
+      setTimeout(() => {
+        setVisibleChatCount(idx + 1);
+        if (idx > 0) playTypePop();
+      }, 280 + idx * 420)
+    );
+
+    return () => {
+      clearInterval(typeTimer);
+      chatTimers.forEach(clearTimeout);
+    };
+  }, [phase, stageIdx, currentStage]);
 
   function handleStart() {
     playSendSuccess();
@@ -87,21 +156,28 @@ export default function ChatPersonaGamePage() {
   }
 
   function handlePickChoice(choiceIdx: number) {
-    if (pendingReply) return;
+    if (pendingReply || isTransitioning) return;
     const choice = currentStage.choices[choiceIdx];
     if (!choice) return;
 
+    // Reveal full speech immediately if still typing
+    setTypedChars(currentStage.speech.length);
+    setVisibleChatCount(currentStage.chats.length);
     playChatPop();
     setPendingReply(choice.chatPreview);
     const nextAnswers = [...answers, choiceIdx];
 
     setTimeout(() => {
+      setIsTransitioning(true);
+    }, 520);
+
+    setTimeout(() => {
       setAnswers(nextAnswers);
       setPendingReply(null);
+      setIsTransitioning(false);
 
       if (stageIdx + 1 < PERSONA_STAGES.length) {
         setStageIdx(stageIdx + 1);
-        playTypePop();
       } else {
         // Finished all 8 stages!
         setPhase('analyzing');
@@ -131,7 +207,7 @@ export default function ChatPersonaGamePage() {
           });
         }, 950);
       }
-    }, 650);
+    }, 760);
   }
 
   async function handleSavePng() {
@@ -267,14 +343,19 @@ export default function ChatPersonaGamePage() {
             </div>
 
             {/* Split: Cozy Streamer Screen (Left) + Soft Pastel Live Chat (Right) */}
-            <div className="grid border-b border-pink-100 md:grid-cols-5">
+            <div
+              key={`stage-${currentStage.id}`}
+              className={`animate-vn-scene grid border-b border-pink-100 transition-opacity duration-200 md:grid-cols-5 ${
+                isTransitioning ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
               {/* Left 3 cols: Streamer Screen */}
               <div className="relative flex min-h-[290px] sm:min-h-[340px] flex-col justify-between overflow-hidden bg-[#3a1f34] p-5 text-white md:col-span-3 sm:p-6">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/persona/meekor-live.jpg"
                   alt="MeekorMeekor Stream"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-50"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 transition-transform duration-700"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2b1326]/95 via-[#2b1326]/45 to-[#2b1326]/40" />
 
@@ -288,17 +369,25 @@ export default function ChatPersonaGamePage() {
                   </span>
                 </div>
 
-                {/* Speech Bubble */}
-                <div className="relative z-10 my-4 flex items-start gap-3">
+                {/* Visual Novel Speech Bubble (Typewriter — click to skip typing) */}
+                <div
+                  onClick={() => setTypedChars(currentStage.speech.length)}
+                  className="relative z-10 my-4 flex cursor-pointer items-start gap-3"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/images/brand/meekor-icon.jpg"
                     alt="MeekorMeekor"
                     className="h-12 w-12 shrink-0 rounded-2xl border-2 border-pink-300 object-cover shadow-md"
                   />
-                  <div className="rounded-2xl rounded-tl-sm bg-white/95 px-4 py-3 text-meekor-ink shadow-md">
+                  <div className="min-h-[72px] flex-1 rounded-2xl rounded-tl-sm bg-white/95 px-4 py-3 text-meekor-ink shadow-md">
                     <p className="text-[11px] font-bold text-pink-600">พี่ไมเนอร์ (MeekorMeekor)</p>
-                    <p className="mt-0.5 text-sm font-bold leading-snug">{currentStage.speech}</p>
+                    <p className="mt-0.5 text-sm font-bold leading-snug">
+                      {currentStage.speech.slice(0, typedChars)}
+                      {typedChars < currentStage.speech.length && (
+                        <span className="ml-0.5 inline-block h-4 w-1 animate-pulse bg-pink-400 align-middle" />
+                      )}
+                    </p>
                   </div>
                 </div>
 
@@ -308,7 +397,7 @@ export default function ChatPersonaGamePage() {
                 </p>
               </div>
 
-              {/* Right 2 cols: Live Chat Box */}
+              {/* Right 2 cols: Live Chat Box (Staggered Pop-in with Real Community Names!) */}
               <div className="flex flex-col justify-between bg-[#fff9fc] p-4 md:col-span-2">
                 <div>
                   <div className="mb-2.5 flex items-center justify-between border-b border-pink-100 pb-1.5 text-[11px] font-bold text-pink-600">
@@ -316,10 +405,10 @@ export default function ChatPersonaGamePage() {
                     <span className="text-emerald-600">● Live</span>
                   </div>
                   <div className="space-y-2 text-xs">
-                    {currentStage.chats.map((ch, idx) => (
+                    {stageChats.slice(0, visibleChatCount).map((ch, idx) => (
                       <div
-                        key={idx}
-                        className="rounded-xl border border-pink-100 bg-white px-3 py-1.5 shadow-sm"
+                        key={`${currentStage.id}-ch-${idx}`}
+                        className="animate-vn-chat rounded-xl border border-pink-100 bg-white px-3 py-1.5 shadow-sm"
                       >
                         <span className={`font-bold ${ch.color}`}>{ch.name}:</span>{' '}
                         <span className="text-meekor-ink/85">{ch.text}</span>
@@ -331,7 +420,7 @@ export default function ChatPersonaGamePage() {
                 {/* User Reply Pop-In */}
                 <div className="mt-3">
                   {pendingReply ? (
-                    <div className="rounded-xl border border-pink-300 bg-pink-100/90 px-3 py-2 text-xs font-bold text-pink-800 shadow-sm transition-all">
+                    <div className="animate-vn-chat rounded-xl border border-pink-300 bg-pink-100/90 px-3 py-2 text-xs font-bold text-pink-800 shadow-sm">
                       🐾 {displayName}: <span className="font-semibold">{pendingReply}</span>
                     </div>
                   ) : (
@@ -343,8 +432,13 @@ export default function ChatPersonaGamePage() {
               </div>
             </div>
 
-            {/* Bottom: 4 Interactive Choices */}
-            <div className="bg-white/95 p-5 sm:p-6 space-y-3">
+            {/* Bottom: 4 Interactive Choices (Staggered Visual Novel Reveal) */}
+            <div
+              key={`choices-${currentStage.id}`}
+              className={`bg-white/95 p-5 sm:p-6 space-y-3 transition-opacity duration-200 ${
+                isTransitioning ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-pink-700">
                   👇 {currentStage.title}
@@ -359,7 +453,8 @@ export default function ChatPersonaGamePage() {
                     type="button"
                     disabled={Boolean(pendingReply)}
                     onClick={() => handlePickChoice(idx)}
-                    className="group flex w-full items-start gap-2.5 rounded-2xl border border-pink-200 bg-pink-50/35 px-4 py-3 text-left text-xs font-semibold text-meekor-ink transition hover:-translate-y-0.5 hover:border-pink-400 hover:bg-pink-50 hover:shadow-sm active:scale-[0.99] disabled:opacity-60"
+                    style={{ animationDelay: `${idx * 65}ms` }}
+                    className="animate-vn-choice group flex w-full items-start gap-2.5 rounded-2xl border border-pink-200 bg-pink-50/35 px-4 py-3 text-left text-xs font-semibold text-meekor-ink transition hover:-translate-y-0.5 hover:border-pink-400 hover:bg-pink-50 hover:shadow-sm active:scale-[0.99] disabled:opacity-60"
                   >
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-rose-400 text-[11px] font-bold text-white shadow-sm">
                       {String.fromCharCode(65 + idx)}

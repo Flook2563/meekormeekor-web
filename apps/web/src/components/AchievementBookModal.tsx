@@ -181,18 +181,22 @@ export function AchievementBookModal({
                   <div className="flex items-start gap-3">
                     {/* Square Badge Illustration */}
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-pink-200/80 bg-pink-50 shadow-sm">
-                      {hideSecretDetails ? (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-200 via-pink-100 to-purple-200 text-2xl font-black text-pink-500/70">
-                          ?
-                        </div>
-                      ) : (
+                      {unlocked ? (
                         <img
                           src={def.image}
                           alt={def.title}
-                          className={`h-full w-full object-cover transition ${
-                            unlocked ? '' : 'grayscale opacity-55'
-                          }`}
+                          className="h-full w-full object-cover"
                         />
+                      ) : hideSecretDetails ? (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-200 via-purple-100 to-amber-100 text-2xl font-black text-amber-600/75">
+                          ?
+                        </div>
+                      ) : (
+                        <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-pink-100 via-rose-50 to-purple-100">
+                          <span className="select-none text-2xl font-black text-pink-400/75">
+                            ?
+                          </span>
+                        </div>
                       )}
 
                       {unlocked ? (

@@ -888,18 +888,49 @@ export class AppStore {
     );
   }
 
-  addCoupleWish(input: { guestId: string; authorName: string; content: string }): CoupleWish {
+  addCoupleWish(input: {
+    guestId: string;
+    authorName: string;
+    content: string;
+    createdAt?: string;
+  }): CoupleWish {
     if (!this.data.coupleWishes) this.data.coupleWishes = [];
     const wish: CoupleWish = {
       id: crypto.randomUUID(),
       guestId: input.guestId,
       authorName: input.authorName,
       content: input.content,
-      createdAt: new Date().toISOString()
+      createdAt: input.createdAt ?? new Date().toISOString()
     };
     this.data.coupleWishes.unshift(wish);
     this.scheduleSave();
     return wish;
+  }
+
+  addCoupleWishesBulk(
+    items: Array<{ authorName: string; content: string; createdAt?: string }>
+  ): CoupleWish[] {
+    if (!this.data.coupleWishes) this.data.coupleWishes = [];
+    const existingContents = new Set(this.data.coupleWishes.map((w) => w.content.trim()));
+    const created: CoupleWish[] = [];
+    for (const item of items) {
+      const clean = item.content.trim();
+      if (!clean || existingContents.has(clean)) continue;
+      existingContents.add(clean);
+      const wish: CoupleWish = {
+        id: crypto.randomUUID(),
+        guestId: 'community-seed',
+        authorName: item.authorName.trim().slice(0, 40) || '💌 กำลังใจจากชาวแชท',
+        content: clean.slice(0, 200),
+        createdAt: item.createdAt ?? new Date().toISOString()
+      };
+      this.data.coupleWishes.unshift(wish);
+      created.push(wish);
+    }
+    if (created.length > 0) {
+      this.scheduleSave();
+    }
+    return created;
   }
 
   deleteCoupleWish(id: string): boolean {

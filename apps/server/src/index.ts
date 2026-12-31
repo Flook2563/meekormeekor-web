@@ -853,6 +853,38 @@ app.post('/api/relationship/wishes', async (req, reply) => {
   return wish;
 });
 
+app.post(
+  '/api/admin/relationship/wishes/bulk',
+  { preHandler: requireSuperAdmin },
+  async (req, reply) => {
+    const schema = z.object({
+      items: z
+        .array(
+          z.object({
+            authorName: z.string().min(1).max(40),
+            content: z.string().min(1).max(200),
+            createdAt: z.string().optional()
+          })
+        )
+        .min(1)
+        .max(100)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'รูปแบบรายการคำอวยพรไม่ถูกต้อง' });
+    }
+    const created = store.addCoupleWishesBulk(
+      parsed.data.items.map((it) => ({
+        authorName: sanitizeText(it.authorName),
+        content: maskProfanity(sanitizeText(it.content)),
+        createdAt: it.createdAt
+      }))
+    );
+    io.emit('relationship:wishesUpdated', store.listCoupleWishes());
+    return { ok: true, added: created.length, total: store.listCoupleWishes().length };
+  }
+);
+
 app.delete(
   '/api/admin/relationship/wishes/:id',
   { preHandler: requireSuperAdmin },

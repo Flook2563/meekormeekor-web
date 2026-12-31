@@ -162,7 +162,7 @@ export default function AdminHistoryPage() {
   const { adminToken } = useApp();
   const [data, setData] = useState<HistoryPayload | null>(null);
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState<'quiz' | 'guests' | 'logs'>('quiz');
+  const [tab, setTab] = useState<'guests' | 'quiz' | 'logs'>('guests');
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
   const [quizRunsPage, setQuizRunsPage] = useState(1);
   const [runRankingPage, setRunRankingPage] = useState<Record<string, number>>({});
@@ -329,19 +329,6 @@ export default function AdminHistoryPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setTab('quiz')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
-              tab === 'quiz'
-                ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-neon-pink'
-                : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
-            }`}
-          >
-            <Trophy className="h-3.5 w-3.5" />
-            ประวัติ Live Quiz แยกตามรอบ ({data?.quizHistory.length ?? 0})
-          </button>
-
-          <button
-            type="button"
             onClick={() => setTab('guests')}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
               tab === 'guests'
@@ -351,6 +338,19 @@ export default function AdminHistoryPage() {
           >
             <Users className="h-3.5 w-3.5" />
             รายชื่อผู้เข้าร่วมทั้งหมด ({data?.guests.length ?? 0})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('quiz')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+              tab === 'quiz'
+                ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-neon-pink'
+                : 'border border-pink-200 bg-white text-pink-600 hover:bg-pink-50'
+            }`}
+          >
+            <Trophy className="h-3.5 w-3.5" />
+            ประวัติ Live Quiz แยกตามรอบ ({data?.quizHistory.length ?? 0})
           </button>
 
           <button

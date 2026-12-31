@@ -15,10 +15,12 @@ import {
   Trash2,
   Copy,
   Check,
-  History
+  History,
+  BookOpen
 } from 'lucide-react';
 import type { SiteSettings } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
+import { AdminGuideModal } from '@/components/AdminGuideModal';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 
@@ -41,6 +43,7 @@ export default function AdminOverviewPage() {
   const [cleanupMsg, setCleanupMsg] = useState('');
   const [showDangerZone, setShowDangerZone] = useState(false);
   const [dangerConfirmText, setDangerConfirmText] = useState('');
+  const [adminGuideOpen, setAdminGuideOpen] = useState(false);
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const [pendingCounts, setPendingCounts] = useState({
     wallPending: 0,
@@ -232,6 +235,13 @@ export default function AdminOverviewPage() {
                 </div>
               </div>
               <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAdminGuideOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-purple-300 bg-gradient-to-r from-purple-50 to-pink-50 px-3.5 py-2 text-xs font-bold text-purple-700 shadow-sm transition hover:border-purple-400 hover:brightness-95"
+                >
+                  <BookOpen className="h-3.5 w-3.5" /> คู่มือคุมงาน & OBS
+                </button>
                 <div className="flex items-center gap-2 rounded-xl border border-meekor-kick/50 bg-meekor-kick/10 px-4 py-2 text-xs font-bold text-meekor-kick">
                   <Users className="h-4 w-4" /> ออนไลน์สด: {onlineUsers.toLocaleString()} คน
                 </div>
@@ -640,6 +650,7 @@ export default function AdminOverviewPage() {
           </>
         )}
       </main>
+      <AdminGuideModal open={adminGuideOpen} onClose={() => setAdminGuideOpen(false)} />
     </div>
   );
 }

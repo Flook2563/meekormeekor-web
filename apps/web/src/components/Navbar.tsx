@@ -20,10 +20,12 @@ import {
   Volume2,
   VolumeX,
   Smile,
-  Trophy
+  Trophy,
+  BookOpen
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { GuestNameModal } from '@/components/GuestNameModal';
+import { UserGuideModal } from '@/components/UserGuideModal';
 import { isSfxMuted, playClick, setSfxMuted } from '@/lib/sfx';
 
 const PRIMARY_NAV = [
@@ -59,6 +61,7 @@ export function Navbar() {
   const pathname = usePathname();
   const { guest, onlineUsers, settings, achievements, openAchievementModal } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -187,6 +190,18 @@ export function Navbar() {
                       {achievements?.unlockedCount ?? 0}/{achievements?.totalCount ?? 16}
                     </span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setMoreOpen(false);
+                      setGuideOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-pink-700 transition hover:bg-pink-50"
+                  >
+                    <BookOpen className="h-4 w-4 shrink-0 text-pink-500" />
+                    คู่มือใช้งานเว็บ
+                  </button>
                 </div>
               )}
             </div>
@@ -195,6 +210,19 @@ export function Navbar() {
 
         {/* Right Controls */}
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              setGuideOpen(true);
+            }}
+            title="คู่มือการใช้งานเว็บ"
+            aria-label="คู่มือการใช้งานเว็บ"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-pink-200 bg-white text-pink-500 transition hover:border-pink-400 hover:bg-pink-50 hover:text-pink-700"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
+
           <button
             type="button"
             onClick={handleToggleSfx}
@@ -273,6 +301,7 @@ export function Navbar() {
       <div className="pointer-events-none fixed bottom-2 right-3 z-20 hidden select-none text-[11px] font-medium text-meekor-ink/35 sm:block">
         Created by BOTFlook
       </div>
+      <UserGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </>
   );
 }

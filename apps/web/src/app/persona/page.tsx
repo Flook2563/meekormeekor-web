@@ -7,7 +7,9 @@ import {
   ArrowLeft,
   Download,
   RotateCcw,
-  Users
+  Users,
+  BookOpen,
+  X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { toPng } from 'html-to-image';
@@ -17,6 +19,7 @@ import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import {
   PERSONAS,
+  PERSONA_LIST,
   PERSONA_STAGES,
   calculatePersonaResult,
   type PersonaDef,
@@ -134,6 +137,7 @@ export default function ChatPersonaGamePage() {
   );
   const [globalStats, setGlobalStats] = useState<PersonaStatsResponse | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [showDiscoveryBook, setShowDiscoveryBook] = useState(false);
   const [communityNames, setCommunityNames] = useState<string[]>([]);
   const [typedChars, setTypedChars] = useState(0);
   const [visibleChatCount, setVisibleChatCount] = useState(0);
@@ -194,6 +198,11 @@ export default function ChatPersonaGamePage() {
   const currentStage = PERSONA_STAGES[stageIdx];
   const progressPct = Math.round(((stageIdx + 1) / PERSONA_STAGES.length) * 100);
   const displayName = guest?.displayName || 'ชาวแชท';
+
+  const discoveredCount = useMemo(() => {
+    const counts = globalStats?.counts ?? {};
+    return PERSONA_LIST.filter((p) => (counts[p.id] ?? 0) > 0).length;
+  }, [globalStats]);
 
   // Map real community viewer names (excluding player's own name) onto each stage's simulated chat
   const stageChats = useMemo(() => {
@@ -459,6 +468,19 @@ export default function ChatPersonaGamePage() {
                 >
                   <Play className="h-4 w-4 fill-white" /> เริ่มจำลอง 1 คืนในไลฟ์เลย!
                 </button>
+                {globalStats && globalStats.totalPlayers > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setShowDiscoveryBook(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-5 py-3.5 text-xs font-bold text-purple-700 shadow-sm transition hover:bg-purple-100"
+                  >
+                    <BookOpen className="h-4 w-4" />
+                    ชาวแชทค้นพบแล้ว {discoveredCount} / {PERSONA_LIST.length}
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -661,6 +683,18 @@ export default function ChatPersonaGamePage() {
           const myCount = globalStats?.counts?.[persona.id] ?? 1;
           const total = Math.max(1, globalStats?.totalPlayers ?? 1);
           const myPct = Math.max(1, Math.round((myCount / total) * 100));
+          const maxCount = Math.max(
+            1,
+            ...PERSONA_LIST.map((p) => globalStats?.counts?.[p.id] ?? 0)
+          );
+          const rarityTag =
+            total >= 5 && myPct <= 8
+              ? { label: '💎 สายหายากประจำช่อง', cls: 'bg-amber-400/90 text-amber-950' }
+              : total >= 3 && myCount >= maxCount
+                ? { label: '🔥 สายยอดฮิตของช่อง', cls: 'bg-rose-500/90 text-white' }
+                : myPct <= 20
+                  ? { label: '✨ สายเฉพาะตัว', cls: 'bg-purple-500/90 text-white' }
+                  : { label: '🌟 สายขวัญใจแชท', cls: 'bg-pink-500/90 text-white' };
 
           return (
             <div className="space-y-6">
@@ -704,9 +738,16 @@ export default function ChatPersonaGamePage() {
                             {persona.subtitle}
                           </p>
                         </div>
-                        <span className="whitespace-nowrap rounded-full border border-white/30 bg-black/45 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-semibold text-pink-100 backdrop-blur-sm">
-                          🌍 1 ใน {myPct}% ของชาวแชท
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`whitespace-nowrap rounded-full px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-bold shadow-sm ${rarityTag.cls}`}
+                          >
+                            {rarityTag.label}
+                          </span>
+                          <span className="whitespace-nowrap rounded-full border border-white/30 bg-black/45 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-semibold text-pink-100 backdrop-blur-sm">
+                            🌍 1 ใน {myPct}% ของชาวแชท
+                          </span>
+                        </div>
                       </div>
                     </div>
 
@@ -771,11 +812,127 @@ export default function ChatPersonaGamePage() {
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> เล่นใหม่อีกรอบ
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setShowDiscoveryBook(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-5 py-3 text-xs font-bold text-purple-700 shadow-sm hover:bg-purple-100"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  🌍 ชาวแชทค้นพบแล้ว {discoveredCount} / {PERSONA_LIST.length}
+                </button>
               </div>
             </div>
           );
         })()}
       </main>
+
+      {/* Community Co-op Discovery Book Modal */}
+      {showDiscoveryBook && (
+        <div
+          onClick={() => setShowDiscoveryBook(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-pink-950/45 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[86vh] w-full max-w-3xl overflow-y-auto rounded-3xl border-2 border-pink-300 bg-white p-5 sm:p-6 shadow-neon-pink space-y-4"
+          >
+            <button
+              type="button"
+              onClick={() => setShowDiscoveryBook(false)}
+              className="absolute right-4 top-4 rounded-full bg-pink-50 p-2 text-pink-600 hover:bg-pink-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="pr-10 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold text-pink-700">
+                  🌍 สมุดค้นพบฉายาร่วมกันทั้งแชท
+                </h2>
+                <span className="rounded-full bg-pink-100 px-3 py-0.5 text-xs font-bold text-pink-700">
+                  ปลดล็อกแล้ว {discoveredCount} / {PERSONA_LIST.length} ฉายา
+                </span>
+              </div>
+              <p className="text-xs text-meekor-ink/65">
+                ปลดล็อกร่วมกันทั้งเว็บ! ฉายาไหนที่ยังไม่มีชาวแชทคนไหนสุ่มได้ จะยังเป็นเงาดำปริศนา ❓
+              </p>
+            </div>
+
+            {/* Co-op Progress Bar */}
+            <div className="h-2 w-full overflow-hidden rounded-full bg-pink-100">
+              <div
+                style={{ width: `${Math.round((discoveredCount / PERSONA_LIST.length) * 100)}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-pink-400 via-rose-400 to-purple-400 transition-all duration-500"
+              />
+            </div>
+
+            {/* 10-Card Co-op Grid */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {PERSONA_LIST.map((p, idx) => {
+                const count = globalStats?.counts?.[p.id] ?? 0;
+                const total = Math.max(1, globalStats?.totalPlayers ?? 1);
+                const pct = Math.round((count / total) * 100);
+                const unlocked = count > 0;
+                const isMine = result?.persona.id === p.id;
+
+                return (
+                  <div
+                    key={p.id}
+                    className={`overflow-hidden rounded-2xl border transition ${
+                      isMine
+                        ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-200 shadow-sm'
+                        : unlocked
+                          ? 'border-pink-200 bg-white shadow-sm'
+                          : 'border-pink-100 bg-pink-50/50'
+                    }`}
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-pink-100/60">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p.imageUrl}
+                        alt={unlocked ? p.title : '???'}
+                        className={`h-full w-full object-cover ${
+                          unlocked ? '' : 'brightness-0 opacity-20 blur-[1px]'
+                        }`}
+                      />
+                      {isMine ? (
+                        <span className="absolute right-1.5 top-1.5 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-amber-950 shadow">
+                          ⭐ คุณ
+                        </span>
+                      ) : unlocked ? (
+                        <span className="absolute right-1.5 top-1.5 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
+                          ✓
+                        </span>
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="text-2xl opacity-50">❓</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-2 text-center space-y-0.5">
+                      <p
+                        className={`truncate text-[11px] font-bold ${
+                          unlocked ? 'text-pink-700' : 'text-meekor-ink/40'
+                        }`}
+                      >
+                        {unlocked ? `${p.emoji} ${p.title}` : `#${idx + 1} ???`}
+                      </p>
+                      <p className="text-[10px] font-semibold text-meekor-ink/55">
+                        {unlocked
+                          ? `${count.toLocaleString()} คน (${pct}%)`
+                          : 'ยังไม่มีใครค้นพบ'}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

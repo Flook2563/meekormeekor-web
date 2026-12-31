@@ -238,7 +238,7 @@ export function Navbar() {
         })}
       </div>
       </header>
-      <div className="pointer-events-none fixed bottom-2 right-3 z-20 select-none text-[11px] font-medium text-meekor-ink/35">
+      <div className="pointer-events-none fixed bottom-2 right-3 z-20 hidden select-none text-[11px] font-medium text-meekor-ink/35 sm:block">
         Created by BOTFlook
       </div>
     </>

@@ -681,30 +681,30 @@ export default function ChatPersonaGamePage() {
                       />
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#2d1326]/90 via-[#2d1326]/15 to-black/25" />
 
-                      {/* Top Corner Pills */}
-                      <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2 text-xs font-bold">
-                        <span className="rounded-full bg-white/90 px-3 py-1 text-pink-700 shadow-sm backdrop-blur-sm">
-                          MEEKOR CHAT PERSONA • 2026
+                      {/* Top Corner Pills (Always 1 crisp line on mobile!) */}
+                      <div className="absolute inset-x-3 top-2.5 sm:inset-x-4 sm:top-4 flex items-center justify-between gap-2 font-bold">
+                        <span className="whitespace-nowrap rounded-full bg-white/90 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs text-pink-700 shadow-sm backdrop-blur-sm">
+                          MEEKOR PERSONA • 2026
                         </span>
-                        <span className="rounded-full bg-pink-500/90 px-3 py-1 text-white shadow-sm backdrop-blur-sm">
+                        <span className="max-w-[125px] sm:max-w-[180px] truncate whitespace-nowrap rounded-full bg-pink-500/90 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs text-white shadow-sm backdrop-blur-sm">
                           🐾 {displayName}
                         </span>
                       </div>
 
-                      {/* Bottom Title Banner Overlay */}
-                      <div className="absolute inset-x-5 bottom-4 flex flex-wrap items-end justify-between gap-2 text-white">
-                        <div>
-                          <p className="text-xs font-semibold text-pink-200 drop-shadow">
+                      {/* Bottom Title Banner Overlay (Compact on mobile so chibi face stays clear!) */}
+                      <div className="absolute inset-x-3.5 bottom-2.5 sm:inset-x-5 sm:bottom-4 flex flex-wrap items-end justify-between gap-1.5 sm:gap-2 text-white">
+                        <div className="min-w-0">
+                          <p className="text-[10px] sm:text-xs font-semibold text-pink-200 drop-shadow">
                             ฉายาชาวแชทของคุณคือ...
                           </p>
-                          <h2 className="mt-0.5 text-2xl font-bold tracking-tight drop-shadow sm:text-3xl">
+                          <h2 className="mt-0.5 text-lg sm:text-3xl font-bold leading-tight tracking-tight drop-shadow">
                             {persona.emoji} {persona.title}
                           </h2>
-                          <p className="text-xs font-medium text-pink-100/95 drop-shadow">
+                          <p className="text-[11px] sm:text-xs font-medium text-pink-100/95 drop-shadow">
                             {persona.subtitle}
                           </p>
                         </div>
-                        <span className="rounded-full border border-white/30 bg-black/45 px-3 py-1 text-xs font-semibold text-pink-100 backdrop-blur-sm">
+                        <span className="whitespace-nowrap rounded-full border border-white/30 bg-black/45 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-semibold text-pink-100 backdrop-blur-sm">
                           🌍 1 ใน {myPct}% ของชาวแชท
                         </span>
                       </div>

@@ -19,7 +19,10 @@ import {
   RotateCw,
   BookOpen,
   X,
-  Moon
+  Moon,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
@@ -446,6 +449,7 @@ export default function SouvenirCardPage() {
   const [customWatching, setCustomWatching] = useState<string>('');
   const [myPersona, setMyPersona] = useState<PersonaDef | null>(null);
   const [showPersonaBadge, setShowPersonaBadge] = useState<boolean>(false);
+  const [showCustomize, setShowCustomize] = useState<boolean>(false);
 
   // 3D Tilt + Holographic glare state
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
@@ -981,11 +985,7 @@ export default function SouvenirCardPage() {
   return (
     <div className="min-h-screen pb-16">
       <Navbar />
-      <main
-        className={`mx-auto px-4 pt-8 space-y-6 text-center ${
-          stage === 'REVEALED' ? 'max-w-4xl' : 'max-w-2xl'
-        }`}
-      >
+      <main className="mx-auto max-w-2xl px-4 pt-8 space-y-6 text-center">
         <div className="space-y-2">
           <h1 className="text-3xl font-extrabold text-pink-700">
             🎫 การ์ดที่ระลึกส่งท้ายปี 2026
@@ -1151,11 +1151,9 @@ export default function SouvenirCardPage() {
                 </button>
               </div>
 
-              {/* Balanced 2-Column Studio Layout (Top-Aligned, Compact Gap) */}
-              <div className="mx-auto grid max-w-4xl items-start gap-6 lg:grid-cols-[minmax(0,448px)_minmax(0,1fr)]">
-                {/* Left: 3D VIP Card + Save PNG */}
-                <div className="flex flex-col items-center space-y-4">
-                  {/* 3D Tilt + Flip Wrapper + Export Container */}
+              {/* Centered Hero 3D VIP Card */}
+              <div className="flex flex-col items-center space-y-5">
+                {/* 3D Tilt + Flip Wrapper + Export Container */}
                   <div
                     className={`flex justify-center ${justRevealed ? 'animate-card-reveal' : ''}`}
                     style={{ perspective: '1200px' }}
@@ -1227,35 +1225,58 @@ export default function SouvenirCardPage() {
                     </div>
                   </div>
 
-                  {/* Download Button */}
-                  <div className="flex flex-col items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleDownload}
-                      disabled={downloading}
-                      className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-purple-400 px-8 py-3.5 text-sm font-bold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95 disabled:opacity-50"
-                    >
-                      <Download className="h-4 w-4" />
-                      {downloading
-                        ? 'กำลังสร้างรูปการ์ด...'
-                        : isFlipped
-                          ? 'บันทึกรูปการ์ดด้านหลัง (PNG)'
-                          : aspect === 'story'
-                            ? 'บันทึกรูปลง IG Story (9:16 PNG)'
-                            : 'บันทึกรูปการ์ดด้านหน้า (PNG)'}
-                    </button>
+                  {/* Action Buttons: Save PNG + Toggle Customize Panel */}
+                  <div className="flex flex-col items-center gap-2.5 pt-1">
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleDownload}
+                        disabled={downloading}
+                        className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-purple-400 px-7 py-3.5 text-sm font-bold text-white shadow-neon-pink transition hover:brightness-105 active:scale-95 disabled:opacity-50"
+                      >
+                        <Download className="h-4 w-4" />
+                        {downloading
+                          ? 'กำลังสร้างรูปการ์ด...'
+                          : isFlipped
+                            ? 'บันทึกรูปการ์ดด้านหลัง (PNG)'
+                            : aspect === 'story'
+                              ? 'บันทึกรูปลง IG Story (9:16 PNG)'
+                              : 'บันทึกรูปการ์ดด้านหน้า (PNG)'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setShowCustomize((v) => !v);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-2xl border px-5 py-3.5 text-sm font-bold shadow-sm transition active:scale-95 ${
+                          showCustomize
+                            ? 'border-pink-400 bg-pink-100 text-pink-700'
+                            : 'border-pink-200 bg-white/95 text-pink-600 hover:bg-pink-50'
+                        }`}
+                      >
+                        <SlidersHorizontal className="h-4 w-4" />
+                        <span>ตกแต่งการ์ด</span>
+                        {showCustomize ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
                     <p className="text-[11px] text-meekor-ink/55">
                       เกรดการ์ดและข้อความถูกบันทึกไว้ให้คุณแล้ว กลับมาเปิดดูเมื่อไหร่ก็จะเป็นใบเดิม ✨
                     </p>
                   </div>
-                </div>
 
-                {/* Right: Unified Clean Customization Studio Panel */}
-                <aside className="glass-card neon-border w-full rounded-3xl p-5 sm:p-6 text-left space-y-5">
+                {/* Collapsible Customization Panel (Slides open cleanly below the card) */}
+                {showCustomize && (
+                <aside className="animate-vn-chat glass-card neon-border w-full max-w-lg rounded-3xl p-5 sm:p-6 text-left space-y-5">
                   <div className="border-b border-pink-100 pb-3">
                     <h2 className="text-sm font-bold text-pink-700">🎨 ตกแต่งการ์ด VIP ของคุณ</h2>
                     <p className="text-[11px] text-meekor-ink/60">
-                      ปรับป้ายและสติกเกอร์แล้วดูตัวอย่างเปลี่ยนสดๆ ด้านข้างได้เลย
+                      เลือกสติกเกอร์ ป้ายโดนตก หรือติดฉายาชาวแชทได้ตามใจชอบ
                     </p>
                   </div>
 
@@ -1371,6 +1392,7 @@ export default function SouvenirCardPage() {
                     )}
                   </div>
                 </aside>
+                )}
               </div>
             </div>
           )

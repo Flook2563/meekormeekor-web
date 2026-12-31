@@ -983,7 +983,7 @@ export default function SouvenirCardPage() {
       <Navbar />
       <main
         className={`mx-auto px-4 pt-8 space-y-6 text-center ${
-          stage === 'REVEALED' ? 'max-w-5xl' : 'max-w-2xl'
+          stage === 'REVEALED' ? 'max-w-4xl' : 'max-w-2xl'
         }`}
       >
         <div className="space-y-2">
@@ -1101,60 +1101,60 @@ export default function SouvenirCardPage() {
                 </div>
               )}
 
-              {/* 2-Column Studio Layout (Desktop: Card Left | Unified Customization Panel Right) */}
-              <div className="grid items-start gap-7 lg:grid-cols-12">
-                {/* Left 7 cols: Switches + 3D Card + Save PNG */}
-                <div className="space-y-4 lg:col-span-7">
-                  {/* Aspect Ratio Switcher + 3D Flip Button */}
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <div className="inline-flex items-center gap-1.5 rounded-2xl border border-pink-200 bg-white/90 p-1.5 shadow-sm">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playClick();
-                          setAspect('standard');
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                          aspect === 'standard'
-                            ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
-                            : 'text-meekor-ink/70 hover:bg-pink-50'
-                        }`}
-                      >
-                        <CreditCard className="h-3.5 w-3.5" /> การ์ดปกติ
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playClick();
-                          setAspect('story');
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                          aspect === 'story'
-                            ? 'bg-gradient-to-r from-pink-400 to-purple-400 text-white shadow-sm'
-                            : 'text-meekor-ink/70 hover:bg-pink-50'
-                        }`}
-                      >
-                        <Smartphone className="h-3.5 w-3.5" /> IG Story (9:16)
-                      </button>
-                    </div>
+              {/* Aspect Ratio Switcher + 3D Flip Button (Centered ABOVE both columns so Card & Panel align cleanly at the top!) */}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-2xl border border-pink-200 bg-white/90 p-1.5 shadow-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setAspect('standard');
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                      aspect === 'standard'
+                        ? 'bg-gradient-to-r from-pink-400 to-rose-400 text-white shadow-sm'
+                        : 'text-meekor-ink/70 hover:bg-pink-50'
+                    }`}
+                  >
+                    <CreditCard className="h-3.5 w-3.5" /> การ์ดปกติ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setAspect('story');
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                      aspect === 'story'
+                        ? 'bg-gradient-to-r from-pink-400 to-purple-400 text-white shadow-sm'
+                        : 'text-meekor-ink/70 hover:bg-pink-50'
+                    }`}
+                  >
+                    <Smartphone className="h-3.5 w-3.5" /> IG Story (9:16)
+                  </button>
+                </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playClick();
-                        setIsFlipped((v) => !v);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-2xl border border-purple-300 bg-purple-50 px-4 py-2.5 text-xs font-bold text-purple-700 shadow-sm transition hover:bg-purple-100 active:scale-95"
-                    >
-                      <RotateCw
-                        className={`h-3.5 w-3.5 transition-transform duration-500 ${
-                          isFlipped ? 'rotate-180' : ''
-                        }`}
-                      />
-                      {isFlipped ? 'กลับไปด้านหน้า' : 'พลิกดูด้านหลัง 3D'}
-                    </button>
-                  </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setIsFlipped((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-2xl border border-purple-300 bg-purple-50 px-4 py-2.5 text-xs font-bold text-purple-700 shadow-sm transition hover:bg-purple-100 active:scale-95"
+                >
+                  <RotateCw
+                    className={`h-3.5 w-3.5 transition-transform duration-500 ${
+                      isFlipped ? 'rotate-180' : ''
+                    }`}
+                  />
+                  {isFlipped ? 'กลับไปด้านหน้า' : 'พลิกดูด้านหลัง 3D'}
+                </button>
+              </div>
 
+              {/* Balanced 2-Column Studio Layout (Top-Aligned, Compact Gap) */}
+              <div className="mx-auto grid max-w-4xl items-start gap-6 lg:grid-cols-[minmax(0,448px)_minmax(0,1fr)]">
+                {/* Left: 3D VIP Card + Save PNG */}
+                <div className="flex flex-col items-center space-y-4">
                   {/* 3D Tilt + Flip Wrapper + Export Container */}
                   <div
                     className={`flex justify-center ${justRevealed ? 'animate-card-reveal' : ''}`}
@@ -1250,8 +1250,8 @@ export default function SouvenirCardPage() {
                   </div>
                 </div>
 
-                {/* Right 5 cols: Unified Clean Customization Studio Panel */}
-                <aside className="glass-card neon-border rounded-3xl p-5 sm:p-6 text-left space-y-5 lg:col-span-5">
+                {/* Right: Unified Clean Customization Studio Panel */}
+                <aside className="glass-card neon-border w-full rounded-3xl p-5 sm:p-6 text-left space-y-5">
                   <div className="border-b border-pink-100 pb-3">
                     <h2 className="text-sm font-bold text-pink-700">🎨 ตกแต่งการ์ด VIP ของคุณ</h2>
                     <p className="text-[11px] text-meekor-ink/60">

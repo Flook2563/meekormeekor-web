@@ -250,10 +250,18 @@ export function FlappyMascotGame({
           ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
         }
 
-        // Layer 1: Scenic pastel backdrop
+        // Layer 1: Seamless mirror-tiled parallax backdrop (zero seam!)
         if (bgRef.current) {
-          ctx.drawImage(bgRef.current, s.bgX, 0, W, H);
-          ctx.drawImage(bgRef.current, s.bgX + W, 0, W, H);
+          const period = W * 2;
+          const x0 = ((s.bgX % period) + period) % period - period;
+          for (let tx = x0; tx < W + period; tx += period) {
+            ctx.drawImage(bgRef.current, tx, 0, W, H);
+            ctx.save();
+            ctx.translate(tx + W * 2, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(bgRef.current, 0, 0, W, H);
+            ctx.restore();
+          }
         } else {
           const grad = ctx.createLinearGradient(0, 0, 0, H);
           grad.addColorStop(0, '#fbcfe8');
@@ -611,15 +619,22 @@ export function FlappyMascotGame({
           ctx.restore();
         }
 
-        // Score HUD
+        // Score HUD Pill
         ctx.save();
-        ctx.font = '800 36px Prompt, sans-serif';
+        const scoreLabel = String(s.score);
+        ctx.font = '800 30px Prompt, sans-serif';
+        const pillW = Math.max(88, ctx.measureText(scoreLabel).width + 44);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.strokeStyle = 'rgba(244, 114, 182, 0.65)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(W / 2 - pillW / 2, 16, pillW, 44, 22);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#be185d';
         ctx.textAlign = 'center';
-        ctx.lineWidth = 6;
-        ctx.strokeStyle = 'rgba(131, 24, 67, 0.78)';
-        ctx.strokeText(String(s.score), W / 2, 54);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(String(s.score), W / 2, 54);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(scoreLabel, W / 2, 39);
         ctx.restore();
 
         ctx.restore();
@@ -651,7 +666,7 @@ export function FlappyMascotGame({
             onClick={flap}
             className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center bg-pink-950/20 backdrop-blur-[1px] p-4 text-center"
           >
-            <div className="rounded-3xl border border-pink-200 bg-white/92 px-6 py-5 shadow-xl space-y-2.5 max-w-xs">
+            <div className="rounded-3xl border-2 border-pink-200 bg-white/95 backdrop-blur-md px-7 py-6 shadow-2xl space-y-3 max-w-sm">
               <p className="text-lg font-extrabold text-pink-700">
                 {mascot === 'duck' ? '🐥 Flappy น้องเป็ด' : '🐻 Flappy น้องหมี'}
               </p>

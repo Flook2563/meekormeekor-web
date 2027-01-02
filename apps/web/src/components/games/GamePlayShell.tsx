@@ -10,7 +10,9 @@ import {
   Medal,
   Zap,
   Share2,
-  Check
+  Check,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import type {
   MascotCharacterId,
@@ -44,6 +46,7 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
   const [data, setData] = useState<MiniGamesLeaderboardResponse>(EMPTY_BOARD);
   const [toast, setToast] = useState('');
   const [copied, setCopied] = useState(false);
+  const [theaterMode, setTheaterMode] = useState(false);
   const runIdRef = useRef<string | null>(null);
 
   const loadLeaderboard = useCallback(async () => {
@@ -153,7 +156,7 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
     <div className="min-h-screen pb-16">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl space-y-5 px-4 pt-5">
+      <main className="mx-auto max-w-[1440px] space-y-5 px-4 pt-5">
         {/* Top Navigation Bar: Back to Hub + Quick Switch + Character Picker */}
         <div className="glass-card rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -222,6 +225,31 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
 
             <button
               type="button"
+              onClick={() => {
+                playClick();
+                setTheaterMode((v) => !v);
+              }}
+              className={`hidden lg:inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                theaterMode
+                  ? 'border-pink-400 bg-pink-600 text-white shadow-sm'
+                  : 'border-pink-200 bg-white text-pink-700 hover:bg-pink-50'
+              }`}
+            >
+              {theaterMode ? (
+                <>
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  <span>ย่อจอกลับ</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  <span>ขยายจอใหญ่</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={handleCopyLink}
               className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-white px-3 py-2 text-xs font-bold text-pink-700 hover:bg-pink-50"
             >
@@ -247,8 +275,12 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
         )}
 
         {/* Main Game Canvas + Per-Game Leaderboard */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          <section className="lg:col-span-8 glass-card rounded-3xl p-4 sm:p-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+          <section
+            className={`${
+              theaterMode ? 'lg:col-span-12' : 'lg:col-span-9'
+            } glass-card rounded-3xl p-3 sm:p-4 transition-all`}
+          >
             {gameId === 'flappy' ? (
               <FlappyMascotGame
                 key={`flappy-${mascot}`}
@@ -268,7 +300,11 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
             )}
           </section>
 
-          <aside className="lg:col-span-4 glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+          <aside
+            className={`${
+              theaterMode ? 'lg:col-span-12' : 'lg:col-span-3'
+            } glass-card rounded-3xl p-4 sm:p-5 space-y-4`}
+          >
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-1.5 text-base font-extrabold text-pink-700">
                 <Trophy className="h-4 w-4 text-amber-500" />

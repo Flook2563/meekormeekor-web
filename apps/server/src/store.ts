@@ -51,6 +51,7 @@ interface PersistedData {
   doodles: DoodleItem[];
   voiceTapes: VoiceTapeItem[];
   miniGameScores: Record<MiniGameId, Record<string, MiniGameScoreEntry>>;
+  runnerScoresRebalancedV1?: boolean;
   galleryPhotos: GalleryPhoto[];
   clips: ClipItem[];
   siteSettings: SiteSettings;
@@ -431,6 +432,7 @@ export class AppStore {
             flappy: parsed.miniGameScores?.flappy ?? {},
             runner: parsed.miniGameScores?.runner ?? {}
           },
+          runnerScoresRebalancedV1: parsed.runnerScoresRebalancedV1 ?? false,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
@@ -442,6 +444,7 @@ export class AppStore {
           radarLogs: parsed.radarLogs ?? []
         };
         this.rebuildGuestIndexes();
+        this.rebalanceLegacyRunnerScoresIfNeeded();
         console.log('🐘 [PostgreSQL] Hydrated state from database');
       } else {
         await this.persistToPostgres(this.data);
@@ -487,6 +490,7 @@ export class AppStore {
             flappy: parsed.miniGameScores?.flappy ?? {},
             runner: parsed.miniGameScores?.runner ?? {}
           },
+          runnerScoresRebalancedV1: parsed.runnerScoresRebalancedV1 ?? false,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
@@ -1343,6 +1347,26 @@ export class AppStore {
   clearMiniGameScores(): void {
     this.data.miniGameScores = { flappy: {}, runner: {} };
     this.scheduleSave();
+  }
+
+  /**
+   * One-time migration: smoothly scales down legacy Dash Runner scores (> 400)
+   * recorded before the Fever Rush rebalance so old scores align with new runs.
+   */
+  private rebalanceLegacyRunnerScoresIfNeeded(): void {
+    if (this.data.runnerScoresRebalancedV1) return;
+    this.ensureMiniGameBuckets();
+    let changed = false;
+    for (const entry of Object.values(this.data.miniGameScores.runner)) {
+      if (entry.bestScore > 400) {
+        entry.bestScore = Math.round(400 + (entry.bestScore - 400) * 0.32);
+        changed = true;
+      }
+    }
+    this.data.runnerScoresRebalancedV1 = true;
+    if (changed) {
+      this.scheduleSave();
+    }
   }
 
   // ---- Memory & Meme Gallery ----

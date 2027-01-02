@@ -298,10 +298,18 @@ export function DashRunnerGame({
           ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
         }
 
-        // Layer 1: Scenic parallax backdrop
+        // Layer 1: Seamless mirror-tiled parallax backdrop (zero seam!)
         if (bgRef.current) {
-          ctx.drawImage(bgRef.current, s.bgX, 0, W, H);
-          ctx.drawImage(bgRef.current, s.bgX + W, 0, W, H);
+          const period = W * 2;
+          const x0 = ((s.bgX % period) + period) % period - period;
+          for (let tx = x0; tx < W + period; tx += period) {
+            ctx.drawImage(bgRef.current, tx, 0, W, H);
+            ctx.save();
+            ctx.translate(tx + W * 2, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(bgRef.current, 0, 0, W, H);
+            ctx.restore();
+          }
         } else {
           const grad = ctx.createLinearGradient(0, 0, 0, H);
           grad.addColorStop(0, '#fed7aa');
@@ -347,32 +355,56 @@ export function DashRunnerGame({
           ctx.restore();
         }
 
-        // Layer 3: Scrolling pastel meadow ground
+        // Layer 3: Layered kawaii pastel meadow ground
         ctx.save();
-        const gGrad = ctx.createLinearGradient(0, GROUND_Y, 0, H);
-        gGrad.addColorStop(0, nightPhase ? '#4ade80' : '#86efac');
-        gGrad.addColorStop(0.25, '#bbf7d0');
-        gGrad.addColorStop(1, '#fef3c7');
-        ctx.fillStyle = gGrad;
-        ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+        // Warm cream soil base
+        const soilGrad = ctx.createLinearGradient(0, GROUND_Y + 14, 0, H);
+        soilGrad.addColorStop(0, '#fde68a');
+        soilGrad.addColorStop(1, '#fed7aa');
+        ctx.fillStyle = soilGrad;
+        ctx.fillRect(0, GROUND_Y + 12, W, H - GROUND_Y - 12);
 
-        ctx.fillStyle = s.eventType === 'fever' ? '#f59e0b' : '#4ade80';
-        ctx.fillRect(0, GROUND_Y, W, 5);
+        // Soft top grass band
+        const grassGrad = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 20);
+        grassGrad.addColorStop(0, s.eventType === 'fever' ? '#fbbf24' : '#6ee7b7');
+        grassGrad.addColorStop(1, s.eventType === 'fever' ? '#f59e0b' : '#34d399');
+        ctx.fillStyle = grassGrad;
+        ctx.fillRect(0, GROUND_Y, W, 16);
 
+        // Scalloped grass rim + tufts + cute flowers
         for (let gx = s.groundX - 80; gx < W + 80; gx += 80) {
-          ctx.fillStyle = '#22c55e';
+          ctx.fillStyle = s.eventType === 'fever' ? '#f59e0b' : '#34d399';
           ctx.beginPath();
-          ctx.moveTo(gx + 16, GROUND_Y + 4);
-          ctx.lineTo(gx + 20, GROUND_Y - 6);
-          ctx.lineTo(gx + 25, GROUND_Y + 4);
+          ctx.arc(gx + 20, GROUND_Y + 15, 11, 0, Math.PI);
+          ctx.arc(gx + 44, GROUND_Y + 15, 9, 0, Math.PI);
+          ctx.arc(gx + 66, GROUND_Y + 15, 12, 0, Math.PI);
           ctx.fill();
-          ctx.fillStyle = '#f472b6';
+
+          // Grass blades
+          ctx.fillStyle = '#10b981';
           ctx.beginPath();
-          ctx.arc(gx + 54, GROUND_Y + 22, 4.5, 0, Math.PI * 2);
+          ctx.moveTo(gx + 14, GROUND_Y + 2);
+          ctx.lineTo(gx + 18, GROUND_Y - 7);
+          ctx.lineTo(gx + 22, GROUND_Y + 2);
           ctx.fill();
+
+          // Soft pebble on path
+          ctx.fillStyle = 'rgba(217, 119, 6, 0.16)';
+          ctx.beginPath();
+          ctx.ellipse(gx + 30, GROUND_Y + 38, 10, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 5-petal mini blossom
+          ctx.fillStyle = '#fbcfe8';
+          for (let p = 0; p < 5; p++) {
+            const a = (p * Math.PI * 2) / 5;
+            ctx.beginPath();
+            ctx.arc(gx + 60 + Math.cos(a) * 4, GROUND_Y + 32 + Math.sin(a) * 4, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.fillStyle = '#fde047';
           ctx.beginPath();
-          ctx.arc(gx + 54, GROUND_Y + 22, 2, 0, Math.PI * 2);
+          ctx.arc(gx + 60, GROUND_Y + 32, 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -873,23 +905,31 @@ export function DashRunnerGame({
           ctx.restore();
         }
 
-        // HUD Score + Speed
+        // HUD Score + Speed Pill
         const hudScore = Math.floor(s.distance) + s.bonus;
         const speedMult = (speed / 5.8).toFixed(1);
         ctx.save();
-        ctx.font = '800 30px Prompt, sans-serif';
+        const scoreText = `${hudScore.toLocaleString()} pts`;
+        ctx.font = '800 22px Prompt, sans-serif';
+        const pillW = Math.max(122, ctx.measureText(scoreText).width + 32);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.strokeStyle =
+          s.eventType === 'fever' ? 'rgba(245, 158, 11, 0.85)' : 'rgba(244, 114, 182, 0.65)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(W - pillW - 18, 14, pillW, s.phase === 'playing' ? 54 : 40, 18);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#be185d';
         ctx.textAlign = 'right';
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = 'rgba(131, 24, 67, 0.78)';
-        ctx.strokeText(`${hudScore} pts`, W - 24, 44);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(`${hudScore} pts`, W - 24, 44);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(scoreText, W - 32, 34);
 
         if (s.phase === 'playing') {
-          ctx.font = '700 14px Prompt, sans-serif';
-          ctx.fillStyle = s.eventType === 'fever' ? '#fde047' : '#fbcfe8';
-          ctx.strokeText(`⚡ ${speedMult}x`, W - 24, 66);
-          ctx.fillText(`⚡ ${speedMult}x`, W - 24, 66);
+          ctx.font = '700 12px Prompt, sans-serif';
+          ctx.fillStyle = s.eventType === 'fever' ? '#d97706' : '#7e22ce';
+          ctx.fillText(`⚡ ความเร็ว ${speedMult}x`, W - 32, 54);
         }
         ctx.restore();
 
@@ -922,7 +962,7 @@ export function DashRunnerGame({
             onClick={jump}
             className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center bg-pink-950/20 backdrop-blur-[1px] p-4 text-center"
           >
-            <div className="rounded-3xl border border-pink-200 bg-white/92 px-6 py-5 shadow-xl space-y-2.5 max-w-sm">
+            <div className="rounded-3xl border-2 border-pink-200 bg-white/95 backdrop-blur-md px-7 py-6 shadow-2xl space-y-3 max-w-sm">
               <p className="text-lg font-extrabold text-pink-700">
                 {mascot === 'duck' ? '🐥 น้องเป็ด Dash Runner' : '🐻 น้องหมี Dash Runner'}
               </p>

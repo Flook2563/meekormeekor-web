@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Palette,
   Shuffle,
@@ -10,11 +10,16 @@ import {
   ChevronRight,
   Play,
   Pause,
-  RefreshCw
+  RefreshCw,
+  CheckCircle2,
+  RotateCcw
 } from 'lucide-react';
 import type { DoodleItem } from '@meekor/shared';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
+import { playClick } from '@/lib/sfx';
+
+const READ_STORAGE_KEY = 'meekor_stage_doodle_read_ids';
 
 function resolveImg(url: string) {
   return url.startsWith('/api/') ? `${API_URL}${url}` : url;
@@ -30,12 +35,67 @@ function pickRandomBoard(all: DoodleItem[], maxCount = 16): DoodleItem[] {
 }
 
 export default function DoodleStagePage() {
-  const { socket, onlineUsers } = useApp();
+  const { socket, onlineUsers, trackRadarEvent } = useApp();
   const [doodles, setDoodles] = useState<DoodleItem[]>([]);
   const [boardDoodles, setBoardDoodles] = useState<DoodleItem[]>([]);
   const [autoRotateBoard, setAutoRotateBoard] = useState(true);
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
   const [autoSlide, setAutoSlide] = useState(false);
+  const [readIds, setReadIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(READ_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setReadIds(parsed.filter((x) => typeof x === 'string'));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function persistReadIds(next: string[]) {
+    setReadIds(next);
+    try {
+      localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+
+  function markAsRead(id: string) {
+    setReadIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      try {
+        localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  function toggleRead(id: string) {
+    playClick();
+    if (readIds.includes(id)) {
+      persistReadIds(readIds.filter((x) => x !== id));
+    } else {
+      persistReadIds([...readIds, id]);
+    }
+  }
+
+  function resetAllRead() {
+    playClick();
+    persistReadIds([]);
+  }
+
+  const readSet = useMemo(() => new Set(readIds), [readIds]);
+  const readCount = useMemo(
+    () => doodles.filter((d) => readSet.has(d.id)).length,
+    [doodles, readSet]
+  );
 
   useEffect(() => {
     apiFetch<DoodleItem[]>('/api/doodles')
@@ -99,17 +159,35 @@ export default function DoodleStagePage() {
     return () => clearInterval(timer);
   }, [autoSlide, doodles]);
 
+  function openSpotlight(item: DoodleItem, source: 'click' | 'random' | 'nav' = 'click') {
+    setSpotlightId(item.id);
+    markAsRead(item.id);
+    if (source !== 'nav') {
+      trackRadarEvent(
+        'MEDIA',
+        source === 'random'
+          ? `สุ่มเปิดดูภาพวาดของ "${item.authorName}"`
+          : `เปิดดูภาพวาดของ "${item.authorName}"`
+      );
+    }
+  }
+
   function pickRandomSpotlight() {
     if (doodles.length === 0) return;
-    if (doodles.length === 1) {
-      setSpotlightId(doodles[0].id);
-      return;
+    const workingRead = new Set(readIds);
+    if (spotlightId) workingRead.add(spotlightId);
+
+    let pool = doodles.filter((d) => !workingRead.has(d.id));
+    if (pool.length === 0) {
+      pool = doodles.filter((d) => d.id !== spotlightId);
+      if (pool.length === 0) pool = doodles;
     }
-    let next = Math.floor(Math.random() * doodles.length);
-    if (doodles[next]?.id === spotlightId) {
-      next = (next + 1) % doodles.length;
-    }
-    setSpotlightId(doodles[next].id);
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    workingRead.add(picked.id);
+    persistReadIds(Array.from(workingRead));
+    playClick();
+    setSpotlightId(picked.id);
+    trackRadarEvent('MEDIA', `สุ่มเปิดดูภาพวาดของ "${picked.authorName}"`);
   }
 
   return (
@@ -128,13 +206,24 @@ export default function DoodleStagePage() {
             </h1>
             <p className="text-xs font-semibold text-meekor-ink/70">
               วาดรูปส่งขึ้นจอสดได้ที่หน้าเว็บ <strong>/doodle</strong> • ภาพทั้งหมด{' '}
-              <strong className="text-pink-600">{doodles.length.toLocaleString()}</strong> รูป
+              <strong className="text-pink-600">{doodles.length.toLocaleString()}</strong> รูป • ดูแล้ว{' '}
+              <strong className="text-emerald-600">{readCount.toLocaleString()}</strong> รูป
               {doodles.length > 16 && autoRotateBoard ? ' • สุ่มหมุนกระดานทุก 15 วิ' : ''}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {readCount > 0 && (
+            <button
+              type="button"
+              onClick={resetAllRead}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-meekor-ink/70 hover:bg-pink-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> รีเซ็ตดูแล้ว
+            </button>
+          )}
+
           <button
             type="button"
             disabled={doodles.length <= 1}
@@ -204,13 +293,25 @@ export default function DoodleStagePage() {
         </div>
       ) : (
         <section className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {boardDoodles.map((d) => (
+          {boardDoodles.map((d) => {
+            const isRead = readSet.has(d.id);
+            return (
             <button
               key={d.id}
               type="button"
-              onClick={() => setSpotlightId(d.id)}
-              className="group glass-card flex flex-col overflow-hidden rounded-3xl border-2 border-pink-200/90 bg-white/95 p-3 text-left shadow-sm transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink"
+              onClick={() => {
+                playClick();
+                openSpotlight(d, 'click');
+              }}
+              className={`group relative glass-card flex flex-col overflow-hidden rounded-3xl border-2 border-pink-200/90 bg-white/95 p-3 text-left shadow-sm transition hover:-translate-y-1 hover:border-pink-400 hover:opacity-100 hover:shadow-neon-pink ${
+                isRead ? 'opacity-60' : ''
+              }`}
             >
+              {isRead && (
+                <span className="absolute right-3 top-3 z-10 inline-flex items-center gap-0.5 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                  <CheckCircle2 className="h-2.5 w-2.5" /> ดูแล้ว
+                </span>
+              )}
               <div className="overflow-hidden rounded-2xl border border-pink-100 bg-white">
                 <img
                   src={resolveImg(d.imageUrl)}
@@ -225,7 +326,8 @@ export default function DoodleStagePage() {
                 <span className="text-[10px] font-bold text-pink-400">คลิกขยาย</span>
               </div>
             </button>
-          ))}
+            );
+          })}
         </section>
       )}
 
@@ -271,12 +373,13 @@ export default function DoodleStagePage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() =>
-                    setSpotlightId(
-                      doodles[(spotlightIndex - 1 + doodles.length) % doodles.length].id
+                    openSpotlight(
+                      doodles[(spotlightIndex - 1 + doodles.length) % doodles.length],
+                      'nav'
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
@@ -286,11 +389,23 @@ export default function DoodleStagePage() {
                 <button
                   type="button"
                   onClick={() =>
-                    setSpotlightId(doodles[(spotlightIndex + 1) % doodles.length].id)
+                    openSpotlight(doodles[(spotlightIndex + 1) % doodles.length], 'nav')
                   }
                   className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
                 >
                   ภาพถัดไป <ChevronRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleRead(spotlight.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    readSet.has(spotlight.id)
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                      : 'border-pink-200 bg-white text-meekor-ink/70 hover:bg-pink-50'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {readSet.has(spotlight.id) ? 'ดูแล้ว ✓' : 'ติ๊กดูแล้ว'}
                 </button>
               </div>
 
@@ -299,7 +414,7 @@ export default function DoodleStagePage() {
                 onClick={pickRandomSpotlight}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2 text-xs font-extrabold text-white shadow-neon-pink"
               >
-                <Shuffle className="h-4 w-4" /> สุ่มภาพถัดไป
+                <Shuffle className="h-4 w-4" /> สุ่มภาพถัดไป (ยังไม่ได้ดู)
               </button>
             </div>
           </div>

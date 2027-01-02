@@ -10,11 +10,16 @@ import {
   ChevronRight,
   Trophy,
   MessageSquareText,
-  Vote
+  Vote,
+  CheckCircle2,
+  RotateCcw
 } from 'lucide-react';
 import type { QAPrompt, QAResponse } from '@meekor/shared';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { playClick } from '@/lib/sfx';
+
+const READ_STORAGE_KEY = 'meekor_stage_qa_read_ids';
 
 const STAGE_CARD_STYLES = [
   'border-pink-200 bg-white/95',
@@ -33,12 +38,62 @@ function sampleItems<T>(arr: T[], count: number): T[] {
 }
 
 export default function QAStageOBSPage() {
-  const { socket, onlineUsers } = useApp();
+  const { socket, onlineUsers, trackRadarEvent } = useApp();
   const [prompts, setPrompts] = useState<QAPrompt[]>([]);
   const [responses, setResponses] = useState<QAResponse[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [shuffledIds, setShuffledIds] = useState<string[] | null>(null);
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
+  const [readIds, setReadIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(READ_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setReadIds(parsed.filter((x) => typeof x === 'string'));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function persistReadIds(next: string[]) {
+    setReadIds(next);
+    try {
+      localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+
+  function markAsRead(id: string) {
+    setReadIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      try {
+        localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  function toggleRead(id: string) {
+    playClick();
+    if (readIds.includes(id)) {
+      persistReadIds(readIds.filter((x) => x !== id));
+    } else {
+      persistReadIds([...readIds, id]);
+    }
+  }
+
+  function resetCurrentPromptRead() {
+    playClick();
+    const currentSet = new Set(currentResponses.map((r) => r.id));
+    persistReadIds(readIds.filter((id) => !currentSet.has(id)));
+  }
 
   useEffect(() => {
     Promise.all([
@@ -87,6 +142,24 @@ export default function QAStageOBSPage() {
     : -1;
   const spotlight = spotlightIndex >= 0 ? currentResponses[spotlightIndex] : null;
 
+  const readSet = useMemo(() => new Set(readIds), [readIds]);
+  const currentReadCount = useMemo(
+    () => currentResponses.filter((r) => readSet.has(r.id)).length,
+    [currentResponses, readSet]
+  );
+
+  function openSpotlight(item: QAResponse, source: 'click' | 'nav' = 'click') {
+    setSpotlightId(item.id);
+    markAsRead(item.id);
+    if (source === 'click') {
+      trackRadarEvent(
+        'WISH_READ',
+        `เปิดอ่านคำตอบ Q&A ของ "${item.authorName}"`,
+        (item.answerText ?? '').slice(0, 90)
+      );
+    }
+  }
+
   function handleShuffleBoard() {
     if (currentResponses.length === 0) return;
     const picked = sampleItems(currentResponses, 9);
@@ -95,15 +168,24 @@ export default function QAStageOBSPage() {
 
   function handleRandomSpotlight() {
     if (currentResponses.length === 0) return;
-    if (currentResponses.length === 1) {
-      setSpotlightId(currentResponses[0].id);
-      return;
+    const workingRead = new Set(readIds);
+    if (spotlightId) workingRead.add(spotlightId);
+
+    let unread = currentResponses.filter((r) => !workingRead.has(r.id));
+    if (unread.length === 0) {
+      unread = currentResponses.filter((r) => r.id !== spotlightId);
+      if (unread.length === 0) unread = currentResponses;
     }
-    let idx = Math.floor(Math.random() * currentResponses.length);
-    if (currentResponses[idx]?.id === spotlightId) {
-      idx = (idx + 1) % currentResponses.length;
-    }
-    setSpotlightId(currentResponses[idx].id);
+    const picked = unread[Math.floor(Math.random() * unread.length)];
+    workingRead.add(picked.id);
+    persistReadIds(Array.from(workingRead));
+    playClick();
+    setSpotlightId(picked.id);
+    trackRadarEvent(
+      'WISH_READ',
+      `สุ่มเปิดอ่านคำตอบ Q&A ของ "${picked.authorName}"`,
+      (picked.answerText ?? '').slice(0, 90)
+    );
   }
 
   return (
@@ -148,6 +230,15 @@ export default function QAStageOBSPage() {
 
           {current?.promptType === 'OPEN_TEXT' && currentResponses.length > 0 && (
             <>
+              {currentReadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={resetCurrentPromptRead}
+                  className="inline-flex items-center gap-1.5 rounded-2xl border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-meekor-ink/70 hover:bg-pink-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> รีเซ็ตอ่านแล้ว ({currentReadCount})
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleShuffleBoard}
@@ -196,6 +287,11 @@ export default function QAStageOBSPage() {
                   ).toLocaleString()}{' '}
                   {current.promptType === 'POLL' ? 'โหวตทั้งหมด' : 'คำตอบทั้งหมด'}
                 </span>
+                {current.promptType === 'OPEN_TEXT' && currentResponses.length > 0 && (
+                  <span className="rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-black text-emerald-700">
+                    อ่านแล้ว {currentReadCount.toLocaleString()} / {currentResponses.length.toLocaleString()}
+                  </span>
+                )}
               </div>
               <h2 className="text-3xl font-extrabold leading-snug text-meekor-ink sm:text-4xl">
                 {current.questionText}
@@ -243,16 +339,26 @@ export default function QAStageOBSPage() {
               </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleBoardResponses.map((r, idx) => (
+                {visibleBoardResponses.map((r, idx) => {
+                  const isRead = readSet.has(r.id);
+                  return (
                   <button
                     key={r.id}
                     type="button"
-                    onClick={() => setSpotlightId(r.id)}
-                    className={`group flex min-h-[140px] flex-col justify-between rounded-3xl border-2 p-5 text-left shadow-sm transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink ${
+                    onClick={() => {
+                      playClick();
+                      openSpotlight(r, 'click');
+                    }}
+                    className={`group relative flex min-h-[140px] flex-col justify-between rounded-3xl border-2 p-5 text-left shadow-sm transition hover:-translate-y-1 hover:border-pink-400 hover:opacity-100 hover:shadow-neon-pink ${
                       STAGE_CARD_STYLES[idx % STAGE_CARD_STYLES.length]
-                    }`}
+                    } ${isRead ? 'opacity-60' : ''}`}
                   >
-                    <p className="line-clamp-4 whitespace-pre-wrap text-base font-bold leading-relaxed text-meekor-ink sm:text-lg">
+                    {isRead && (
+                      <span className="absolute right-3 top-3 inline-flex items-center gap-0.5 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                        <CheckCircle2 className="h-2.5 w-2.5" /> อ่านแล้ว
+                      </span>
+                    )}
+                    <p className="line-clamp-4 whitespace-pre-wrap pr-12 text-base font-bold leading-relaxed text-meekor-ink sm:text-lg">
                       “{r.answerText}”
                     </p>
                     <div className="mt-4 flex items-center justify-between border-t border-pink-100/80 pt-2.5">
@@ -264,7 +370,8 @@ export default function QAStageOBSPage() {
                       </span>
                     </div>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>
@@ -303,14 +410,15 @@ export default function QAStageOBSPage() {
               <span className="text-lg font-extrabold text-pink-600">
                 🐾 {spotlight.authorName}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() =>
-                    setSpotlightId(
+                    openSpotlight(
                       currentResponses[
                         (spotlightIndex - 1 + currentResponses.length) % currentResponses.length
-                      ].id
+                      ],
+                      'nav'
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
@@ -320,8 +428,9 @@ export default function QAStageOBSPage() {
                 <button
                   type="button"
                   onClick={() =>
-                    setSpotlightId(
-                      currentResponses[(spotlightIndex + 1) % currentResponses.length].id
+                    openSpotlight(
+                      currentResponses[(spotlightIndex + 1) % currentResponses.length],
+                      'nav'
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-xl border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-pink-600 hover:bg-pink-50"
@@ -330,10 +439,22 @@ export default function QAStageOBSPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => toggleRead(spotlight.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    readSet.has(spotlight.id)
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                      : 'border-pink-200 bg-white text-meekor-ink/70 hover:bg-pink-50'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {readSet.has(spotlight.id) ? 'อ่านแล้ว ✓' : 'ติ๊กอ่านแล้ว'}
+                </button>
+                <button
+                  type="button"
                   onClick={handleRandomSpotlight}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-4 py-2 text-xs font-extrabold text-white shadow-neon-pink"
                 >
-                  <Shuffle className="h-4 w-4" /> สุ่มอ่านต่อ
+                  <Shuffle className="h-4 w-4" /> สุ่มอ่านต่อ (ยังไม่อ่าน)
                 </button>
               </div>
             </div>

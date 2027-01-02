@@ -181,6 +181,49 @@ export interface DoodleItem {
   createdAt: string;
 }
 
+export type VoiceTapeColor =
+  | 'pink'
+  | 'purple'
+  | 'mint'
+  | 'peach'
+  | 'sky'
+  | 'midnight'
+  | 'aurora'
+  | 'lemon'
+  | 'crimson'
+  | 'gold';
+
+export type VoiceFilterType =
+  | 'normal'
+  | 'chipmunk'
+  | 'boss'
+  | 'lofi'
+  | 'echo'
+  | 'robot'
+  | 'alien'
+  | 'megaphone'
+  | 'reverb'
+  | 'ghost';
+
+export interface VoiceTapeItem {
+  id: string;
+  guestId: string;
+  authorName: string;
+  title: string;
+  tag: string;
+  tapeColor: VoiceTapeColor;
+  voiceFilter: VoiceFilterType;
+  audioUrl: string;
+  durationSec: number;
+  isMystery?: boolean;
+  status: ModerationStatus;
+  isPinned?: boolean;
+  likesCount?: number;
+  likedBy?: string[];
+  likedByMe?: boolean;
+  createdAt: string;
+}
+
 export interface GalleryPhoto {
   id: string;
   title: string;
@@ -334,11 +377,13 @@ export interface SiteSettings {
   recapEnabled: boolean;
   cardEnabled: boolean;
   doodleEnabled: boolean;
+  voiceEnabled: boolean;
   galleryEnabled: boolean;
   clipsEnabled: boolean;
   personaEnabled: boolean;
   wallAutoApprove: boolean;
   qaAutoApprove: boolean;
+  voiceAutoApprove: boolean;
   eventTitle: string;
   eventDescription: string;
   streamerThankYouNote: string;
@@ -364,11 +409,13 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   recapEnabled: true,
   cardEnabled: true,
   doodleEnabled: true,
+  voiceEnabled: true,
   galleryEnabled: true,
   clipsEnabled: true,
   personaEnabled: true,
   wallAutoApprove: false,
   qaAutoApprove: true,
+  voiceAutoApprove: true,
   eventTitle: 'MeekorMeekor Year-End Recap 2026',
   eventDescription:
     'ส่งท้ายปีเก่าไปด้วยกันกับ MeekorMeekor และชาวแชททุกคน! แค่ตั้งชื่อเล่นก็ร่วมเล่น Live Quiz, ฝากความในใจ, โหวตโมเมนต์แห่งปี และรับการ์ดที่ระลึกได้ทันที',

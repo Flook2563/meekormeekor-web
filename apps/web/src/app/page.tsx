@@ -23,7 +23,8 @@ import {
   Flame,
   ChevronDown,
   ChevronUp,
-  Smile
+  Smile,
+  Mic
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { ReactionBar } from '@/components/ReactionBar';
@@ -147,6 +148,15 @@ export default function HomePage() {
       icon: Palette,
       badge: 'Doodle',
       accent: 'from-pink-400 to-amber-300'
+    },
+    {
+      href: '/voice',
+      enabled: settings.voiceEnabled ?? true,
+      title: 'ตู้เทปคาสเซ็ตต์ฝากเสียง 📼',
+      desc: 'อัดข้อความเสียง ร้องเพลง ใส่ฟิลเตอร์เปลี่ยนเสียง ส่งขึ้นชั้นวางให้สุ่มเปิดบนสตรีม!',
+      icon: Mic,
+      badge: 'NEW • Voice',
+      accent: 'from-fuchsia-400 to-purple-500'
     }
   ].filter((item) => item.enabled);
 
@@ -632,6 +642,14 @@ export default function HomePage() {
                       className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                     >
                       <Tv className="h-3.5 w-3.5" /> OBS: กระดานวาดรูป
+                    </Link>
+                    <Link
+                      href="/stage/voice"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-300 bg-fuchsia-50 px-3 py-2 text-xs font-semibold text-fuchsia-700 hover:bg-fuchsia-100"
+                    >
+                      <Tv className="h-3.5 w-3.5" /> OBS: ตู้เทปฝากเสียง 📼
                     </Link>
                     <Link
                       href="/stage/wheel"

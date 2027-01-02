@@ -82,6 +82,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/wall': 'Message Wall',
   '/relationship': 'Relationship (หมี & เป็ด)',
   '/doodle': 'กระดานวาดรูป',
+  '/voice': 'ตู้เทปฝากเสียง',
   '/persona': 'ทายสายชาวแชท',
   '/card': 'การ์ดที่ระลึก VIP',
   '/gallery': 'แกลเลอรีภาพ',
@@ -91,6 +92,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/stage/wall': 'OBS Stage: Message Wall',
   '/stage/qa': 'OBS Stage: Q&A',
   '/stage/doodle': 'OBS Stage: กระดานวาดรูป',
+  '/stage/voice': 'OBS Stage: ตู้เทปฝากเสียง',
   '/stage/wheel': 'OBS Stage: วงล้อสุ่ม',
   '/stage/awards': 'OBS Stage: ประกาศรางวัล Top 3',
   '/stage/relationship': 'OBS Stage: คำอวยพรคู่รัก',
@@ -580,19 +582,46 @@ app.get('/api/uploads/:filename', async (req, reply) => {
   const safeName = path.basename(filename);
   const fullPath = path.join(UPLOAD_DIR, safeName);
   if (!fs.existsSync(fullPath)) {
-    return reply.code(404).send({ error: 'Image not found' });
+    return reply.code(404).send({ error: 'File not found' });
   }
   const ext = path.extname(safeName).toLowerCase();
-  const mime =
-    ext === '.png'
-      ? 'image/png'
-      : ext === '.webp'
-        ? 'image/webp'
-        : ext === '.gif'
-          ? 'image/gif'
-          : 'image/jpeg';
+  const mimeMap: Record<string, string> = {
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.wav': 'audio/wav',
+    '.webm': 'audio/webm',
+    '.ogg': 'audio/ogg',
+    '.mp4': 'audio/mp4',
+    '.m4a': 'audio/mp4',
+    '.mp3': 'audio/mpeg'
+  };
+  const mime = mimeMap[ext] ?? 'application/octet-stream';
+  const stat = fs.statSync(fullPath);
+  const fileSize = stat.size;
+  const range = req.headers.range;
+
   reply.header('Content-Type', mime);
+  reply.header('Accept-Ranges', 'bytes');
   reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+
+  if (range) {
+    const match = range.match(/bytes=(\d*)-(\d*)/);
+    if (match) {
+      const start = match[1] ? Number.parseInt(match[1], 10) : 0;
+      const end = match[2] ? Math.min(Number.parseInt(match[2], 10), fileSize - 1) : fileSize - 1;
+      if (start >= 0 && start <= end && end < fileSize) {
+        reply.code(206);
+        reply.header('Content-Range', `bytes ${start}-${end}/${fileSize}`);
+        reply.header('Content-Length', String(end - start + 1));
+        return fs.createReadStream(fullPath, { start, end });
+      }
+    }
+  }
+
+  reply.header('Content-Length', String(fileSize));
   return fs.createReadStream(fullPath);
 });
 
@@ -1206,6 +1235,210 @@ app.delete('/api/admin/doodles', { preHandler: requireAdmin }, async () => {
   return { ok: true };
 });
 
+// ---- Voice Tape Booth (Cassette Voice Messages) ----
+const ALLOWED_TAPE_COLORS = new Set([
+  'pink',
+  'purple',
+  'mint',
+  'peach',
+  'sky',
+  'midnight',
+  'aurora',
+  'lemon',
+  'crimson',
+  'gold'
+]);
+const ALLOWED_VOICE_FILTERS = new Set([
+  'normal',
+  'chipmunk',
+  'boss',
+  'lofi',
+  'echo',
+  'robot',
+  'alien',
+  'megaphone',
+  'reverb',
+  'ghost'
+]);
+
+app.get('/api/voice', async (req) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  return store.listVoiceTapes(false, guest?.id);
+});
+
+app.post('/api/voice', async (req, reply) => {
+  const settings = store.getSettings();
+  if (settings.voiceEnabled === false) {
+    return reply.code(403).send({ error: 'ตู้เทปฝากเสียงปิดชั่วคราว' });
+  }
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนส่งม้วนเทปเสียง' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const rl = await rateLimiter.checkRateLimit(`voice:${guest.id}`, 20000);
+  if (!rl.allowed) {
+    return reply
+      .code(429)
+      .send({ error: `ส่งเสียงถี่เกินไป รออีก ${Math.ceil(rl.retryAfterMs / 1000)} วินาทีนะ` });
+  }
+
+  const body = req.body as {
+    dataUrl?: string;
+    title?: string;
+    tag?: string;
+    tapeColor?: string;
+    voiceFilter?: string;
+    durationSec?: number;
+    isMystery?: boolean;
+  };
+
+  const match = body?.dataUrl?.match(
+    /^data:audio\/(wav|wave|x-wav|webm|ogg|mp4|mpeg)(?:;[^,]*)?;base64,(.+)$/i
+  );
+  if (!match) {
+    return reply.code(400).send({ error: 'รูปแบบไฟล์เสียงไม่ถูกต้อง' });
+  }
+
+  const rawSubtype = match[1].toLowerCase();
+  const ext =
+    rawSubtype === 'wav' || rawSubtype === 'wave' || rawSubtype === 'x-wav'
+      ? 'wav'
+      : rawSubtype === 'mpeg'
+        ? 'mp3'
+        : rawSubtype;
+
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length < 512) {
+    return reply.code(400).send({ error: 'ไฟล์เสียงสั้นเกินไป ลองอัดใหม่อีกครั้งนะ' });
+  }
+  if (buffer.length > 4 * 1024 * 1024) {
+    return reply.code(400).send({ error: 'ไฟล์เสียงใหญ่เกิน 4 MB (จำกัดไม่เกิน 30 วินาที)' });
+  }
+
+  const rawTitle = sanitizeText(String(body?.title ?? '')).slice(0, 60);
+  const cleanTitle = maskProfanity(rawTitle) || `เทปจาก ${guest.displayName}`;
+  const rawTag = sanitizeText(String(body?.tag ?? 'อวยพร')).slice(0, 16) || 'อวยพร';
+  const cleanTag = maskProfanity(rawTag) || 'อวยพร';
+  const tapeColor = (
+    ALLOWED_TAPE_COLORS.has(String(body?.tapeColor)) ? body.tapeColor : 'pink'
+  ) as
+    | 'pink'
+    | 'purple'
+    | 'mint'
+    | 'peach'
+    | 'sky'
+    | 'midnight'
+    | 'aurora'
+    | 'lemon'
+    | 'crimson'
+    | 'gold';
+  const voiceFilter = (
+    ALLOWED_VOICE_FILTERS.has(String(body?.voiceFilter)) ? body.voiceFilter : 'normal'
+  ) as
+    | 'normal'
+    | 'chipmunk'
+    | 'boss'
+    | 'lofi'
+    | 'echo'
+    | 'robot'
+    | 'alien'
+    | 'megaphone'
+    | 'reverb'
+    | 'ghost';
+  const durationSec = Math.max(1, Math.min(30, Math.round(Number(body?.durationSec) || 5)));
+  const isMystery = Boolean(body?.isMystery);
+
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const filename = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
+
+  const status = settings.voiceAutoApprove === false ? 'PENDING' : 'APPROVED';
+  const item = store.addVoiceTape({
+    guestId: guest.id,
+    authorName: guest.displayName,
+    title: cleanTitle,
+    tag: cleanTag,
+    tapeColor,
+    voiceFilter,
+    audioUrl: `/api/uploads/${filename}`,
+    durationSec,
+    isMystery,
+    status
+  });
+
+  if (status === 'APPROVED') {
+    io.emit('voice:new', item);
+  } else {
+    io.to('admin:room').emit('voice:pending', item);
+  }
+  return item;
+});
+
+app.post('/api/voice/:id/like', async (req, reply) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนกดหัวใจ' });
+  const { id } = req.params as { id: string };
+  const updated = store.toggleVoiceTapeLike(id, guest.id);
+  if (!updated) return reply.code(404).send({ error: 'ไม่พบม้วนเทปนี้' });
+  io.emit('voice:liked', { id: updated.id, likesCount: updated.likesCount ?? 0 });
+  return updated;
+});
+
+app.get('/api/admin/voice', { preHandler: requireAdmin }, async () => {
+  return store.listVoiceTapes(true);
+});
+
+app.patch('/api/admin/voice/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const body = req.body as { status?: 'PENDING' | 'APPROVED' | 'HIDDEN'; isPinned?: boolean };
+  const updated = store.updateVoiceTape(id, {
+    status: body.status,
+    isPinned: body.isPinned
+  });
+  if (!updated) return reply.code(404).send({ error: 'Voice tape not found' });
+  io.emit('voice:updated', store.listVoiceTapes(false));
+  return updated;
+});
+
+app.delete('/api/admin/voice/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const removed = store.deleteVoiceTape(id);
+  if (!removed) return reply.code(404).send({ error: 'Voice tape not found' });
+  if (removed.audioUrl?.startsWith('/api/uploads/')) {
+    const filePath = path.join(UPLOAD_DIR, path.basename(removed.audioUrl));
+    if (fs.existsSync(filePath)) {
+      try {
+        fs.unlinkSync(filePath);
+      } catch {
+        // ignore
+      }
+    }
+  }
+  io.emit('voice:updated', store.listVoiceTapes(false));
+  return { ok: true };
+});
+
+app.delete('/api/admin/voice', { preHandler: requireAdmin }, async () => {
+  const removed = store.clearVoiceTapes();
+  for (const item of removed) {
+    if (item.audioUrl?.startsWith('/api/uploads/')) {
+      const filePath = path.join(UPLOAD_DIR, path.basename(item.audioUrl));
+      if (fs.existsSync(filePath)) {
+        try {
+          fs.unlinkSync(filePath);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+  io.emit('voice:updated', []);
+  return { ok: true };
+});
+
 // ---- Memory & Meme Gallery ----
 app.get('/api/gallery', async (req) => {
   const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
@@ -1559,10 +1792,12 @@ app.delete('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, rep
 // ---- Admin Pending Notification Counts ----
 app.get('/api/admin/pending-counts', { preHandler: requireAdmin }, async () => {
   const wallPending = store.listWallMessages(true).filter((m) => m.status === 'PENDING').length;
+  const voicePending = store.listVoiceTapes(true).filter((v) => v.status === 'PENDING').length;
   const clipsPending = store.listClips(true).filter((c) => c.status === 'PENDING').length;
   const galleryPending = store.listGalleryPhotos(true).filter((p) => p.status === 'PENDING').length;
   return {
     wallPending,
+    voicePending,
     clipsPending,
     galleryPending,
     funPending: clipsPending + galleryPending
@@ -1623,6 +1858,7 @@ app.delete('/api/admin/reset/activity', { preHandler: requireSuperAdmin }, async
   io.emit('guests:cleared');
   io.emit('wall:updated', []);
   io.emit('doodle:updated', []);
+  io.emit('voice:updated', []);
   io.emit('qa:updated', store.listQAPrompts(false));
   io.emit('gallery:updated', store.listGalleryPhotos(false));
   io.emit('clips:updated', store.listClips(false));

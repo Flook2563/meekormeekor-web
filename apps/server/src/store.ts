@@ -27,6 +27,9 @@ import {
   type RecapItem,
   type RecapSection,
   type SiteSettings,
+  type VoiceFilterType,
+  type VoiceTapeColor,
+  type VoiceTapeItem,
   type WallMessage
 } from '@meekor/shared';
 
@@ -40,6 +43,7 @@ interface PersistedData {
   shipHeartCount: number;
   coupleWishes: CoupleWish[];
   doodles: DoodleItem[];
+  voiceTapes: VoiceTapeItem[];
   galleryPhotos: GalleryPhoto[];
   clips: ClipItem[];
   siteSettings: SiteSettings;
@@ -241,6 +245,7 @@ function createSeedData(): PersistedData {
       }
     ],
     doodles: [],
+    voiceTapes: [],
     shipHeartCount: 0,
     coupleWishes: [],
     galleryPhotos: [
@@ -321,6 +326,7 @@ export class AppStore {
           shipHeartCount: typeof parsed.shipHeartCount === 'number' ? parsed.shipHeartCount : 0,
           coupleWishes: parsed.coupleWishes ?? [],
           doodles: parsed.doodles ?? seed.doodles,
+          voiceTapes: parsed.voiceTapes ?? seed.voiceTapes,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
@@ -372,6 +378,7 @@ export class AppStore {
           shipHeartCount: typeof parsed.shipHeartCount === 'number' ? parsed.shipHeartCount : 0,
           coupleWishes: parsed.coupleWishes ?? [],
           doodles: parsed.doodles ?? seed.doodles,
+          voiceTapes: parsed.voiceTapes ?? seed.voiceTapes,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
@@ -1008,6 +1015,115 @@ export class AppStore {
     this.scheduleSave();
   }
 
+  // ---- Voice Tapes (Cassette Booth) ----
+  listVoiceTapes(includeAll = false, viewerGuestId?: string): VoiceTapeItem[] {
+    const items = includeAll
+      ? [...this.data.voiceTapes]
+      : this.data.voiceTapes.filter((t) => (t.status ?? 'APPROVED') === 'APPROVED');
+
+    return items
+      .sort((a, b) => {
+        if (includeAll) {
+          const order = { PENDING: 0, APPROVED: 1, HIDDEN: 2 } as const;
+          const diff = order[a.status ?? 'APPROVED'] - order[b.status ?? 'APPROVED'];
+          if (diff !== 0) return diff;
+        }
+        if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
+        return b.createdAt.localeCompare(a.createdAt);
+      })
+      .map((t) => {
+        const likedBy = t.likedBy ?? [];
+        const { likedBy: _omit, ...rest } = t;
+        return {
+          ...rest,
+          likesCount: t.likesCount ?? likedBy.length,
+          likedByMe: viewerGuestId ? likedBy.includes(viewerGuestId) : false
+        };
+      });
+  }
+
+  addVoiceTape(input: {
+    guestId: string;
+    authorName: string;
+    title: string;
+    tag: string;
+    tapeColor: VoiceTapeColor;
+    voiceFilter: VoiceFilterType;
+    audioUrl: string;
+    durationSec: number;
+    isMystery?: boolean;
+    status: ModerationStatus;
+  }): VoiceTapeItem {
+    const item: VoiceTapeItem = {
+      id: crypto.randomUUID(),
+      guestId: input.guestId,
+      authorName: input.authorName,
+      title: input.title,
+      tag: input.tag,
+      tapeColor: input.tapeColor,
+      voiceFilter: input.voiceFilter,
+      audioUrl: input.audioUrl,
+      durationSec: input.durationSec,
+      isMystery: Boolean(input.isMystery),
+      status: input.status,
+      isPinned: false,
+      likesCount: 0,
+      likedBy: [],
+      createdAt: new Date().toISOString()
+    };
+    this.data.voiceTapes.unshift(item);
+    this.scheduleSave();
+    return item;
+  }
+
+  updateVoiceTape(
+    id: string,
+    patch: { status?: ModerationStatus; isPinned?: boolean }
+  ): VoiceTapeItem | null {
+    const found = this.data.voiceTapes.find((t) => t.id === id);
+    if (!found) return null;
+    if (patch.status !== undefined) found.status = patch.status;
+    if (patch.isPinned !== undefined) found.isPinned = patch.isPinned;
+    this.scheduleSave();
+    return found;
+  }
+
+  toggleVoiceTapeLike(id: string, guestId: string): VoiceTapeItem | null {
+    const found = this.data.voiceTapes.find((t) => t.id === id);
+    if (!found) return null;
+    const likedBy = found.likedBy ?? [];
+    const idx = likedBy.indexOf(guestId);
+    if (idx === -1) {
+      likedBy.push(guestId);
+    } else {
+      likedBy.splice(idx, 1);
+    }
+    found.likedBy = likedBy;
+    found.likesCount = likedBy.length;
+    this.scheduleSave();
+    const { likedBy: _omit, ...rest } = found;
+    return {
+      ...rest,
+      likesCount: found.likesCount,
+      likedByMe: idx === -1
+    };
+  }
+
+  deleteVoiceTape(id: string): VoiceTapeItem | null {
+    const idx = this.data.voiceTapes.findIndex((t) => t.id === id);
+    if (idx === -1) return null;
+    const [removed] = this.data.voiceTapes.splice(idx, 1);
+    this.scheduleSave();
+    return removed ?? null;
+  }
+
+  clearVoiceTapes(): VoiceTapeItem[] {
+    const removed = [...this.data.voiceTapes];
+    this.data.voiceTapes = [];
+    this.scheduleSave();
+    return removed;
+  }
+
   // ---- Memory & Meme Gallery ----
   listGalleryPhotos(includeAll = false, viewerGuestId?: string): GalleryPhoto[] {
     const items = includeAll
@@ -1219,6 +1335,7 @@ export class AppStore {
       totalGuests: activeGuests,
       totalWallMessages: approvedWall,
       totalDoodles: this.data.doodles.length,
+      totalVoiceTapes: this.data.voiceTapes.filter((t) => (t.status ?? 'APPROVED') === 'APPROVED').length,
       totalGallery: approvedPhotos.length,
       totalClips: approvedClips.length,
       topPhoto: approvedPhotos[0] ?? null,
@@ -1505,6 +1622,7 @@ export class AppStore {
     removedGuests: number;
     removedWall: number;
     removedDoodles: number;
+    removedVoiceTapes: number;
     removedQAResponses: number;
     resetGalleryLikes: number;
     resetClipLikes: number;
@@ -1513,6 +1631,7 @@ export class AppStore {
       removedGuests: this.data.guests.length,
       removedWall: this.data.wallMessages.length,
       removedDoodles: this.data.doodles.length,
+      removedVoiceTapes: this.data.voiceTapes.length,
       removedQAResponses: this.data.qaResponses.length,
       resetGalleryLikes: this.data.galleryPhotos.length,
       resetClipLikes: this.data.clips.length
@@ -1521,6 +1640,7 @@ export class AppStore {
     this.rebuildGuestIndexes();
     this.data.wallMessages = [];
     this.data.doodles = [];
+    this.data.voiceTapes = [];
     this.data.qaResponses = [];
     this.data.quizFinalResults = {};
     this.data.quizHistory = [];

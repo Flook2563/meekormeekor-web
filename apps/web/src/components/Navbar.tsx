@@ -21,7 +21,8 @@ import {
   VolumeX,
   Smile,
   Trophy,
-  BookOpen
+  BookOpen,
+  Mic
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { GuestNameModal } from '@/components/GuestNameModal';
@@ -33,7 +34,8 @@ const PRIMARY_NAV = [
   { href: '/quiz', label: 'Live Quiz', icon: Gamepad2, settingKey: 'quizEnabled' as const },
   { href: '/wall', label: 'Wall', icon: MessageCircleHeart, settingKey: 'wallEnabled' as const },
   { href: '/relationship', label: 'Relationship', icon: Heart, settingKey: 'recapEnabled' as const },
-  { href: '/doodle', label: 'วาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const }
+  { href: '/doodle', label: 'วาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const },
+  { href: '/voice', label: 'ตู้เทปเสียง', icon: Mic, settingKey: 'voiceEnabled' as const }
 ];
 
 const MORE_NAV = [
@@ -49,6 +51,7 @@ const ALL_MOBILE_NAV = [
   { href: '/quiz', label: 'Quiz', icon: Gamepad2, settingKey: 'quizEnabled' as const },
   { href: '/wall', label: 'Wall', icon: MessageCircleHeart, settingKey: 'wallEnabled' as const },
   { href: '/doodle', label: 'วาดรูป', icon: Palette, settingKey: 'doodleEnabled' as const },
+  { href: '/voice', label: 'ตู้เทปเสียง', icon: Mic, settingKey: 'voiceEnabled' as const },
   { href: '/persona', label: 'ทายสายแชท', icon: Smile, settingKey: 'personaEnabled' as const },
   { href: '/gallery', label: 'แกลเลอรี', icon: Camera, settingKey: 'galleryEnabled' as const },
   { href: '/clips', label: 'คลิปแห่งปี', icon: Clapperboard, settingKey: 'clipsEnabled' as const },

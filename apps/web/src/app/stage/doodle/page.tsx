@@ -12,12 +12,15 @@ import {
   Pause,
   RefreshCw,
   CheckCircle2,
-  RotateCcw
+  RotateCcw,
+  Download,
+  ImageDown
 } from 'lucide-react';
 import type { DoodleItem } from '@meekor/shared';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
-import { playClick } from '@/lib/sfx';
+import { playClick, playShutter } from '@/lib/sfx';
+import { downloadDoodle } from '@/lib/doodleDownload';
 
 const READ_STORAGE_KEY = 'meekor_stage_doodle_read_ids';
 
@@ -409,13 +412,35 @@ export default function DoodleStagePage() {
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={pickRandomSpotlight}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2 text-xs font-extrabold text-white shadow-neon-pink"
-              >
-                <Shuffle className="h-4 w-4" /> สุ่มภาพถัดไป (ยังไม่ได้ดู)
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playShutter();
+                    downloadDoodle(spotlight.imageUrl, spotlight.authorName, false);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-white px-3.5 py-2 text-xs font-bold text-pink-700 hover:bg-pink-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> โหลดเฉพาะภาพ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playShutter();
+                    downloadDoodle(spotlight.imageUrl, spotlight.authorName, true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-bold text-purple-700 hover:bg-purple-100"
+                >
+                  <ImageDown className="h-3.5 w-3.5" /> โหลดภาพ + ชื่อคนวาด
+                </button>
+                <button
+                  type="button"
+                  onClick={pickRandomSpotlight}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2 text-xs font-extrabold text-white shadow-neon-pink"
+                >
+                  <Shuffle className="h-4 w-4" /> สุ่มภาพถัดไป (ยังไม่ได้ดู)
+                </button>
+              </div>
             </div>
           </div>
         </div>

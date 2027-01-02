@@ -14,7 +14,9 @@ import {
   Highlighter,
   Sparkles,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Download,
+  ImageDown
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { DoodleItem } from '@meekor/shared';
@@ -22,7 +24,8 @@ import { Navbar } from '@/components/Navbar';
 import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
-import { playClick, playDrawDot, playSendSuccess } from '@/lib/sfx';
+import { playClick, playDrawDot, playSendSuccess, playShutter } from '@/lib/sfx';
+import { downloadDoodle } from '@/lib/doodleDownload';
 
 type DrawTool = 'pen' | 'highlighter' | 'fill' | 'stamp' | 'eraser';
 
@@ -664,6 +667,28 @@ export default function DoodleBoardPage() {
               <p className="mt-3 text-center text-base font-extrabold text-pink-700">
                 🎨 ผลงานโดย 🐾 {zoomItem.authorName}
               </p>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playShutter();
+                    downloadDoodle(zoomItem.imageUrl, zoomItem.authorName, false);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-white px-4 py-2 text-xs font-bold text-pink-700 hover:bg-pink-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> โหลดเฉพาะภาพ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playShutter();
+                    downloadDoodle(zoomItem.imageUrl, zoomItem.authorName, true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-bold text-purple-700 hover:bg-purple-100"
+                >
+                  <ImageDown className="h-3.5 w-3.5" /> โหลดภาพ + ชื่อคนวาด
+                </button>
+              </div>
             </div>
           </div>
         )}

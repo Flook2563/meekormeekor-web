@@ -13,6 +13,11 @@ export interface SiteBrandConfig {
   id: SiteBrandId;
   name: string;
   shortName: string;
+  hostName: string;
+  domain: string;
+  siteUrl: string;
+  hashtag: string;
+  doodleSubtitle: string;
   subtitle: string;
   avatar: string;
   emoji: string;
@@ -37,6 +42,11 @@ const MEEKOR_BRAND: SiteBrandConfig = {
   id: 'meekor',
   name: 'MeekorMeekor',
   shortName: 'หมีขอ',
+  hostName: 'พี่ไมเนอร์',
+  domain: 'meekormeekor.com',
+  siteUrl: 'https://meekormeekor.com',
+  hashtag: '#MeekorMeekor2026',
+  doodleSubtitle: 'วาดหน้าพี่ไมเนอร์ น้องแมว หรือลูกหมีส่งขึ้นบอร์ดให้คนทั้งไลฟ์ดูกัน!',
   subtitle: 'MeekorMeekor • 2026',
   avatar: '/images/brand/meekor-icon.jpg',
   emoji: '🐻',
@@ -93,6 +103,11 @@ const ANANPED_BRAND: SiteBrandConfig = {
   id: 'ananped',
   name: 'Ananped',
   shortName: 'อนันเป็ด',
+  hostName: 'อนันเป็ด',
+  domain: 'ananped.meekormeekor.com',
+  siteUrl: 'https://ananped.meekormeekor.com',
+  hashtag: '#Ananped2026',
+  doodleSubtitle: 'วาดหน้าอนันเป็ด น้องเป็ด หรือแฟนอาร์ตน่ารักๆ ส่งขึ้นบอร์ดให้คนทั้งไลฟ์ดูกัน!',
   subtitle: 'Ananped • 2026 🐥',
   avatar: '/images/brand/ananped-icon.png',
   emoji: '🐥',

@@ -18,6 +18,7 @@ import confetti from 'canvas-confetti';
 import type { ClipItem, GalleryPhoto } from '@meekor/shared';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
+import { BRAND } from '@/lib/brand';
 import { playClick, playSendSuccess, playShake, playVictory } from '@/lib/sfx';
 
 type AwardCategory = 'gallery' | 'clips';
@@ -186,7 +187,7 @@ export default function StageAwardsPage() {
           </div>
           <div>
             <h1 className="text-2xl font-black tracking-tight text-pink-700 sm:text-3xl">
-              🏆 MeekorMeekor Community Awards 2026
+              🏆 {BRAND.name} Community Awards 2026
             </h1>
             <p className="text-xs font-semibold text-meekor-ink/65">
               ประกาศผลโหวต Top 3 สดจากคะแนนหัวใจชาวแชท

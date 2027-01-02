@@ -21,6 +21,7 @@ import type { WallMessage } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 import { apiFetch } from '@/lib/api';
 import { playClick, playLike, playSendSuccess, playTypePop } from '@/lib/sfx';
 
@@ -165,7 +166,7 @@ export default function MessageWallPage() {
       setFeedback(
         created.status === 'APPROVED'
           ? 'ส่งข้อความขึ้นบอร์ดเรียบร้อยแล้ว! 💖'
-          : 'ส่งข้อความแล้ว! รอ Mod/พี่ไมเนอร์กดอนุมัติขึ้นบอร์ดสักครู่นะ ✨'
+          : `ส่งข้อความแล้ว! รอ Mod/${BRAND.hostName}กดอนุมัติขึ้นบอร์ดสักครู่นะ ✨`
       );
     } catch (err) {
       setFeedback((err as Error).message);
@@ -264,7 +265,7 @@ export default function MessageWallPage() {
         <AdminStageButton href="/stage/wall" label="เปิด OBS Stage (Wall)" />
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-extrabold text-pink-700">
-            💌 อยากบอกอะไรกับพี่ไมเนอร์
+            💌 อยากบอกอะไรกับ{BRAND.hostName}
           </h1>
           <p className="text-sm text-meekor-ink/75">
             ฝากคำอวยพร ความในใจ หรือความประทับใจตลอดปี 2026 ให้สตรีมเมอร์และชาวแชทได้อ่านกัน
@@ -304,7 +305,7 @@ export default function MessageWallPage() {
                   playTypePop();
                   setContent(e.target.value);
                 }}
-                placeholder="พิมพ์ความในใจหรือคำอวยพรส่งท้ายปีให้พี่ไมเนอร์..."
+                placeholder={`พิมพ์ความในใจหรือคำอวยพรส่งท้ายปีให้${BRAND.hostName}...`}
                 className={`w-full rounded-2xl border bg-white/85 px-4 py-3 text-sm text-meekor-ink placeholder:text-meekor-ink/35 backdrop-blur-sm transition focus:outline-none focus:ring-2 ${
                   (THEMES[cardTheme] ?? THEMES.pink).inputBorder
                 }`}

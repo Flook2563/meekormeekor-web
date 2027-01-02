@@ -12,6 +12,7 @@ import {
 import { Navbar } from '@/components/Navbar';
 import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 import { API_URL } from '@/lib/api';
 import { playClick } from '@/lib/sfx';
 
@@ -22,7 +23,7 @@ function resolveImg(url?: string | null) {
 
 function QuizPlayerContent() {
   const searchParams = useSearchParams();
-  const { guest, socket, setGuestName } = useApp();
+  const { guest, settings, socket, setGuestName } = useApp();
 
   const [quizState, setQuizState] = useState<LiveQuizStatePublic | null>(null);
   const [playerStatus, setPlayerStatus] = useState<PlayerQuizStatus | null>(null);
@@ -184,7 +185,7 @@ function QuizPlayerContent() {
               รอสตรีมเมอร์เปิดห้อง Live Quiz
             </h1>
             <p className="mt-2 text-sm text-meekor-ink/70">
-              เมื่อพี่ไมเนอร์กดเปิดห้อง หน้านี้จะอัปเดตให้กดเข้าร่วมได้ทันทีโดยไม่ต้องรีเฟรช!
+              เมื่อ{BRAND.hostName}กดเปิดห้อง หน้านี้จะอัปเดตให้กดเข้าร่วมได้ทันทีโดยไม่ต้องรีเฟรช!
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <Link
@@ -193,12 +194,21 @@ function QuizPlayerContent() {
               >
                 ไปเขียน Message Wall รอ
               </Link>
-              <Link
-                href="/relationship"
-                className="rounded-xl border border-pink-200 bg-pink-50/80 px-4 py-2 text-xs font-semibold text-meekor-ink/80 hover:bg-pink-100/70"
-              >
-                ดูหน้า Relationship 💕
-              </Link>
+              {settings.recapEnabled ? (
+                <Link
+                  href="/relationship"
+                  className="rounded-xl border border-pink-200 bg-pink-50/80 px-4 py-2 text-xs font-semibold text-meekor-ink/80 hover:bg-pink-100/70"
+                >
+                  ดูหน้า Relationship 💕
+                </Link>
+              ) : (
+                <Link
+                  href="/voice"
+                  className="rounded-xl border border-pink-200 bg-pink-50/80 px-4 py-2 text-xs font-semibold text-meekor-ink/80 hover:bg-pink-100/70"
+                >
+                  ไปอัดเสียงใส่เทปรอ 📼
+                </Link>
+              )}
             </div>
           </div>
         )}
@@ -270,7 +280,7 @@ function QuizPlayerContent() {
             <p className="text-sm font-semibold text-meekor-kick">✅ เข้าห้องสำเร็จแล้ว!</p>
             <h2 className="mt-2 text-2xl font-bold text-meekor-ink">{quizState.quizTitle}</h2>
             <p className="mt-3 text-sm text-meekor-ink/75">
-              เตรียมนิ้วให้พร้อม! ตอบไวได้โบนัสคะแนนเพิ่ม • รอพี่ไมเนอร์กดเริ่มข้อที่ 1
+              เตรียมนิ้วให้พร้อม! ตอบไวได้โบนัสคะแนนเพิ่ม • รอ{BRAND.hostName}กดเริ่มข้อที่ 1
             </p>
             <div className="mt-6 inline-flex items-center gap-2 rounded-2xl border border-meekor-pink/30 bg-meekor-surface2 px-5 py-3 text-sm text-meekor-pastel">
               <span>👥 ผู้เล่นในห้องตอนนี้:</span>

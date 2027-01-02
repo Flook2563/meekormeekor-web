@@ -26,6 +26,7 @@ import type { VoiceFilterType, VoiceTapeColor, VoiceTapeItem } from '@meekor/sha
 import { Navbar } from '@/components/Navbar';
 import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 import { API_URL, apiFetch } from '@/lib/api';
 import { playClick, playLike, playSendSuccess } from '@/lib/sfx';
 import {
@@ -604,7 +605,7 @@ export default function VoiceBoothPage() {
                 maxLength={60}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="เช่น สุขสันต์ส่งท้ายปีนะพี่ไมเนอร์!"
+                placeholder={`เช่น สุขสันต์ส่งท้ายปีนะ${BRAND.hostName}!`}
                 className="w-full rounded-xl border border-pink-200 bg-white px-3.5 py-2 text-sm text-meekor-ink placeholder:text-meekor-ink/40 focus:border-pink-400 focus:outline-none"
               />
             </div>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Check, Sparkles } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 
 const REQUIRE_NAME_ROUTES = ['/wall', '/doodle', '/gallery', '/clips', '/qa', '/card'];
 
@@ -45,15 +46,15 @@ export function GuestNameModal() {
 
         <div className="relative z-10 flex flex-col items-center space-y-3">
           <img
-            src="/images/brand/meekor-icon.jpg"
-            alt="MeekorMeekor"
+            src={BRAND.avatar}
+            alt={BRAND.name}
             className="h-16 w-16 rounded-2xl object-cover ring-4 ring-pink-200 shadow-neon-pink"
           />
           <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-3 py-0.5 text-[11px] font-bold text-pink-600">
-            <Sparkles className="h-3 w-3" /> MeekorMeekor Community
+            <Sparkles className="h-3 w-3" /> {BRAND.name} Community
           </span>
           <h2 className="text-xl font-extrabold text-pink-700">
-            ตั้งชื่อเล่นก่อนร่วมสนุกนะ 🐻
+            ตั้งชื่อเล่นก่อนร่วมสนุกนะ {BRAND.emoji}
           </h2>
           <p className="text-xs text-meekor-ink/70">
             ตั้งชื่อครั้งเดียวเล่นได้ครบทุกกิจกรรม ไม่ต้องสมัครสมาชิก!

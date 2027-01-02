@@ -17,14 +17,6 @@ body {
   min-height: 100vh;
 }
 
-body[data-brand='ananped'] {
-  background-color: #fffbeb;
-  background-image:
-    radial-gradient(circle at 12% 10%, rgba(254, 240, 138, 0.72), transparent 44%),
-    radial-gradient(circle at 88% 15%, rgba(186, 230, 253, 0.62), transparent 44%),
-    radial-gradient(circle at 50% 95%, rgba(254, 215, 170, 0.6), transparent 48%);
-}
-
 .glass-card {
   background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(14px);

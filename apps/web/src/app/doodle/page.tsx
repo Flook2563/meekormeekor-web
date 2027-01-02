@@ -23,6 +23,7 @@ import type { DoodleItem } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 import { API_URL, apiFetch } from '@/lib/api';
 import { playClick, playDrawDot, playSendSuccess, playShutter } from '@/lib/sfx';
 import { downloadDoodle } from '@/lib/doodleDownload';
@@ -308,10 +309,10 @@ export default function DoodleBoardPage() {
         <AdminStageButton href="/stage/doodle" label="เปิด OBS Stage (วาดรูป)" />
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-extrabold text-pink-700">
-            🎨 กระดานวาดรูปให้พี่ไมเนอร์
+            🎨 กระดานวาดรูปให้{BRAND.hostName}
           </h1>
           <p className="text-sm text-meekor-ink/75">
-            วาดหน้าพี่ไมเนอร์ น้องแมว หรือลูกหมีส่งขึ้นบอร์ดให้คนทั้งไลฟ์ดูกัน!
+            {BRAND.doodleSubtitle}
           </p>
         </div>
 

@@ -32,6 +32,7 @@ import { SocialFooter } from '@/components/SocialFooter';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
 import { BRAND } from '@/lib/brand';
+import { GAMES_CATALOG } from '@/components/games/gamesCatalog';
 import type { ClipItem, GalleryPhoto, LiveQuizStatePublic } from '@meekor/shared';
 
 interface PublicStats {
@@ -158,15 +159,6 @@ export default function HomePage() {
       icon: Mic,
       badge: 'Voice',
       accent: 'from-fuchsia-400 to-purple-500'
-    },
-    {
-      href: '/games',
-      enabled: settings.gamesEnabled ?? true,
-      title: 'หมวดหมู่เกมอาเขต 🎮',
-      desc: 'เล่น Flappy น้องหมี/เป็ด & Dash Runner แข่งสะสมคะแนนขึ้นตาราง Leaderboard!',
-      icon: Gamepad2,
-      badge: 'NEW • Games',
-      accent: 'from-amber-400 to-pink-500'
     }
   ].filter((item) => item.enabled);
 
@@ -492,6 +484,81 @@ export default function HomePage() {
                   </Link>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {/* Zone 3: หมวดหมู่เกมอาเขต (แยกเกม + หน้ารวม Hall of Fame) */}
+        {(settings.gamesEnabled ?? true) && (
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-2">
+                <span className="text-base">🎮</span>
+                <h2 className="text-sm font-extrabold text-pink-700">
+                  หมวดหมู่เกมอาเขต (แข่งสะสมคะแนน)
+                </h2>
+              </div>
+              <Link
+                href="/games"
+                className="inline-flex items-center gap-1 text-xs font-bold text-pink-600 hover:text-pink-700"
+              >
+                <span>ดูหน้ารวมเกม & Hall of Fame</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {GAMES_CATALOG.map((game) => (
+                <Link
+                  key={game.id}
+                  href={game.href}
+                  className="glass-card group relative overflow-hidden rounded-2xl p-4 transition duration-200 hover:-translate-y-1 hover:border-pink-400/70 hover:shadow-neon-pink"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${game.accent} text-lg text-white shadow-sm`}
+                    >
+                      {game.emoji}
+                    </div>
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
+                      {game.badge}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 text-sm font-bold text-pink-700 transition group-hover:text-pink-600">
+                    {game.title}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-meekor-ink/70 line-clamp-2">
+                    {game.desc}
+                  </p>
+                  <div className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-pink-500">
+                    เข้าเล่นเลย{' '}
+                    <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
+                  </div>
+                </Link>
+              ))}
+
+              <Link
+                href="/games"
+                className="glass-card group relative overflow-hidden rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/80 via-white/90 to-pink-50/80 p-4 transition duration-200 hover:-translate-y-1 hover:border-amber-400 hover:shadow-md"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 text-white shadow-sm">
+                    <Trophy className="h-5 w-5" />
+                  </div>
+                  <span className="rounded-full border border-amber-300 bg-amber-100/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    Hall of Fame
+                  </span>
+                </div>
+                <h3 className="mt-3 text-sm font-bold text-amber-800 transition group-hover:text-pink-600">
+                  หน้ารวมเกม & ตารางอันดับรวม
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-meekor-ink/70">
+                  ดูคะแนนรวมทุกเกม สถิติ Top 20 ของช่อง และเลือกเกมทั้งหมดได้จากที่นี่
+                </p>
+                <div className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                  ดูตารางอันดับ{' '}
+                  <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
+                </div>
+              </Link>
             </div>
           </section>
         )}

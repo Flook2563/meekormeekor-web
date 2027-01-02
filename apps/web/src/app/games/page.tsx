@@ -1,23 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Gamepad2,
   Trophy,
   Crown,
-  Sparkles,
+  Play,
   Flame,
+  Zap,
   Medal,
-  Zap
+  ArrowRight
 } from 'lucide-react';
-import type {
-  MascotCharacterId,
-  MiniGameId,
-  MiniGamesLeaderboardResponse
-} from '@meekor/shared';
+import type { MiniGamesLeaderboardResponse } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
-import { FlappyMascotGame } from '@/components/games/FlappyMascotGame';
-import { DashRunnerGame } from '@/components/games/DashRunnerGame';
+import { GAMES_CATALOG } from '@/components/games/gamesCatalog';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
 import { BRAND } from '@/lib/brand';
@@ -29,17 +26,12 @@ const EMPTY_BOARD: MiniGamesLeaderboardResponse = {
   myBest: { flappy: 0, runner: 0 }
 };
 
-export default function GamesArcadePage() {
+export default function GamesHubPage() {
   const { guest, settings, socket } = useApp();
   const guestToken = guest?.sessionToken;
 
-  const [activeGame, setActiveGame] = useState<MiniGameId>('flappy');
-  const [mascot, setMascot] = useState<MascotCharacterId>(
-    BRAND.id === 'ananped' ? 'duck' : 'bear'
-  );
-  const [boardTab, setBoardTab] = useState<'flappy' | 'runner' | 'hall'>('flappy');
+  const [boardTab, setBoardTab] = useState<'hall' | 'flappy' | 'runner'>('hall');
   const [data, setData] = useState<MiniGamesLeaderboardResponse>(EMPTY_BOARD);
-  const [toast, setToast] = useState('');
 
   const loadLeaderboard = useCallback(async () => {
     try {
@@ -71,35 +63,6 @@ export default function GamesArcadePage() {
     };
   }, [socket]);
 
-  const handleGameOver = useCallback(
-    async (gameId: MiniGameId, finalScore: number) => {
-      if (!guestToken || finalScore <= 0) return;
-      try {
-        const res = await apiFetch<
-          MiniGamesLeaderboardResponse & { ok: boolean; isNewRecord: boolean }
-        >(`/api/games/${gameId}/score`, {
-          method: 'POST',
-          guestToken,
-          body: JSON.stringify({ score: finalScore, mascot })
-        });
-        setData({
-          leaderboards: res.leaderboards,
-          hallOfFame: res.hallOfFame,
-          myBest: res.myBest
-        });
-        if (res.isNewRecord) {
-          setToast(
-            `🎉 ทุบสถิติใหม่ ${gameId === 'flappy' ? 'Flappy Mascot' : 'Dash Runner'} ได้ ${finalScore.toLocaleString()} แต้ม!`
-          );
-          setTimeout(() => setToast(''), 4000);
-        }
-      } catch {
-        // ignore
-      }
-    },
-    [guestToken, mascot]
-  );
-
   if (settings.gamesEnabled === false) {
     return (
       <div className="min-h-screen">
@@ -115,190 +78,136 @@ export default function GamesArcadePage() {
     );
   }
 
-  const activeLeaderboard =
-    boardTab === 'flappy' ? data.leaderboards.flappy : data.leaderboards.runner;
+  const myTotal = (data.myBest.flappy ?? 0) + (data.myBest.runner ?? 0);
 
   return (
     <div className="min-h-screen pb-16">
       <Navbar />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 pt-6">
-        {/* Header */}
-        <section className="glass-card neon-border relative overflow-hidden rounded-3xl p-5 sm:p-6">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-pink-200/60 blur-3xl" />
+        {/* Arcade Hub Header */}
+        <section className="glass-card neon-border relative overflow-hidden rounded-3xl p-5 sm:p-7">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-pink-200/60 blur-3xl" />
           <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3 py-0.5 text-xs font-bold text-pink-600">
                 <Gamepad2 className="h-3.5 w-3.5" />
-                <span>{BRAND.name} Game Arcade • สะสมคะแนนแข่งกับชาวแชท</span>
+                <span>{BRAND.name} Game Arcade • ศูนย์รวมมินิเกมชาวแชท</span>
               </div>
               <h1 className="mt-2 text-2xl font-extrabold text-pink-700 sm:text-3xl">
                 🎮 หมวดหมู่เกมอาเขต
               </h1>
               <p className="mt-1 text-sm text-meekor-ink/75">
-                เลือกตัวละครน้องหมี 🐻 หรือน้องเป็ด 🐥 แล้วแข่งทำคะแนนขึ้นตาราง Leaderboard ประจำช่องได้เลย!
+                เลือกเกมที่อยากเล่นด้านล่าง แต่ละเกมแยกหน้าเล่นเต็มจอ พร้อมสะสมคะแนนรวมขึ้น <strong>Hall of Fame</strong> ประจำช่อง!
               </p>
             </div>
 
-            {/* Character Selector */}
-            <div className="flex items-center gap-2 self-start rounded-2xl border border-pink-200 bg-white/90 p-2 shadow-sm sm:self-center">
-              <span className="px-2 text-xs font-bold text-pink-700">ตัวละคร:</span>
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  setMascot('bear');
-                }}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                  mascot === 'bear'
-                    ? 'bg-gradient-to-r from-pink-500 to-rose-400 text-white shadow'
-                    : 'bg-pink-50 text-pink-700 hover:bg-pink-100'
-                }`}
-              >
-                <img
-                  src="/images/games/bear-mascot.jpg"
-                  alt="น้องหมี"
-                  className="h-6 w-6 rounded-full object-cover bg-white ring-1 ring-white/80"
-                />
-                <span>น้องหมี</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  setMascot('duck');
-                }}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
-                  mascot === 'duck'
-                    ? 'bg-gradient-to-r from-amber-400 to-orange-400 text-white shadow'
-                    : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
-                }`}
-              >
-                <img
-                  src="/images/games/duck-mascot.jpg"
-                  alt="น้องเป็ด"
-                  className="h-6 w-6 rounded-full object-cover bg-white ring-1 ring-white/80"
-                />
-                <span>น้องเป็ด</span>
-              </button>
+            <div className="flex items-center gap-3 self-start rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-pink-50 px-4 py-3 shadow-sm sm:self-center">
+              <Crown className="h-6 w-6 text-amber-500 shrink-0" />
+              <div>
+                <p className="text-[11px] font-bold text-amber-800/80">คะแนนรวมทุกเกมของคุณ</p>
+                <p className="text-xl font-black text-amber-700">
+                  {myTotal.toLocaleString()} <span className="text-xs font-bold">pts</span>
+                </p>
+              </div>
             </div>
           </div>
         </section>
 
-        {toast && (
-          <div className="rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 to-pink-50 px-4 py-3 text-center text-sm font-extrabold text-amber-900 shadow-sm">
-            {toast}
-          </div>
-        )}
-
-        {/* Game Selector Cards */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => {
-              playClick();
-              setActiveGame('flappy');
-              setBoardTab('flappy');
-            }}
-            className={`group flex items-center justify-between gap-4 rounded-2xl border-2 p-4 text-left transition ${
-              activeGame === 'flappy'
-                ? 'border-pink-400 bg-white shadow-neon-pink'
-                : 'border-pink-200/70 bg-white/75 hover:bg-white'
-            }`}
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-400 to-purple-500 text-2xl shadow-sm">
-                {mascot === 'duck' ? '🐥' : '🐻'}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-extrabold text-pink-700">Flappy Mascot</h2>
-                  {activeGame === 'flappy' && (
-                    <span className="rounded-full bg-pink-100 px-2 py-0.5 text-[10px] font-black text-pink-600">
-                      กำลังเล่น
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-meekor-ink/70 truncate">
-                  บินลอดท่อพาสเทล + เก็บดาว ⭐ (+3 แต้ม)
-                </p>
-              </div>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="text-[10px] font-bold text-meekor-ink/55">สถิติของคุณ</p>
-              <p className="text-lg font-black text-pink-600">
-                {data.myBest.flappy.toLocaleString()}
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playClick();
-              setActiveGame('runner');
-              setBoardTab('runner');
-            }}
-            className={`group flex items-center justify-between gap-4 rounded-2xl border-2 p-4 text-left transition ${
-              activeGame === 'runner'
-                ? 'border-amber-400 bg-white shadow-neon-pink'
-                : 'border-pink-200/70 bg-white/75 hover:bg-white'
-            }`}
-          >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 text-2xl shadow-sm">
-                🏃
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-extrabold text-pink-700">Dash Runner</h2>
-                  {activeGame === 'runner' && (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800">
-                      กำลังเล่น
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-meekor-ink/70 truncate">
-                  วิ่งกระโดด 2 ชั้นหลบสิ่งกีดขวาง + เก็บขนม 🍓💖⭐
-                </p>
-              </div>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="text-[10px] font-bold text-meekor-ink/55">สถิติของคุณ</p>
-              <p className="text-lg font-black text-amber-600">
-                {data.myBest.runner.toLocaleString()}
-              </p>
-            </div>
-          </button>
-        </div>
-
-        {/* Main Game Canvas + Live Leaderboard */}
+        {/* Main Content: Game Cards Grid + Hall of Fame */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          {/* Left: Playable Game */}
-          <section className="lg:col-span-8 glass-card rounded-3xl p-4 sm:p-5">
-            {activeGame === 'flappy' ? (
-              <FlappyMascotGame
-                key={`flappy-${mascot}`}
-                mascot={mascot}
-                bestScore={data.myBest.flappy}
-                onGameOver={(s) => handleGameOver('flappy', s)}
-              />
-            ) : (
-              <DashRunnerGame
-                key={`runner-${mascot}`}
-                mascot={mascot}
-                bestScore={data.myBest.runner}
-                onGameOver={(s) => handleGameOver('runner', s)}
-              />
-            )}
+          {/* Left: Game Cards Grid (Scales cleanly to 10+ games!) */}
+          <section className="lg:col-span-8 space-y-4">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-base font-extrabold text-pink-700">
+                🕹️ เลือกเกมที่จะเล่น ({GAMES_CATALOG.length} เกม)
+              </h2>
+              <span className="text-xs text-meekor-ink/60">เล่นได้ทั้งมือถือ & คอมพิวเตอร์</span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {GAMES_CATALOG.map((game) => {
+                const topPlayer = data.leaderboards[game.id]?.[0];
+                const myScore = data.myBest[game.id] ?? 0;
+                return (
+                  <Link
+                    key={game.id}
+                    href={game.href}
+                    onClick={() => playClick()}
+                    className="group glass-card overflow-hidden rounded-3xl border border-pink-200/80 transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink flex flex-col"
+                  >
+                    {/* Preview Banner */}
+                    <div className="relative h-36 w-full overflow-hidden bg-pink-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={game.previewImg}
+                        alt={game.title}
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-pink-950/60 via-transparent to-transparent" />
+                      <span
+                        className={`absolute left-3 top-3 rounded-full bg-gradient-to-r ${game.accent} px-3 py-0.5 text-[11px] font-black text-white shadow`}
+                      >
+                        {game.emoji} {game.badge}
+                      </span>
+                      {topPlayer && (
+                        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-bold text-white">
+                          <span className="truncate">
+                            👑 #1 {topPlayer.displayName}
+                          </span>
+                          <span className="shrink-0 rounded-full bg-black/45 px-2 py-0.5 font-mono">
+                            {topPlayer.bestScore.toLocaleString()} pts
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Card Body */}
+                    <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
+                      <div className="space-y-2">
+                        <h3 className="text-base font-extrabold text-pink-700 group-hover:text-pink-600">
+                          {game.title}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-meekor-ink/75">{game.desc}</p>
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {game.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-pink-50 border border-pink-200/70 px-2 py-0.5 text-[10px] font-bold text-pink-700"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-pink-100 pt-3">
+                        <div className="text-xs">
+                          <span className="text-meekor-ink/55">สถิติของคุณ: </span>
+                          <strong className="font-mono text-pink-600">
+                            {myScore.toLocaleString()}
+                          </strong>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full bg-gradient-to-r ${game.accent} px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition group-hover:brightness-105`}
+                        >
+                          <Play className="h-3 w-3 fill-white" /> เล่นเลย
+                          <ArrowRight className="h-3 w-3" />
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           </section>
 
-          {/* Right: Live Leaderboard & Hall of Fame */}
+          {/* Right: Hall of Fame & Per-Game Top 20 */}
           <aside className="lg:col-span-4 glass-card rounded-3xl p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-1.5 text-base font-extrabold text-pink-700">
                 <Trophy className="h-4 w-4 text-amber-500" />
-                ตารางอันดับ Leaderboard
+                Hall of Fame
               </h2>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
                 <Zap className="h-3 w-3" /> Live
@@ -306,6 +215,17 @@ export default function GamesArcadePage() {
             </div>
 
             <div className="grid grid-cols-3 gap-1 rounded-2xl bg-pink-50 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setBoardTab('hall')}
+                className={`inline-flex items-center justify-center gap-1 rounded-xl py-1.5 transition ${
+                  boardTab === 'hall'
+                    ? 'bg-gradient-to-r from-amber-400 to-rose-500 text-white shadow-sm'
+                    : 'text-amber-800 hover:bg-amber-100/70'
+                }`}
+              >
+                <Crown className="h-3 w-3" /> รวม
+              </button>
               <button
                 type="button"
                 onClick={() => setBoardTab('flappy')}
@@ -328,23 +248,13 @@ export default function GamesArcadePage() {
               >
                 Runner
               </button>
-              <button
-                type="button"
-                onClick={() => setBoardTab('hall')}
-                className={`inline-flex items-center justify-center gap-1 rounded-xl py-1.5 transition ${
-                  boardTab === 'hall'
-                    ? 'bg-gradient-to-r from-amber-400 to-rose-500 text-white shadow-sm'
-                    : 'text-amber-800 hover:bg-amber-100/70'
-                }`}
-              >
-                <Crown className="h-3 w-3" /> รวม
-              </button>
             </div>
 
             {boardTab === 'hall' ? (
               data.hallOfFame.length === 0 ? (
                 <div className="rounded-2xl bg-pink-50/70 py-10 text-center text-xs text-meekor-ink/60">
-                  ยังไม่มีสถิติรวม ลองเล่นแล้วทำแต้มเป็นคนแรกเลย!
+                  <Medal className="mx-auto mb-2 h-6 w-6 text-pink-400" />
+                  ยังไม่มีสถิติรวม ลองกดเข้าไปเล่นเกมเลย!
                 </div>
               ) : (
                 <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
@@ -383,14 +293,13 @@ export default function GamesArcadePage() {
                   })}
                 </div>
               )
-            ) : activeLeaderboard.length === 0 ? (
+            ) : (data.leaderboards[boardTab] ?? []).length === 0 ? (
               <div className="rounded-2xl bg-pink-50/70 py-10 text-center text-xs text-meekor-ink/60">
-                <Medal className="mx-auto mb-2 h-6 w-6 text-pink-400" />
-                ยังไม่มีคะแนนในเกมนี้ ประเดิมอันดับ #1 ได้เลย!
+                ยังไม่มีคะแนนในเกมนี้
               </div>
             ) : (
               <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-                {activeLeaderboard.map((row, idx) => {
+                {(data.leaderboards[boardTab] ?? []).map((row, idx) => {
                   const isMe = guest?.id === row.guestId;
                   return (
                     <div
@@ -426,18 +335,9 @@ export default function GamesArcadePage() {
               </div>
             )}
 
-            {!guest && (
-              <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-800 text-center">
-                <Sparkles className="inline h-3.5 w-3.5 mr-1 text-amber-500" />
-                ตั้งชื่อเล่นก่อนเล่นเพื่อให้คะแนนบันทึกขึ้นตารางอันดับนะ!
-              </p>
-            )}
-
             <div className="rounded-2xl border border-pink-100 bg-pink-50/50 p-3 text-[11px] text-meekor-ink/70 flex items-center gap-2">
               <Flame className="h-4 w-4 shrink-0 text-rose-500" />
-              <span>
-                คะแนนรวมในแท็บ <strong>รวม (Hall of Fame)</strong> คำนวณจากคะแนนสูงสุดของ Flappy + Dash Runner รวมกัน!
-              </span>
+              <span>คะแนนรวมคำนวณจากสถิติสูงสุดของทุกเกมในหมวดนี้รวมกัน!</span>
             </div>
           </aside>
         </div>

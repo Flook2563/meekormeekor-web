@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { MascotCharacterId } from '@meekor/shared';
 import { playClick, playLike, playReveal, playTick, playVictory } from '@/lib/sfx';
-import { loadGameImage, prepareHiDpiCanvas } from './spriteUtils';
+import { loadGameImage, loadTransparentSprite, prepareHiDpiCanvas } from './spriteUtils';
 import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
 
 type BossState = 'away' | 'warning' | 'looking' | 'bathroom';
@@ -25,6 +25,8 @@ export function SneakyNapGame({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgRef = useRef<HTMLImageElement | null>(null);
+  const modAwayRef = useRef<HTMLCanvasElement | null>(null);
+  const modLookRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [score, setScore] = useState(0);
   const [overReason, setOverReason] = useState<'caught' | 'exhausted'>('caught');
@@ -125,6 +127,16 @@ export function SneakyNapGame({
     loadGameImage('/images/games/sneaky-bg.jpg')
       .then((img) => {
         if (mounted) bgRef.current = img;
+      })
+      .catch(() => {});
+    loadTransparentSprite('/images/games/mod-girl-away.jpg')
+      .then((sprite) => {
+        if (mounted) modAwayRef.current = sprite;
+      })
+      .catch(() => {});
+    loadTransparentSprite('/images/games/mod-girl-looking.jpg')
+      .then((sprite) => {
+        if (mounted) modLookRef.current = sprite;
       })
       .catch(() => {});
     return () => {
@@ -336,90 +348,81 @@ export function SneakyNapGame({
           ctx.restore();
         }
 
-        // Boss / Mod Watch Character on the right side!
+        // Boss / Mod Watch Character on the right side! (Custom Chibi Blonde Girl!)
         if (s.bossState !== 'bathroom') {
           ctx.save();
-          const bossX = 620;
-          const bossY = 245;
+          const bossX = 618;
+          const bossY = 290;
 
           // Red sight cone when looking!
           if (s.bossState === 'looking') {
-            const coneGrad = ctx.createLinearGradient(bossX, bossY, 180, bossY);
+            const coneGrad = ctx.createLinearGradient(bossX - 24, bossY - 40, 150, bossY - 20);
             coneGrad.addColorStop(0, 'rgba(244, 63, 94, 0.42)');
             coneGrad.addColorStop(1, 'rgba(244, 63, 94, 0.04)');
             ctx.fillStyle = coneGrad;
             ctx.beginPath();
-            ctx.moveTo(bossX - 20, bossY - 25);
-            ctx.lineTo(150, 120);
-            ctx.lineTo(150, 390);
+            ctx.moveTo(bossX - 26, bossY - 52);
+            ctx.lineTo(130, 110);
+            ctx.lineTo(130, 405);
             ctx.closePath();
             ctx.fill();
           }
 
-          // Boss character body (cute chibi Mod guard!)
-          const bossShake = s.bossState === 'warning' ? (Math.random() - 0.5) * 6 : 0;
-          ctx.translate(bossX + bossShake, bossY);
-          // Body
-          ctx.fillStyle = s.bossState === 'looking' ? '#e11d48' : '#6366f1';
-          ctx.strokeStyle = '#1e1b4b';
-          ctx.lineWidth = 3;
+          // Floor shadow under Mod girl
+          ctx.fillStyle = 'rgba(61, 35, 53, 0.2)';
           ctx.beginPath();
-          ctx.roundRect(-30, -10, 60, 72, 22);
-          ctx.fill();
-          ctx.stroke();
-          // Head
-          ctx.fillStyle = '#fde68a';
-          ctx.beginPath();
-          ctx.arc(0, -34, 30, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          // Mod Cap
-          ctx.fillStyle = '#1e1b4b';
-          ctx.beginPath();
-          ctx.arc(0, -44, 30, Math.PI, 0);
+          ctx.ellipse(bossX, bossY + 84, 48, 12, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          if (s.bossState === 'looking') {
-            // Fierce staring eyes looking LEFT!
-            ctx.fillStyle = '#1e1b4b';
-            ctx.beginPath();
-            ctx.arc(-14, -34, 5, 0, Math.PI * 2);
-            ctx.arc(-2, -34, 5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#fff';
-            ctx.beginPath();
-            ctx.arc(-16, -35, 2, 0, Math.PI * 2);
-            ctx.arc(-4, -35, 2, 0, Math.PI * 2);
-            ctx.fill();
+          const bossShake = s.bossState === 'warning' ? (Math.random() - 0.5) * 7 : 0;
+          const idleBob = Math.sin(now * 0.005) * 3.5;
+          ctx.translate(bossX + bossShake, bossY + idleBob);
+
+          const sprite = s.bossState === 'looking' ? modLookRef.current : modAwayRef.current;
+          if (sprite) {
+            const targetH = 178;
+            const aspect = sprite.width / Math.max(1, sprite.height);
+            const drawW = targetH * aspect;
+            ctx.drawImage(sprite, -drawW / 2, -targetH / 2, drawW, targetH);
           } else {
-            // Facing away / humming
+            // Fallback while sprite loads
+            ctx.fillStyle = s.bossState === 'looking' ? '#e11d48' : '#6366f1';
+            ctx.beginPath();
+            ctx.roundRect(-30, -35, 60, 90, 22);
+            ctx.fill();
+          }
+
+          if (s.bossState === 'away') {
             ctx.fillStyle = '#475569';
-            ctx.font = '700 13px Prompt, sans-serif';
+            ctx.font = '800 18px Prompt, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(s.bossState === 'warning' ? 'เอ๊ะ?!' : '🎵', 0, -76);
+            ctx.fillText('🎵', 0, -102 + Math.sin(now * 0.008) * 3);
           }
 
           // Big warning exclamation badge
           if (s.bossState === 'warning') {
             ctx.fillStyle = '#f59e0b';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.arc(0, -92, 22, 0, Math.PI * 2);
+            ctx.arc(0, -112, 22, 0, Math.PI * 2);
             ctx.fill();
+            ctx.stroke();
             ctx.fillStyle = '#ffffff';
             ctx.font = '900 26px Prompt, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('!', 0, -91);
+            ctx.fillText('!', 0, -111);
           } else if (s.bossState === 'looking') {
             ctx.fillStyle = '#e11d48';
             ctx.beginPath();
-            ctx.roundRect(-64, -108, 128, 30, 15);
+            ctx.roundRect(-68, -124, 136, 30, 15);
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.font = '800 13px Prompt, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('👁️ จับตาดูอยู่!', 0, -93);
+            ctx.fillText('👁️ จับตาดูอยู่!', 0, -109);
           }
           ctx.restore();
         } else {

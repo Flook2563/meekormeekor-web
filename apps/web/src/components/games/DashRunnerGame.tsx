@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { MascotCharacterId } from '@meekor/shared';
 import { playClick, playLike, playReveal, playVictory } from '@/lib/sfx';
-import { loadGameImage } from './spriteUtils';
+import { loadGameImage, prepareHiDpiCanvas } from './spriteUtils';
 import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
 
 interface Obstacle {
@@ -261,8 +261,7 @@ export function DashRunnerGame({
       lastTime = now;
 
       const s = stateRef.current;
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
+      const ctx = prepareHiDpiCanvas(canvasRef.current, W, H);
 
       if (ctx) {
         const totalScore = Math.floor(s.distance) + s.bonus;
@@ -789,6 +788,7 @@ export function DashRunnerGame({
         }
         drawAnimatedMascot(ctx, {
           mascot,
+          variant: 'runner',
           x: PLAYER_X,
           y: mascotY,
           scale: 0.98,

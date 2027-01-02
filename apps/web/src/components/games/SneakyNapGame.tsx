@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { MascotCharacterId } from '@meekor/shared';
 import { playClick, playLike, playReveal, playTick, playVictory } from '@/lib/sfx';
+import { loadGameImage, prepareHiDpiCanvas } from './spriteUtils';
 import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
 
 type BossState = 'away' | 'warning' | 'looking' | 'bathroom';
@@ -23,6 +24,7 @@ export function SneakyNapGame({
   onGameOver: (score: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bgRef = useRef<HTMLImageElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [score, setScore] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
@@ -115,6 +117,18 @@ export function SneakyNapGame({
   }, [resetAndStart]);
 
   useEffect(() => {
+    let mounted = true;
+    loadGameImage('/images/games/sneaky-bg.jpg')
+      .then((img) => {
+        if (mounted) bgRef.current = img;
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     let raf = 0;
     let lastTime = performance.now();
 
@@ -144,8 +158,7 @@ export function SneakyNapGame({
       lastTime = now;
 
       const s = stateRef.current;
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
+      const ctx = prepareHiDpiCanvas(canvasRef.current, W, H);
 
       if (ctx) {
         s.shake = Math.max(0, s.shake - 0.9 * dt);
@@ -221,38 +234,52 @@ export function SneakyNapGame({
           ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
         }
 
-        // Cozy Stream Room Background
-        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-        bgGrad.addColorStop(0, s.bossState === 'looking' ? '#ffe4e6' : '#f5f3ff');
-        bgGrad.addColorStop(1, s.bossState === 'bathroom' ? '#fef9c3' : '#fce7f3');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
+        // Custom AI-Generated Streamer Bedroom Background!
+        if (bgRef.current) {
+          ctx.drawImage(bgRef.current, 0, 0, W, H);
+          if (s.bossState === 'looking') {
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.16)';
+            ctx.fillRect(0, 0, W, H);
+          } else if (s.bossState === 'bathroom') {
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+            ctx.fillRect(0, 0, W, H);
+          }
+        } else {
+          const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+          bgGrad.addColorStop(0, '#f5f3ff');
+          bgGrad.addColorStop(1, '#fce7f3');
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, W, H);
+        }
 
-        // Window with stars/clouds in back
-        ctx.fillStyle = '#bae6fd';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 6;
+        // Cozy Pastel Streamer Desk
+        const deskGrad = ctx.createLinearGradient(0, 320, 0, 425);
+        deskGrad.addColorStop(0, '#fff7ed');
+        deskGrad.addColorStop(1, '#fed7aa');
+        ctx.fillStyle = deskGrad;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.roundRect(70, 75, 160, 120, 16);
+        ctx.roundRect(115, 326, 330, 96, 18);
         ctx.fill();
         ctx.stroke();
 
-        // Desk
-        ctx.fillStyle = '#fde68a';
-        ctx.strokeStyle = '#d97706';
-        ctx.lineWidth = 3;
+        // RGB Keyboard on desk
+        ctx.fillStyle = '#312e81';
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(140, 325, 300, 95, 16);
+        ctx.roundRect(185, 344, 140, 24, 7);
         ctx.fill();
         ctx.stroke();
 
-        // Snack bowl on desk
+        // Snack bowl & boba on desk
         ctx.font = '32px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('🍿', 355, 318);
-        ctx.fillText('🧋', 395, 318);
+        ctx.fillText('🍿', 360, 318);
+        ctx.fillText('🧋', 402, 318);
 
-        // Animated Mascot at Desk!
+        // Animated Mascot at Desk with Gaming Headphones! (NO wings!)
         const isSneaking = s.holding && s.phase === 'playing';
         const mood: MascotMood =
           s.phase === 'over'
@@ -267,9 +294,10 @@ export function SneakyNapGame({
 
         drawAnimatedMascot(ctx, {
           mascot,
-          x: 265,
+          variant: 'sneaky',
+          x: 255,
           y: s.phase === 'over' ? 312 : 280 + (isSneaking ? Math.sin(now * 0.015) * 3 : 0),
-          scale: 1.45,
+          scale: 1.5,
           wingAngle: isSneaking ? Math.sin(now * 0.025) * 0.45 : 0.15,
           earWiggle: isSneaking ? Math.sin(now * 0.02) * 0.25 : 0,
           mood,

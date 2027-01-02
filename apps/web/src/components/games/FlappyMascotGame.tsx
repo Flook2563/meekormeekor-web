@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { MascotCharacterId } from '@meekor/shared';
 import { playClick, playLike, playReveal, playVictory } from '@/lib/sfx';
-import { loadGameImage } from './spriteUtils';
+import { loadGameImage, prepareHiDpiCanvas } from './spriteUtils';
 import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
 
 interface Pipe {
@@ -227,8 +227,7 @@ export function FlappyMascotGame({
       lastTime = now;
 
       const s = stateRef.current;
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
+      const ctx = prepareHiDpiCanvas(canvasRef.current, W, H);
 
       if (ctx) {
         const baseSpeed = Math.min(5.6, 3.1 + s.score * 0.03);
@@ -556,6 +555,7 @@ export function FlappyMascotGame({
         }
         drawAnimatedMascot(ctx, {
           mascot,
+          variant: 'flappy',
           x: PLAYER_X,
           y: s.y,
           scale: 0.96,

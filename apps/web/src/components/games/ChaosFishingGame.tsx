@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { MascotCharacterId } from '@meekor/shared';
 import { playClick, playLike, playReveal, playTick, playVictory } from '@/lib/sfx';
+import { loadGameImage, prepareHiDpiCanvas } from './spriteUtils';
 import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
 
 interface CatchItem {
@@ -43,6 +44,7 @@ export function ChaosFishingGame({
   onGameOver: (score: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bgRef = useRef<HTMLImageElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [score, setScore] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
@@ -183,6 +185,18 @@ export function ChaosFishingGame({
   }, [handleActionDown]);
 
   useEffect(() => {
+    let mounted = true;
+    loadGameImage('/images/games/fishing-bg.jpg')
+      .then((img) => {
+        if (mounted) bgRef.current = img;
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     let raf = 0;
     let lastTime = performance.now();
 
@@ -204,8 +218,7 @@ export function ChaosFishingGame({
       lastTime = now;
 
       const s = stateRef.current;
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
+      const ctx = prepareHiDpiCanvas(canvasRef.current, W, H);
 
       if (ctx) {
         s.shake = Math.max(0, s.shake - 0.85 * dt);
@@ -313,49 +326,76 @@ export function ChaosFishingGame({
           ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
         }
 
-        // Sky
-        const skyGrad = ctx.createLinearGradient(0, 0, 0, 260);
-        skyGrad.addColorStop(0, s.frenzyTimer > 0 ? '#fef08a' : '#bae6fd');
-        skyGrad.addColorStop(1, '#fce7f3');
-        ctx.fillStyle = skyGrad;
-        ctx.fillRect(0, 0, W, 260);
+        // Custom AI-Generated Lakeside Fishing Pier & Crystal Pond Background!
+        if (bgRef.current) {
+          ctx.drawImage(bgRef.current, 0, 0, W, H);
+          if (s.frenzyTimer > 0) {
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+            ctx.fillRect(0, 0, W, H);
+          }
+        } else {
+          const skyGrad = ctx.createLinearGradient(0, 0, 0, 240);
+          skyGrad.addColorStop(0, '#bae6fd');
+          skyGrad.addColorStop(1, '#fce7f3');
+          ctx.fillStyle = skyGrad;
+          ctx.fillRect(0, 0, W, 240);
+          const waterGrad = ctx.createLinearGradient(0, 240, 0, H);
+          waterGrad.addColorStop(0, '#7dd3fc');
+          waterGrad.addColorStop(1, '#3b82f6');
+          ctx.fillStyle = waterGrad;
+          ctx.fillRect(0, 240, W, H - 240);
+        }
 
-        // Shimmering Pastel Pond
-        const waterGrad = ctx.createLinearGradient(0, 240, 0, H);
-        waterGrad.addColorStop(0, s.frenzyTimer > 0 ? '#38bdf8' : '#7dd3fc');
-        waterGrad.addColorStop(1, '#3b82f6');
-        ctx.fillStyle = waterGrad;
-        ctx.fillRect(0, 240, W, H - 240);
-
-        // Animated water shimmer lines
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-        ctx.lineWidth = 2.5;
-        for (let i = 0; i < 6; i++) {
-          const wx = ((i * 150 + now * 0.03) % (W + 80)) - 40;
-          const wy = 270 + i * 28;
+        // Animated underwater fish silhouettes & rising bubbles!
+        ctx.save();
+        for (let f = 0; f < 4; f++) {
+          const dir = f % 2 === 0 ? 1 : -1;
+          const fx =
+            dir === 1
+              ? ((now * (0.04 + f * 0.012) + f * 210) % (W + 100)) - 50
+              : W + 50 - ((now * (0.035 + f * 0.01) + f * 180) % (W + 100));
+          const fy = 285 + f * 36 + Math.sin(now * 0.004 + f) * 6;
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.scale(dir, 1);
+          ctx.fillStyle = s.frenzyTimer > 0 ? 'rgba(253, 224, 71, 0.35)' : 'rgba(14, 116, 144, 0.25)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 18, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-16, 0);
+          ctx.lineTo(-26, -7);
+          ctx.lineTo(-26, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        // Subtle water surface shimmer
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 5; i++) {
+          const wx = ((i * 170 + now * 0.025) % (W + 80)) - 40;
+          const wy = 232 + (i % 2) * 14;
           ctx.beginPath();
           ctx.moveTo(wx, wy);
-          ctx.lineTo(wx + 55, wy);
+          ctx.lineTo(wx + 48, wy);
           ctx.stroke();
         }
+        ctx.restore();
 
-        // Cute lily pads
-        for (const [lx, ly] of [[340, 375], [575, 345], [685, 395]]) {
-          ctx.fillStyle = '#4ade80';
-          ctx.beginPath();
-          ctx.ellipse(lx + Math.sin(now * 0.002 + lx) * 4, ly, 26, 10, 0, 0.25, Math.PI * 2 - 0.15);
-          ctx.lineTo(lx, ly);
-          ctx.fill();
-        }
+        // Cozy Wooden Pier Overlay on left (anchoring mascot cleanly)
+        ctx.fillStyle = '#b45309';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-8, 224, 245, 22, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(42, 246, 16, 195);
+        ctx.fillRect(198, 246, 16, 195);
 
-        // Wooden Pier on left
-        ctx.fillStyle = '#d97706';
-        ctx.fillRect(0, 246, 265, 22);
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(45, 268, 18, 182);
-        ctx.fillRect(215, 268, 18, 182);
-
-        // Animated Bear/Duck on the Pier!
+        // Animated Bear/Duck Fisherman with Straw Hat on the Pier! (NO wings!)
         const isReeling = s.stage === 'reeling';
         const leanBack = isReeling ? -0.22 - (s.holding ? 0.12 : 0) : Math.sin(now * 0.003) * 0.04;
         const mood: MascotMood =
@@ -369,26 +409,34 @@ export function ChaosFishingGame({
 
         drawAnimatedMascot(ctx, {
           mascot,
-          x: 185,
-          y: 215,
-          scale: 1.25,
+          variant: 'fishing',
+          x: 175,
+          y: 194,
+          scale: 1.32,
           tilt: leanBack,
-          wingAngle: isReeling ? Math.sin(now * 0.03) * 0.55 : Math.sin(now * 0.006) * 0.2,
-          earWiggle: Math.sin(now * 0.01) * 0.18,
+          earWiggle: Math.sin(now * 0.01) * 0.14,
           mood,
           effect: isReeling ? 'sweat' : 'none',
           timeMs: now
         });
 
-        // Bamboo Fishing Rod + Dynamic Bending Line!
+        // Detailed Bamboo Fishing Rod + Metallic Reel + Dynamic Bending Line!
         const rodTipX = isReeling ? 345 : 355;
-        const rodTipY = isReeling ? 155 + (s.holding ? -16 : 12) : 138;
-        ctx.strokeStyle = '#92400e';
-        ctx.lineWidth = 4.5;
+        const rodTipY = isReeling ? 132 + (s.holding ? -18 : 14) : 114;
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 5;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(212, 212);
-        ctx.quadraticCurveTo(285, 145, rodTipX, rodTipY);
+        ctx.moveTo(194, 196);
+        ctx.quadraticCurveTo(280, 122, rodTipX, rodTipY);
+        ctx.stroke();
+        // Metallic fishing reel
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(216, 186, 6.5, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
 
         // Bobber & Line

@@ -50,6 +50,7 @@ export const GAMES_CATALOG: ArcadeGameMeta[] = [
     badge: 'NEW • Feast',
     emoji: '🍜',
     accent: 'from-rose-500 to-amber-500',
+    previewImg: '/images/games/feast-bg.jpg',
     previewGradient: 'from-rose-200 via-amber-200 to-orange-200',
     tags: ['🫃 ตัวอ้วนขึ้นเรื่อยๆ', '🌶️ พ่นไฟ x3', '🍵 เรอระบายพุง', '🔥 บุฟเฟต์ VIP']
   },
@@ -62,6 +63,7 @@ export const GAMES_CATALOG: ArcadeGameMeta[] = [
     badge: 'NEW • Sneaky',
     emoji: '💤',
     accent: 'from-indigo-500 to-pink-500',
+    previewImg: '/images/games/sneaky-bg.jpg',
     previewGradient: 'from-indigo-200 via-purple-200 to-pink-200',
     tags: ['🔨 ระวังค้อนแบน', '😜 แกล้งหันหลอก', '🚽 Mod ไปห้องน้ำ x2']
   },
@@ -74,6 +76,7 @@ export const GAMES_CATALOG: ArcadeGameMeta[] = [
     badge: 'NEW • Fishing',
     emoji: '🎣',
     accent: 'from-sky-500 to-indigo-500',
+    previewImg: '/images/games/fishing-bg.jpg',
     previewGradient: 'from-sky-200 via-cyan-200 to-blue-200',
     tags: ['👑 ลุ้น SSR', '🌊 น้ำขึ้นปลาชุก x2', '💪 ดึงสู้แถบเขียว']
   },
@@ -86,6 +89,7 @@ export const GAMES_CATALOG: ArcadeGameMeta[] = [
     badge: 'NEW • Slap',
     emoji: '🦟',
     accent: 'from-fuchsia-500 to-rose-500',
+    previewImg: '/images/games/slap-bg.jpg',
     previewGradient: 'from-fuchsia-200 via-pink-200 to-rose-200',
     tags: ['✨ มือทอง x2', '🚨 บอทบุกไลฟ์', '👑 บอสสแปม 3 HP']
   }

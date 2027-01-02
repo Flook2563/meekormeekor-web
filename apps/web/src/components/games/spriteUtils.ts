@@ -18,6 +18,31 @@ export function loadGameImage(url: string): Promise<HTMLImageElement> {
 }
 
 /**
+ * Configures a canvas for razor-sharp HiDPI (minimum 2x internal resolution)
+ * so text, mascots, props, and backgrounds stay crisp even in large Theater Mode.
+ */
+export function prepareHiDpiCanvas(
+  canvas: HTMLCanvasElement | null,
+  logicalW: number,
+  logicalH: number
+): CanvasRenderingContext2D | null {
+  if (!canvas) return null;
+  const dpr = Math.max(2, Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2, 3));
+  const targetW = Math.round(logicalW * dpr);
+  const targetH = Math.round(logicalH * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  return ctx;
+}
+
+/**
  * Loads a mascot JPG on a solid white background, flood-fills from the edges
  * to strip the white background cleanly into transparency, and crops to its
  * tight bounding box for crisp canvas rendering.

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { MascotCharacterId } from '@meekor/shared';
 import { playClick, playLike, playReveal, playVictory } from '@/lib/sfx';
+import { loadGameImage, prepareHiDpiCanvas } from './spriteUtils';
 import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
 
 interface Target {
@@ -53,6 +54,7 @@ export function SlapSpamGame({
   onGameOver: (score: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bgRef = useRef<HTMLImageElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [score, setScore] = useState(0);
   const [isNewBest, setIsNewBest] = useState(false);
@@ -72,6 +74,7 @@ export function SlapSpamGame({
     mascotTargetX: W / 2,
     mascotMoodTimer: 0,
     mascotBadTimer: 0,
+    swingAnim: 0,
     shake: 0,
     bannerText: '',
     bannerTimer: 0,
@@ -135,6 +138,7 @@ export function SlapSpamGame({
       const cy = ((e.clientY - rect.top) / rect.height) * H;
 
       s.mascotTargetX = Math.max(90, Math.min(W - 90, cx));
+      s.swingAnim = 1;
       const isGolden = s.goldenTimer > 0;
       const slapRadius = isGolden ? 78 : 42;
 
@@ -212,6 +216,18 @@ export function SlapSpamGame({
   );
 
   useEffect(() => {
+    let mounted = true;
+    loadGameImage('/images/games/slap-bg.jpg')
+      .then((img) => {
+        if (mounted) bgRef.current = img;
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     let raf = 0;
     let lastTime = performance.now();
 
@@ -220,8 +236,7 @@ export function SlapSpamGame({
       lastTime = now;
 
       const s = stateRef.current;
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
+      const ctx = prepareHiDpiCanvas(canvasRef.current, W, H);
 
       if (ctx) {
         s.shake = Math.max(0, s.shake - 0.9 * dt);
@@ -230,6 +245,7 @@ export function SlapSpamGame({
         s.bannerTimer = Math.max(0, s.bannerTimer - dt);
         s.mascotMoodTimer = Math.max(0, s.mascotMoodTimer - dt);
         s.mascotBadTimer = Math.max(0, s.mascotBadTimer - dt);
+        s.swingAnim = Math.max(0, s.swingAnim - 0.09 * dt);
         s.mascotX += (s.mascotTargetX - s.mascotX) * 0.14 * dt;
 
         if (s.phase === 'playing') {
@@ -331,21 +347,22 @@ export function SlapSpamGame({
           ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
         }
 
-        // Live-Chat Studio Backdrop
-        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-        bgGrad.addColorStop(0, s.goldenTimer > 0 ? '#fef9c3' : s.raidTimer > 0 ? '#ffe4e6' : '#fdf2f8');
-        bgGrad.addColorStop(1, '#ede9fe');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        // Subtle live-chat grid lines
-        ctx.strokeStyle = 'rgba(244, 114, 182, 0.12)';
-        ctx.lineWidth = 1;
-        for (let gy = 80; gy < 350; gy += 45) {
-          ctx.beginPath();
-          ctx.moveTo(24, gy);
-          ctx.lineTo(W - 24, gy);
-          ctx.stroke();
+        // Custom AI-Generated Cyber-Kawaii Stream Studio Background!
+        if (bgRef.current) {
+          ctx.drawImage(bgRef.current, 0, 0, W, H);
+          if (s.goldenTimer > 0) {
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+            ctx.fillRect(0, 0, W, H);
+          } else if (s.raidTimer > 0) {
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.16)';
+            ctx.fillRect(0, 0, W, H);
+          }
+        } else {
+          const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+          bgGrad.addColorStop(0, '#fdf2f8');
+          bgGrad.addColorStop(1, '#ede9fe');
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, W, H);
         }
 
         // Draw targets as cute chat bubbles!
@@ -414,8 +431,8 @@ export function SlapSpamGame({
           ctx.restore();
         }
 
-        // Bottom Mod Patrol Deck + Animated Mascot with Visor!
-        ctx.fillStyle = 'rgba(255,255,255,0.82)';
+        // Bottom Mod Patrol Deck + Animated Mascot with Police Cap, Visor & Swinging Ban Hammer! (NO wings!)
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
         ctx.fillRect(0, 368, W, H - 368);
         ctx.fillStyle = '#f472b6';
         ctx.fillRect(0, 368, W, 3);
@@ -431,12 +448,13 @@ export function SlapSpamGame({
 
         drawAnimatedMascot(ctx, {
           mascot,
+          variant: 'slap',
           x: s.mascotX,
-          y: 398,
-          scale: 1.08,
+          y: 396,
+          scale: 1.15,
           facingLeft: movingLeft,
           runPhase: mascotSpeed > 2 ? now * 0.025 : 0,
-          wingAngle: s.mascotMoodTimer > 0 ? -0.6 : Math.sin(now * 0.008) * 0.25,
+          swingAngle: s.swingAnim > 0 ? Math.sin(s.swingAnim * Math.PI) * 1.45 : 0,
           earWiggle: Math.sin(now * 0.01) * 0.16,
           mood,
           effect: 'visor',

@@ -6,6 +6,7 @@ import confetti from 'canvas-confetti';
 import { Crown, Users, Clock, CheckCircle2, Volume2, VolumeX } from 'lucide-react';
 import { QUIZ_OPTION_STYLES, type LiveQuizStatePublic } from '@meekor/shared';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 import { API_URL } from '@/lib/api';
 import { playLeaderboard, playReveal, playTick, playVictory } from '@/lib/sfx';
 
@@ -93,15 +94,15 @@ export default function QuizStageOBSPage() {
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img
-            src="/images/brand/meekor-icon.jpg"
-            alt="MeekorMeekor"
+            src={BRAND.avatar}
+            alt={BRAND.name}
             className="h-12 w-12 rounded-2xl object-cover ring-2 ring-meekor-pink/70 shadow-neon-pink"
           />
           <div>
             <h1 className="text-2xl font-bold text-meekor-ink neon-text-pink">
-              MeekorMeekor Live Quiz
+              {BRAND.name} Live Quiz
             </h1>
-            <p className="text-sm text-meekor-pastel">MeekorMeekor Community • Year-End 2026</p>
+            <p className="text-sm text-meekor-pastel">{BRAND.name} Community • Year-End 2026</p>
           </div>
         </div>
 
@@ -393,7 +394,7 @@ export default function QuizStageOBSPage() {
           <div className="mx-auto max-w-5xl space-y-6">
             <div className="text-center">
               <h2 className="text-4xl font-extrabold text-meekor-ink neon-text-pink">
-                {state.phase === 'FINISHED' ? '👑 สรุปผู้ชนะ MeekorMeekor Quiz!' : '🏆 Top 10 Leaderboard'}
+                {state.phase === 'FINISHED' ? `👑 สรุปผู้ชนะ ${BRAND.name} Quiz!` : '🏆 Top 10 Leaderboard'}
               </h2>
             </div>
 
@@ -458,7 +459,7 @@ export default function QuizStageOBSPage() {
       </main>
 
       <footer className="flex items-center justify-between text-xs text-meekor-ink/50">
-        <span>Kick & TikTok : MeekorMeekor</span>
+        <span>{BRAND.heroBadge}</span>
         <span>OBS Stage View (16:9)</span>
       </footer>
     </div>

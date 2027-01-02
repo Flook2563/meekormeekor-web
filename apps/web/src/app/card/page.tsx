@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 import { apiFetch } from '@/lib/api';
 import { PERSONAS, type PersonaDef } from '@/lib/personaData';
 import type { PersonaStatsResponse } from '@meekor/shared';
@@ -665,7 +666,7 @@ export default function SouvenirCardPage() {
       const dataUrl = await toPng(exportRef.current, { pixelRatio: 2, cacheBust: true });
       const link = document.createElement('a');
       const side = isFlipped ? 'back' : 'front';
-      link.download = `meekormeekor-${aspect}-${side}-${guest?.displayName || 'viewer'}.png`;
+      link.download = `${BRAND.id}-${aspect}-${side}-${guest?.displayName || 'viewer'}.png`;
       link.href = dataUrl;
       link.click();
     } finally {
@@ -767,7 +768,7 @@ export default function SouvenirCardPage() {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className={`text-[11px] font-semibold ${rarityStyle.subColor}`}>
-                ชาวแชท MeekorMeekor
+                ชาวแชท {BRAND.name}
               </p>
               <h2 className={`mt-0.5 truncate text-3xl font-extrabold ${rarityStyle.titleColor}`}>
                 🐾 {guest.displayName}
@@ -850,13 +851,13 @@ export default function SouvenirCardPage() {
             className={`relative flex min-h-[82px] items-start gap-3 overflow-hidden rounded-2xl border p-3.5 ${rarityStyle.noteBoxCls}`}
           >
             <img
-              src="/images/brand/meekor-icon.jpg"
-              alt="MeekorMeekor"
+              src={BRAND.avatar}
+              alt={BRAND.name}
               className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-pink-300"
             />
             <div className="min-w-0">
               <p className={`text-[11px] font-bold ${rarityStyle.subColor}`}>
-                ข้อความพิเศษจาก MeekorMeekor:
+                ข้อความพิเศษจาก {BRAND.name}:
               </p>
               <p className="mt-1 text-xs leading-relaxed">“{savedCard.note}”</p>
             </div>
@@ -890,10 +891,10 @@ export default function SouvenirCardPage() {
 
               <div className="text-right">
                 <p className={`font-serif text-base italic font-bold ${rarityStyle.titleColor}`}>
-                  MeekorMeekor ♥
+                  {BRAND.name} ♥
                 </p>
                 <p className={`text-[9px] font-semibold opacity-75 ${rarityStyle.subColor}`}>
-                  Kick & TikTok • #MeekorMeekor2026
+                  {BRAND.heroBadge} • {BRAND.hashtag}
                 </p>
               </div>
             </div>
@@ -934,13 +935,13 @@ export default function SouvenirCardPage() {
           <span
             className={`rounded-full border px-3.5 py-1 text-[10px] font-extrabold tracking-widest shadow-sm ${rarityStyle.passPill}`}
           >
-            VIP BACK PASS • MEEKORMEEKOR 2026
+            VIP BACK PASS • {BRAND.name.toUpperCase()} 2026
           </span>
 
           {/* Big Signature */}
           <div className="space-y-1">
             <p className={`font-serif text-4xl italic font-black drop-shadow-sm ${rarityStyle.titleColor}`}>
-              MeekorMeekor ♥
+              {BRAND.name} ♥
             </p>
             <p className={`text-[11px] font-semibold opacity-85 ${rarityStyle.subColor}`}>
               Official Year-End Autograph • 2026
@@ -951,12 +952,12 @@ export default function SouvenirCardPage() {
           <div className="flex w-full items-center justify-center gap-5">
             <div className="rounded-2xl border-2 border-pink-200 bg-white p-2.5 shadow-sm">
               <QRCodeSVG
-                value="https://meekormeekor.com"
+                value={BRAND.siteUrl}
                 size={96}
                 level="M"
                 fgColor={rarityStyle.qrColor}
               />
-              <p className="mt-1 text-[9px] font-extrabold text-pink-600">meekormeekor.com</p>
+              <p className="mt-1 text-[9px] font-extrabold text-pink-600">{BRAND.domain}</p>
             </div>
 
             <div className="flex flex-col items-center gap-2">
@@ -1190,7 +1191,7 @@ export default function SouvenirCardPage() {
                             isDark ? 'text-rose-200' : 'text-pink-600'
                           }`}
                         >
-                          <span>✨ MEEKORMEEKOR 2026</span>
+                          <span>✨ {BRAND.name.toUpperCase()} 2026</span>
                           <span>{sticker} VIP PASS</span>
                         </div>
                       )}
@@ -1225,7 +1226,7 @@ export default function SouvenirCardPage() {
                             isDark ? 'text-rose-200/80' : 'text-pink-500'
                           }`}
                         >
-                          meekormeekor.com • Year-End 2026 💖
+                          {BRAND.domain} • Year-End 2026 💖
                         </div>
                       )}
                     </div>

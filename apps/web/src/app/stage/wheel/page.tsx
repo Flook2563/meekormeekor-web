@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { BRAND } from '@/lib/brand';
 import { playClick, playTick, playVictory } from '@/lib/sfx';
 
 interface PoolEntry {
@@ -43,7 +44,7 @@ export default function GiveawayWheelOBSPage() {
 
   // Slot-reel animation state
   const [spinning, setSpinning] = useState(false);
-  const [reelNames, setReelNames] = useState<string[]>(['รอเริ่มสุ่ม...', 'MeekorMeekor 2026', 'กดปุ่มด้านล่าง!']);
+  const [reelNames, setReelNames] = useState<string[]>(['รอเริ่มสุ่ม...', `${BRAND.name} 2026`, 'กดปุ่มด้านล่าง!']);
   const [winner, setWinner] = useState<PoolEntry | null>(null);
   const [winnerHistory, setWinnerHistory] = useState<PoolEntry[]>([]);
   const spinTimerRef = useRef<number | null>(null);
@@ -213,13 +214,13 @@ export default function GiveawayWheelOBSPage() {
       <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <img
-            src="/images/brand/meekor-icon.jpg"
-            alt="MeekorMeekor"
+            src={BRAND.avatar}
+            alt={BRAND.name}
             className="h-12 w-12 rounded-2xl object-cover ring-2 ring-pink-300 shadow-neon-pink"
           />
           <div>
             <h1 className="text-2xl font-extrabold text-pink-700 neon-text-pink">
-              🎰 สุ่มผู้โชคดี MeekorMeekor 2026
+              🎰 สุ่มผู้โชคดี {BRAND.name} 2026
             </h1>
             <p className="text-xs font-semibold text-meekor-ink/70">
               สุ่มจริงแบบเท่าเทียม 100% จากรายชื่อทั้งหมด{' '}

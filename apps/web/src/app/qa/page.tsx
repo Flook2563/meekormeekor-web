@@ -14,6 +14,7 @@ import type { QAPrompt, QAResponse } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { AdminStageButton } from '@/components/AdminStageButton';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 import { apiFetch } from '@/lib/api';
 import { playClick, playLike, playSendSuccess, playTypePop } from '@/lib/sfx';
 
@@ -111,7 +112,7 @@ export default function QAPage() {
             🎤 Q&A & Community Awards 2026
           </h1>
           <p className="text-sm text-meekor-ink/75">
-            ร่วมโหวตที่สุดแห่งปี และแชร์คำตอบสุดประทับใจให้พี่ไมเนอร์และชาวแชทได้อ่านกัน!
+            ร่วมโหวตที่สุดแห่งปี และแชร์คำตอบสุดประทับใจให้{BRAND.hostName}และชาวแชทได้อ่านกัน!
           </p>
           {notice && (
             <p className="inline-block rounded-full border border-emerald-200 bg-emerald-50 px-4 py-1 text-xs font-bold text-emerald-700">

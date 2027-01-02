@@ -17,6 +17,7 @@ import {
 import type { QAPrompt, QAResponse } from '@meekor/shared';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { BRAND } from '@/lib/brand';
 import { playClick } from '@/lib/sfx';
 
 const READ_STORAGE_KEY = 'meekor_stage_qa_read_ids';
@@ -194,13 +195,13 @@ export default function QAStageOBSPage() {
       <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <img
-            src="/images/brand/meekor-icon.jpg"
-            alt="MeekorMeekor"
+            src={BRAND.avatar}
+            alt={BRAND.name}
             className="h-12 w-12 rounded-2xl object-cover ring-2 ring-pink-300 shadow-neon-pink"
           />
           <div>
             <h1 className="text-2xl font-extrabold text-pink-700 neon-text-pink">
-              🎤 MeekorMeekor Live Q&A & Awards
+              🎤 {BRAND.name} Live Q&A & Awards
             </h1>
             <p className="text-xs font-semibold text-meekor-ink/65">
               ส่งคำตอบและโหวตสดได้ที่หน้าเว็บ <strong>/qa</strong>
@@ -463,7 +464,7 @@ export default function QAStageOBSPage() {
       )}
 
       <footer className="mx-auto w-full max-w-7xl text-right text-xs text-meekor-ink/45">
-        OBS Stage View • MeekorMeekor
+        OBS Stage View • {BRAND.name}
       </footer>
     </div>
   );

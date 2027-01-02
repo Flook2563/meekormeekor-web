@@ -19,6 +19,7 @@ import {
 import type { DoodleItem } from '@meekor/shared';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
+import { BRAND } from '@/lib/brand';
 import { playClick, playShutter } from '@/lib/sfx';
 import { downloadDoodle } from '@/lib/doodleDownload';
 
@@ -199,13 +200,13 @@ export default function DoodleStagePage() {
       <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <img
-            src="/images/brand/meekor-icon.jpg"
-            alt="MeekorMeekor"
+            src={BRAND.avatar}
+            alt={BRAND.name}
             className="h-12 w-12 rounded-2xl object-cover ring-2 ring-pink-300 shadow-neon-pink"
           />
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-extrabold text-pink-700 neon-text-pink">
-              <Palette className="h-6 w-6 text-pink-500" /> MeekorMeekor Live Doodle Gallery
+              <Palette className="h-6 w-6 text-pink-500" /> {BRAND.name} Live Doodle Gallery
             </h1>
             <p className="text-xs font-semibold text-meekor-ink/70">
               วาดรูปส่งขึ้นจอสดได้ที่หน้าเว็บ <strong>/doodle</strong> • ภาพทั้งหมด{' '}

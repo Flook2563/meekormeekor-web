@@ -16,6 +16,7 @@ import { toPng } from 'html-to-image';
 import type { PersonaStatsResponse, WallMessage } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 import { apiFetch } from '@/lib/api';
 import {
   PERSONAS,
@@ -420,13 +421,13 @@ export default function ChatPersonaGamePage() {
         {/* Page Header */}
         <div className="text-center space-y-1.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3.5 py-1 text-xs font-bold text-pink-600 shadow-sm">
-            <Sparkles className="h-3.5 w-3.5" /> 1 คืนในไลฟ์ MeekorMeekor
+            <Sparkles className="h-3.5 w-3.5" /> 1 คืนในไลฟ์ {BRAND.name}
           </span>
           <h1 className="text-2xl font-bold text-pink-700 sm:text-3xl">
             🎭 คุณคือชาวแชทสายไหน?
           </h1>
           <p className="text-xs text-meekor-ink/70 sm:text-sm">
-            จำลองสถานการณ์จริง 1 คืนในไลฟ์ MeekorMeekor แล้วมาดูกันว่าคุณเป็นชาวแชทสายไหน!
+            จำลองสถานการณ์จริง 1 คืนในไลฟ์ {BRAND.name} แล้วมาดูกันว่าคุณเป็นชาวแชทสายไหน!
           </p>
         </div>
 
@@ -536,7 +537,7 @@ export default function ChatPersonaGamePage() {
                 {/* Top badges */}
                 <div className="relative z-10 flex items-center justify-between gap-2 text-xs sm:text-sm">
                   <span className="rounded-full bg-black/50 px-3 py-1 font-semibold backdrop-blur-sm">
-                    Kick • MeekorMeekor
+                    Kick • {BRAND.name}
                   </span>
                   <span
                     className={`rounded-full bg-pink-500/95 px-3 py-1 font-bold shadow transition-opacity duration-200 ${
@@ -556,12 +557,12 @@ export default function ChatPersonaGamePage() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/brand/meekor-icon.jpg"
-                    alt="MeekorMeekor"
+                    src={BRAND.avatar}
+                    alt={BRAND.name}
                     className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-2xl border-2 border-pink-300 object-cover shadow-md"
                   />
                   <div className="min-h-[82px] sm:min-h-[92px] flex-1 rounded-2xl rounded-tl-sm bg-white/95 px-4 py-3 sm:px-5 sm:py-3.5 text-meekor-ink shadow-md">
-                    <p className="text-xs font-bold text-pink-600">MeekorMeekor (ไมเนอร์)</p>
+                    <p className="text-xs font-bold text-pink-600">{BRAND.name} ({BRAND.hostName})</p>
                     <p className="mt-1 text-sm font-bold leading-relaxed sm:text-lg">
                       {currentStage.speech.slice(0, typedChars)}
                       {typedChars < currentStage.speech.length && (
@@ -784,8 +785,8 @@ export default function ChatPersonaGamePage() {
                             </span>
                           </div>
                           <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-pink-600/85">
-                            <span>#MeekorMeekor2026</span>
-                            <span>meekormeekor.com</span>
+                            <span>{BRAND.hashtag}</span>
+                            <span>{BRAND.domain}</span>
                           </div>
                         </div>
                       </div>

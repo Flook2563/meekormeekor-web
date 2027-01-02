@@ -449,19 +449,13 @@ export function ChaosFishingGame({
         }
         ctx.restore();
 
-        // Cozy Wooden Pier Overlay on left (anchoring mascot cleanly)
-        ctx.fillStyle = '#b45309';
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 2.5;
+        // Soft shadow anchoring Bear/Duck onto the native anime wooden pier on the left! (NO ugly flat brown rectangle!)
+        ctx.fillStyle = 'rgba(61, 35, 53, 0.22)';
         ctx.beginPath();
-        ctx.roundRect(-8, 224, 245, 22, 6);
+        ctx.ellipse(172, 198, 30, 8, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(42, 246, 16, 195);
-        ctx.fillRect(198, 246, 16, 195);
 
-        // Animated Bear/Duck Fisherman with Straw Hat on the Pier! (NO wings!)
+        // Animated Bear/Duck Fisherman with Straw Hat seated on the native anime Pier! (NO wings!)
         const isReeling = s.stage === 'reeling';
         const leanBack = isReeling ? -0.22 - (s.holding ? 0.12 : 0) : Math.sin(now * 0.003) * 0.04;
         const mood: MascotMood =
@@ -476,9 +470,9 @@ export function ChaosFishingGame({
         drawAnimatedMascot(ctx, {
           mascot,
           variant: 'fishing',
-          x: 175,
-          y: 194,
-          scale: 1.32,
+          x: 172,
+          y: 172,
+          scale: 1.24,
           tilt: leanBack,
           earWiggle: Math.sin(now * 0.01) * 0.14,
           mood,
@@ -487,23 +481,39 @@ export function ChaosFishingGame({
         });
 
         // Detailed Bamboo Fishing Rod + Metallic Reel + Dynamic Bending Line!
-        const rodTipX = isReeling ? 345 : 355;
-        const rodTipY = isReeling ? 132 + (s.holding ? -18 : 14) : 114;
+        const rodTipX = isReeling ? 340 : 350;
+        const rodTipY = isReeling ? 114 + (s.holding ? -18 : 14) : 96;
         ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(194, 196);
-        ctx.quadraticCurveTo(280, 122, rodTipX, rodTipY);
+        ctx.moveTo(190, 174);
+        ctx.quadraticCurveTo(274, 102, rodTipX, rodTipY);
         ctx.stroke();
         // Metallic fishing reel
         ctx.fillStyle = '#e2e8f0';
         ctx.strokeStyle = '#475569';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(216, 186, 6.5, 0, Math.PI * 2);
+        ctx.arc(212, 164, 6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        // Visible AFK Cast Countdown if player sits idle > 2.5s!
+        if (s.phase === 'playing' && s.stage === 'idle' && s.idleSec >= 2.5) {
+          const remain = Math.max(1, Math.ceil(6.5 - s.idleSec));
+          ctx.save();
+          ctx.fillStyle = 'rgba(225, 29, 72, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 150, 118, 300, 36, 18);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 13.5px Prompt, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`⚠️ รีบเหวี่ยงเบ็ดใน ${remain} วิ! ไม่งั้นโดนหักแต้ม!`, W / 2, 136);
+          ctx.restore();
+        }
 
         // Bobber & Line
         if (s.stage === 'waiting' || s.stage === 'bite' || s.stage === 'reeling') {

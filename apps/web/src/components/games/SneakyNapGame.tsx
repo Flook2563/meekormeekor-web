@@ -257,14 +257,14 @@ export function SneakyNapGame({
           ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
         }
 
-        // Custom AI-Generated Streamer Bedroom Background!
+        // Custom AI-Generated Streamer Bedroom Background (with native anime desk, keyboard, boba & popcorn!)
         if (bgRef.current) {
           ctx.drawImage(bgRef.current, 0, 0, W, H);
           if (s.bossState === 'looking') {
-            ctx.fillStyle = 'rgba(225, 29, 72, 0.16)';
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.14)';
             ctx.fillRect(0, 0, W, H);
           } else if (s.bossState === 'bathroom') {
-            ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.12)';
             ctx.fillRect(0, 0, W, H);
           }
         } else {
@@ -275,34 +275,7 @@ export function SneakyNapGame({
           ctx.fillRect(0, 0, W, H);
         }
 
-        // Cozy Pastel Streamer Desk
-        const deskGrad = ctx.createLinearGradient(0, 320, 0, 425);
-        deskGrad.addColorStop(0, '#fff7ed');
-        deskGrad.addColorStop(1, '#fed7aa');
-        ctx.fillStyle = deskGrad;
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.roundRect(115, 326, 330, 96, 18);
-        ctx.fill();
-        ctx.stroke();
-
-        // RGB Keyboard on desk
-        ctx.fillStyle = '#312e81';
-        ctx.strokeStyle = '#f472b6';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(185, 344, 140, 24, 7);
-        ctx.fill();
-        ctx.stroke();
-
-        // Snack bowl & boba on desk
-        ctx.font = '32px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('🍿', 360, 318);
-        ctx.fillText('🧋', 402, 318);
-
-        // Animated Mascot at Desk with Gaming Headphones! (NO wings!)
+        // Animated Mascot seated neatly behind the native anime gaming desk! (NO ugly flat box!)
         const isSneaking = s.holding && s.phase === 'playing';
         const mood: MascotMood =
           s.phase === 'over'
@@ -313,14 +286,16 @@ export function SneakyNapGame({
                 : 'sleep'
               : s.bossState === 'looking'
                 ? 'happy'
-                : 'normal';
+                : s.energy < 30
+                  ? 'panic'
+                  : 'normal';
 
         drawAnimatedMascot(ctx, {
           mascot,
           variant: 'sneaky',
-          x: 255,
-          y: s.phase === 'over' ? 312 : 280 + (isSneaking ? Math.sin(now * 0.015) * 3 : 0),
-          scale: 1.5,
+          x: 205,
+          y: s.phase === 'over' ? 316 : 292 + (isSneaking ? Math.sin(now * 0.015) * 3 : 0),
+          scale: 1.55,
           wingAngle: isSneaking ? Math.sin(now * 0.025) * 0.45 : 0.15,
           earWiggle: isSneaking ? Math.sin(now * 0.02) * 0.25 : 0,
           mood,
@@ -345,6 +320,16 @@ export function SneakyNapGame({
           ctx.font = '68px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('🔨', 0, 0);
+          ctx.restore();
+        }
+
+        // Pulsing red danger edge when energy is critically low (AFK countdown!)
+        if (s.phase === 'playing' && s.energy < 32) {
+          const pulse = 0.22 + Math.abs(Math.sin(now * 0.014)) * 0.25;
+          ctx.save();
+          ctx.strokeStyle = `rgba(225, 29, 72, ${pulse})`;
+          ctx.lineWidth = 14;
+          ctx.strokeRect(0, 0, W, H);
           ctx.restore();
         }
 

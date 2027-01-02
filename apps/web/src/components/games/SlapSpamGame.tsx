@@ -461,15 +461,32 @@ export function SlapSpamGame({
             ctx.stroke();
           }
 
+          // Glossy specular highlight on top of holographic bubble
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.beginPath();
+          ctx.ellipse(-t.r * 0.25, -t.r * 0.38, t.r * 0.35, t.r * 0.18, -0.45, 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.font = `${t.kind === 'boss' ? 34 : 28}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(t.emoji, 0, -2);
+          ctx.fillText(t.emoji, 0, -1);
 
-          // Tiny label under bubble
-          ctx.fillStyle = t.kind === 'friendly' ? '#e11d48' : '#4c1d95';
-          ctx.font = '800 10px Prompt, sans-serif';
-          ctx.fillText(t.label, 0, t.r + 11);
+          // Crisp pill label under bubble (high contrast against cyber background!)
+          ctx.fillStyle =
+            t.kind === 'friendly'
+              ? 'rgba(225, 29, 72, 0.9)'
+              : t.kind === 'bomb'
+                ? 'rgba(185, 28, 28, 0.95)'
+                : t.kind === 'boss'
+                  ? 'rgba(217, 119, 6, 0.95)'
+                  : 'rgba(76, 29, 149, 0.9)';
+          ctx.beginPath();
+          ctx.roundRect(-34, t.r + 4, 68, 17, 8);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 9.5px Prompt, sans-serif';
+          ctx.fillText(t.label, 0, t.r + 12.5);
 
           // Boss HP dots
           if (t.kind === 'boss') {
@@ -502,11 +519,18 @@ export function SlapSpamGame({
           ctx.restore();
         }
 
-        // Bottom Mod Patrol Deck + Animated Mascot with Police Cap, Visor & Swinging Ban Hammer! (NO wings!)
-        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        // Sleek Translucent Neon Stage Floor Glow (NO ugly solid white bar covering the studio!)
+        const floorGrad = ctx.createLinearGradient(0, 368, 0, H);
+        floorGrad.addColorStop(0, 'rgba(244, 114, 182, 0.08)');
+        floorGrad.addColorStop(1, 'rgba(236, 72, 153, 0.22)');
+        ctx.fillStyle = floorGrad;
         ctx.fillRect(0, 368, W, H - 368);
-        ctx.fillStyle = '#f472b6';
-        ctx.fillRect(0, 368, W, 3);
+
+        // Soft neon shadow under patrolling mascot
+        ctx.fillStyle = 'rgba(126, 34, 206, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(s.mascotX, 424, 34, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
 
         const movingLeft = s.mascotTargetX < s.mascotX - 3;
         const mascotSpeed = Math.abs(s.mascotTargetX - s.mascotX);
@@ -521,8 +545,8 @@ export function SlapSpamGame({
           mascot,
           variant: 'slap',
           x: s.mascotX,
-          y: 396,
-          scale: 1.15,
+          y: 394,
+          scale: 1.22,
           facingLeft: movingLeft,
           runPhase: mascotSpeed > 2 ? now * 0.025 : 0,
           swingAngle: s.swingAnim > 0 ? Math.sin(s.swingAnim * Math.PI) * 1.45 : 0,

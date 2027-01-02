@@ -39,11 +39,11 @@ interface FloatingText {
 
 const W = 800;
 const H = 450;
-const BELT_Y = 352;
+const BELT_Y = 362;
 const MASCOT_X = 240;
-const MASCOT_Y = 235;
+const MASCOT_Y = 264;
 const EAT_ZONE_X = 240;
-const EAT_ZONE_W = 145;
+const EAT_ZONE_W = 148;
 
 const NORMAL_FOODS = [
   { emoji: '🥓', label: 'หมูสามชั้น', points: 15, fullness: 13 },
@@ -433,7 +433,7 @@ export function ChubbyFeastGame({
           ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
         }
 
-        // Custom AI-Generated Kawaii Mookata Restaurant Background!
+        // Custom AI-Generated Kawaii Mookata Restaurant Background (with native anime counter, conveyor & brass grill!)
         if (bgRef.current) {
           ctx.drawImage(bgRef.current, 0, 0, W, H);
           if (s.buffetTimer > 0) {
@@ -441,6 +441,9 @@ export function ChubbyFeastGame({
             ctx.fillRect(0, 0, W, H);
           } else if (s.chiliTimer > 0) {
             ctx.fillStyle = 'rgba(249, 115, 22, 0.18)';
+            ctx.fillRect(0, 0, W, H);
+          } else if (s.overdriveTimer > 0) {
+            ctx.fillStyle = 'rgba(139, 92, 246, 0.14)';
             ctx.fillRect(0, 0, W, H);
           }
         } else {
@@ -451,77 +454,34 @@ export function ChubbyFeastGame({
           ctx.fillRect(0, 0, W, H);
         }
 
-        // Cozy Warm Wooden Counter Table
-        const tableGrad = ctx.createLinearGradient(0, 290, 0, H);
-        tableGrad.addColorStop(0, '#fde68a');
-        tableGrad.addColorStop(1, '#f59e0b');
-        ctx.fillStyle = tableGrad;
-        ctx.fillRect(0, 294, W, H - 294);
-        ctx.fillStyle = '#d97706';
-        ctx.fillRect(0, 294, W, 6);
-
-        // Detailed Thai Mookata Brass Dome Grill on the right!
+        // Subtle animated steam wisps rising from the illustrated Mookata brass grill on the right
         ctx.save();
-        // Grill base & glowing embers
-        ctx.fillStyle = '#7c2d12';
-        ctx.beginPath();
-        ctx.ellipse(635, 292, 86, 22, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Broth moat
-        ctx.fillStyle = '#fef3c7';
-        ctx.strokeStyle = '#d97706';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(635, 280, 82, 22, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // Brass grill dome
-        const domeGrad = ctx.createRadialGradient(620, 255, 8, 635, 270, 58);
-        domeGrad.addColorStop(0, '#fef08a');
-        domeGrad.addColorStop(0.6, '#f59e0b');
-        domeGrad.addColorStop(1, '#b45309');
-        ctx.fillStyle = domeGrad;
-        ctx.beginPath();
-        ctx.ellipse(635, 272, 54, 24, 0, Math.PI, 0);
-        ctx.quadraticCurveTo(635, 286, 581, 272);
-        ctx.fill();
-        // Sizzling pork strips on dome
-        ctx.fillStyle = '#f43f5e';
-        ctx.beginPath();
-        ctx.roundRect(606, 258, 22, 7, 3);
-        ctx.roundRect(640, 262, 24, 7, 3);
-        ctx.fill();
-        // Rising aromatic steam wisps
-        ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
         for (let k = 0; k < 4; k++) {
-          const sx = 595 + k * 27;
-          const prog = ((now * 0.035 + k * 19) % 52) / 52;
-          const sy = 248 - prog * 52;
-          ctx.globalAlpha = (1 - prog) * 0.85;
+          const sx = 555 + k * 34;
+          const prog = ((now * 0.03 + k * 19) % 58) / 58;
+          const sy = 278 - prog * 68;
+          ctx.globalAlpha = (1 - prog) * 0.65;
           ctx.beginPath();
-          ctx.moveTo(sx + Math.sin(now * 0.006 + k) * 6, sy + 10);
-          ctx.quadraticCurveTo(sx - 6, sy, sx + Math.cos(now * 0.006 + k) * 6, sy - 10);
+          ctx.moveTo(sx + Math.sin(now * 0.005 + k) * 7, sy + 12);
+          ctx.quadraticCurveTo(sx - 6, sy, sx + Math.cos(now * 0.005 + k) * 7, sy - 12);
           ctx.stroke();
         }
         ctx.restore();
 
-        // Soft shadow under mascot
-        ctx.fillStyle = 'rgba(120, 53, 15, 0.22)';
-        ctx.beginPath();
-        ctx.ellipse(MASCOT_X, 290, 46 * Math.min(1.5, s.bellyScale), 11, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Animated Chubby Mascot with Bib & Chopsticks! (NO wings!)
+        // Animated Chubby Mascot with Bib & Chopsticks behind the wooden counter!
         const dangerTremble =
-          s.fullness > 78 && s.phase === 'playing' ? (Math.random() - 0.5) * 6 : 0;
+          (s.fullness > 78 || s.starveMeter > 72) && s.phase === 'playing'
+            ? (Math.random() - 0.5) * 6
+            : 0;
         const mood: MascotMood =
-          s.phase === 'over' && overReason === 'pop'
+          s.phase === 'over' && (overReason === 'pop' || overReason === 'starve')
             ? 'dizzy'
             : s.eatAnim > 0
               ? 'eat'
-              : s.fullness > 80
+              : s.fullness > 80 || s.starveMeter > 72
                 ? 'panic'
                 : s.chiliTimer > 0 || s.buffetTimer > 0
                   ? 'happy'
@@ -544,42 +504,60 @@ export function ChubbyFeastGame({
           timeMs: now
         });
 
-        // Sleek Metallic Conveyor Belt
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(0, BELT_Y - 8, W, 48);
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(0, BELT_Y - 4, W, 40);
-        ctx.fillStyle = '#475569';
-        for (let bx = s.beltOffset - 48; bx < W + 48; bx += 48) {
-          ctx.beginPath();
-          ctx.roundRect(bx, BELT_Y + 2, 26, 28, 6);
-          ctx.fill();
-        }
-        // Metallic rails
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(0, BELT_Y - 8, W, 4);
-        ctx.fillRect(0, BELT_Y + 36, W, 4);
-
-        // Glowing Eat Zone Target Box + Clean Pill Label below belt
+        // Subtle animated motion chevrons along the native anime conveyor track
         ctx.save();
-        ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
-        ctx.strokeStyle = '#ec4899';
-        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        for (let bx = s.beltOffset - 48; bx < 495; bx += 48) {
+          ctx.beginPath();
+          ctx.moveTo(bx + 10, BELT_Y - 8);
+          ctx.lineTo(bx, BELT_Y + 4);
+          ctx.lineTo(bx + 10, BELT_Y + 16);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Sleek Glowing Eat Zone Highlight on the native conveyor
+        ctx.save();
+        const zoneGlow = ctx.createLinearGradient(
+          EAT_ZONE_X - EAT_ZONE_W / 2,
+          BELT_Y - 46,
+          EAT_ZONE_X + EAT_ZONE_W / 2,
+          BELT_Y + 28
+        );
+        zoneGlow.addColorStop(0, 'rgba(244, 114, 182, 0.22)');
+        zoneGlow.addColorStop(1, 'rgba(251, 191, 36, 0.22)');
+        ctx.fillStyle = zoneGlow;
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 5]);
         ctx.beginPath();
-        ctx.roundRect(EAT_ZONE_X - EAT_ZONE_W / 2, BELT_Y - 52, EAT_ZONE_W, 86, 18);
+        ctx.roundRect(EAT_ZONE_X - EAT_ZONE_W / 2, BELT_Y - 42, EAT_ZONE_W, 68, 18);
         ctx.fill();
         ctx.stroke();
+        ctx.setLineDash([]);
 
-        ctx.fillStyle = '#be185d';
+        ctx.fillStyle = 'rgba(190, 24, 93, 0.92)';
         ctx.beginPath();
-        ctx.roundRect(EAT_ZONE_X - 78, BELT_Y + 46, 156, 24, 12);
+        ctx.roundRect(EAT_ZONE_X - 82, BELT_Y + 34, 164, 24, 12);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.font = '800 11.5px Prompt, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('✨ โซนงับ! (Space / แตะ)', EAT_ZONE_X, BELT_Y + 58);
+        ctx.fillText('✨ โซนงับ! (Space / แตะ)', EAT_ZONE_X, BELT_Y + 46);
         ctx.restore();
+
+        // Dramatic pulsing red danger border when about to starve or pop!
+        if (s.phase === 'playing' && (s.starveMeter > 65 || s.fullness > 78)) {
+          const pulse = 0.22 + Math.abs(Math.sin(now * 0.012)) * 0.25;
+          ctx.save();
+          ctx.strokeStyle = `rgba(225, 29, 72, ${pulse})`;
+          ctx.lineWidth = 14;
+          ctx.strokeRect(0, 0, W, H);
+          ctx.restore();
+        }
 
         // Draw Food Plates on Conveyor
         for (const f of s.foods) {

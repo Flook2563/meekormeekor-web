@@ -27,6 +27,7 @@ export function SneakyNapGame({
   const bgRef = useRef<HTMLImageElement | null>(null);
   const modAwayRef = useRef<HTMLCanvasElement | null>(null);
   const modLookRef = useRef<HTMLCanvasElement | null>(null);
+  const modBoyLookRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [score, setScore] = useState(0);
   const [overReason, setOverReason] = useState<'caught' | 'exhausted'>('caught');
@@ -40,6 +41,14 @@ export function SneakyNapGame({
     streakSec: 0,
     bossState: 'away' as BossState,
     bossTimer: 130,
+    activeMod: 'girl' as 'girl' | 'boy',
+    bossX: 618,
+    bossTargetX: 618,
+    bossHopY: 0,
+    bossHopVy: 0,
+    bossTurnAnim: 0, // 0..1 smooth squash-flip animation when turning!
+    bossSquashX: 1,
+    bossSquashY: 1,
     isFakeout: false,
     hammerY: -120,
     hammerHit: false,
@@ -78,6 +87,14 @@ export function SneakyNapGame({
     s.streakSec = 0;
     s.bossState = 'away';
     s.bossTimer = 110 + Math.random() * 70;
+    s.activeMod = Math.random() > 0.5 ? 'girl' : 'boy';
+    s.bossX = 760;
+    s.bossTargetX = 618;
+    s.bossHopY = 0;
+    s.bossHopVy = -6;
+    s.bossTurnAnim = 0;
+    s.bossSquashX = 1;
+    s.bossSquashY = 1;
     s.isFakeout = false;
     s.hammerY = -120;
     s.hammerHit = false;
@@ -139,6 +156,11 @@ export function SneakyNapGame({
         if (mounted) modLookRef.current = sprite;
       })
       .catch(() => {});
+    loadTransparentSprite('/images/games/mod-boy-looking.jpg')
+      .then((sprite) => {
+        if (mounted) modBoyLookRef.current = sprite;
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
     };
@@ -186,6 +208,24 @@ export function SneakyNapGame({
           s.squashY += (1 - s.squashY) * 0.16 * dt;
         }
 
+        // Smooth Mod Character Physics (walk-in/out, lunge, hop, turn-around squash-and-stretch!)
+        s.bossX += (s.bossTargetX - s.bossX) * 0.14 * dt;
+        s.bossHopVy += 0.55 * dt;
+        s.bossHopY += s.bossHopVy * dt;
+        if (s.bossHopY > 0) {
+          if (s.bossHopVy > 3) {
+            s.bossSquashX = 1.16;
+            s.bossSquashY = 0.86;
+          }
+          s.bossHopY = 0;
+          s.bossHopVy = 0;
+        }
+        s.bossSquashX += (1 - s.bossSquashX) * 0.18 * dt;
+        s.bossSquashY += (1 - s.bossSquashY) * 0.18 * dt;
+        if (s.bossTurnAnim > 0) {
+          s.bossTurnAnim = Math.max(0, s.bossTurnAnim - 0.11 * dt);
+        }
+
         if (s.phase === 'playing') {
           // Boss AI cycle
           s.bossTimer -= dt;
@@ -195,12 +235,16 @@ export function SneakyNapGame({
               // Every 5th round: Mod goes to bathroom = 4.5s SAFE BONUS RUSH!
               if (s.roundCount % 5 === 0) {
                 s.bossState = 'bathroom';
+                s.bossTargetX = 870; // Smooth walk-out offscreen!
                 s.bossTimer = 270;
                 s.bannerText = '🚽 Mod ไปห้องน้ำ! กดค้างรัวๆ แต้ม x2 ปลอดภัย 100%!';
                 s.bannerTimer = 150;
                 playReveal();
               } else {
                 s.bossState = 'warning';
+                s.bossHopVy = -7.5; // Surprise hop!
+                s.bossSquashX = 0.88;
+                s.bossSquashY = 1.15;
                 // Warning shrinks slightly as score grows (minimum 28 frames ~0.46s)
                 s.bossTimer = Math.max(28, 52 - Math.floor(s.score / 60));
                 s.isFakeout = s.roundCount >= 2 && Math.random() > 0.72;
@@ -210,18 +254,36 @@ export function SneakyNapGame({
               if (s.isFakeout) {
                 // Fakeout! Boss stays away!
                 s.bossState = 'away';
+                s.bossTargetX = 618;
                 s.bossTimer = 65 + Math.random() * 55;
                 s.bannerText = '😜 แกล้งหันหลอกเฉยๆ! หลอกให้ตกใจเล่น!';
                 s.bannerTimer = 80;
                 playClick();
               } else {
                 s.bossState = 'looking';
+                s.bossTargetX = 568; // Dramatic lunge toward desk!
+                s.bossTurnAnim = 1; // Smooth spin-turn animation!
+                s.bossSquashX = 1.18;
+                s.bossSquashY = 0.88;
                 s.bossTimer = 75 + Math.random() * 65;
                 playTick(true);
               }
             } else {
-              // Looking or Bathroom finished -> back to away
+              // Looking or Bathroom finished -> back to away (and tag-team switch Mod Girl <-> Mod Boy!)
+              const wasBathroom = s.bossState === 'bathroom';
               s.bossState = 'away';
+              s.bossTurnAnim = 1;
+              if (wasBathroom || s.roundCount % 2 === 0) {
+                s.activeMod = s.activeMod === 'girl' ? 'boy' : 'girl';
+                s.bossX = 860; // Walk in fresh from the right!
+                s.bossHopVy = -6;
+                s.bannerText =
+                  s.activeMod === 'boy'
+                    ? '😎 พี่ชาย Mod ผมส้มมาเฝ้าแทนแล้ว!'
+                    : '👩 พี่สาว Mod ผมเปียทองมาเฝ้าแทนแล้ว!';
+                s.bannerTimer = 105;
+              }
+              s.bossTargetX = 618;
               s.bossTimer = Math.max(55, 115 - Math.floor(s.score / 35)) + Math.random() * 65;
               if (s.roundCount > 0) playLike();
             }
@@ -333,11 +395,14 @@ export function SneakyNapGame({
           ctx.restore();
         }
 
-        // Boss / Mod Watch Character on the right side! (Custom Chibi Blonde Girl!)
-        if (s.bossState !== 'bathroom') {
+        // Boss / Mod Watch Character on the right side! (Tag-Team Chibi Blonde Girl <-> Red-Haired Boy with fluid animations!)
+        if (s.bossState !== 'bathroom' || s.bossX < 840) {
           ctx.save();
-          const bossX = 618;
+          const bossX = s.bossX;
           const bossY = 290;
+          const isMoving = Math.abs(s.bossTargetX - s.bossX) > 6;
+          const walkStep = isMoving ? Math.abs(Math.sin(now * 0.025)) * -10 : 0;
+          const walkTilt = isMoving ? Math.sin(now * 0.025) * 0.07 : Math.sin(now * 0.0035) * 0.025;
 
           // Red sight cone when looking!
           if (s.bossState === 'looking') {
@@ -353,35 +418,57 @@ export function SneakyNapGame({
             ctx.fill();
           }
 
-          // Floor shadow under Mod girl
-          ctx.fillStyle = 'rgba(61, 35, 53, 0.2)';
+          // Floor shadow under Mod (scales softly with hop!)
+          const hopRatio = Math.max(0.65, 1 + (s.bossHopY + walkStep) / 60);
+          ctx.fillStyle = 'rgba(61, 35, 53, 0.22)';
           ctx.beginPath();
-          ctx.ellipse(bossX, bossY + 84, 48, 12, 0, 0, Math.PI * 2);
+          ctx.ellipse(bossX, bossY + 84, 48 * hopRatio, 12 * hopRatio, 0, 0, Math.PI * 2);
           ctx.fill();
 
           const bossShake = s.bossState === 'warning' ? (Math.random() - 0.5) * 7 : 0;
-          const idleBob = Math.sin(now * 0.005) * 3.5;
-          ctx.translate(bossX + bossShake, bossY + idleBob);
+          const breathWave = Math.sin(now * 0.0055);
+          const breathScaleX = 1 - breathWave * 0.018;
+          const breathScaleY = 1 + breathWave * 0.024;
+          const turnFlipScaleX = s.bossTurnAnim > 0 ? Math.max(0.18, Math.abs(Math.cos(s.bossTurnAnim * Math.PI))) : 1;
 
-          const sprite = s.bossState === 'looking' ? modLookRef.current : modAwayRef.current;
+          ctx.translate(bossX + bossShake, bossY + s.bossHopY + walkStep + breathWave * 2);
+          ctx.rotate(walkTilt);
+
+          // Select sprite: Mod Girl has dedicated away+looking; Mod Boy flips looking sprite smoothly when turned away!
+          const isBoy = s.activeMod === 'boy';
+          const boyFlipAway = isBoy && s.bossState !== 'looking' ? -1 : 1;
+          ctx.scale(
+            boyFlipAway * s.bossSquashX * breathScaleX * turnFlipScaleX,
+            s.bossSquashY * breathScaleY
+          );
+
+          const sprite = isBoy
+            ? modBoyLookRef.current
+            : s.bossState === 'looking'
+              ? modLookRef.current
+              : modAwayRef.current;
+
           if (sprite) {
-            const targetH = 178;
+            const targetH = 182;
             const aspect = sprite.width / Math.max(1, sprite.height);
             const drawW = targetH * aspect;
             ctx.drawImage(sprite, -drawW / 2, -targetH / 2, drawW, targetH);
           } else {
-            // Fallback while sprite loads
             ctx.fillStyle = s.bossState === 'looking' ? '#e11d48' : '#6366f1';
             ctx.beginPath();
             ctx.roundRect(-30, -35, 60, 90, 22);
             ctx.fill();
           }
 
+          // Undo horizontal flip before drawing text/badges above head!
+          ctx.scale(boyFlipAway / (s.bossSquashX * breathScaleX * turnFlipScaleX), 1 / (s.bossSquashY * breathScaleY));
+          ctx.rotate(-walkTilt);
+
           if (s.bossState === 'away') {
             ctx.fillStyle = '#475569';
             ctx.font = '800 18px Prompt, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('🎵', 0, -102 + Math.sin(now * 0.008) * 3);
+            ctx.fillText('🎵', 0, -104 + Math.sin(now * 0.008) * 3);
           }
 
           // Big warning exclamation badge
@@ -390,27 +477,28 @@ export function SneakyNapGame({
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.arc(0, -112, 22, 0, Math.PI * 2);
+            ctx.arc(0, -114, 22, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = '#ffffff';
             ctx.font = '900 26px Prompt, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('!', 0, -111);
+            ctx.fillText('!', 0, -113);
           } else if (s.bossState === 'looking') {
             ctx.fillStyle = '#e11d48';
             ctx.beginPath();
-            ctx.roundRect(-68, -124, 136, 30, 15);
+            ctx.roundRect(-72, -126, 144, 30, 15);
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.font = '800 13px Prompt, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('👁️ จับตาดูอยู่!', 0, -109);
+            ctx.fillText(isBoy ? '😎 จ้องอยู่นะ!' : '👁️ จับตาดูอยู่!', 0, -111);
           }
           ctx.restore();
-        } else {
+        }
+        if (s.bossState === 'bathroom') {
           // Empty chair while Mod is in bathroom!
           ctx.save();
           ctx.fillStyle = 'rgba(255,255,255,0.85)';

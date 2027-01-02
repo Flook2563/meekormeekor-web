@@ -3,17 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { MascotCharacterId } from '@meekor/shared';
-import { playClick, playLike, playVictory } from '@/lib/sfx';
+import { playClick, playLike, playReveal, playVictory } from '@/lib/sfx';
 import { loadGameImage } from './spriteUtils';
 import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
 
 interface Pipe {
   x: number;
+  baseGapY: number;
   gapY: number;
   gapH: number;
+  moveAmp: number;
+  movePhase: number;
   passed: boolean;
   starY: number;
+  starPhase: number;
   starCollected: boolean;
+  isShield?: boolean;
 }
 
 interface Particle {
@@ -79,6 +84,12 @@ export function FlappyMascotGame({
     squashX: 1,
     squashY: 1,
     shake: 0,
+    hasShield: false,
+    invulnTimer: 0,
+    windTimer: 0,
+    bannerText: '',
+    bannerTimer: 0,
+    nextEventScore: 12,
     pipes: [] as Pipe[],
     particles: [] as Particle[],
     popups: [] as FloatingText[],
@@ -137,6 +148,12 @@ export function FlappyMascotGame({
     s.squashX = 0.88;
     s.squashY = 1.14;
     s.shake = 0;
+    s.hasShield = false;
+    s.invulnTimer = 0;
+    s.windTimer = 0;
+    s.bannerText = '';
+    s.bannerTimer = 0;
+    s.nextEventScore = 12;
     s.pipes = [];
     s.particles = [];
     s.popups = [];
@@ -177,8 +194,19 @@ export function FlappyMascotGame({
     let raf = 0;
     let lastTime = performance.now();
 
-    const triggerOver = () => {
+    const handleHit = () => {
       const s = stateRef.current;
+      if (s.invulnTimer > 0) return;
+      if (s.hasShield) {
+        s.hasShield = false;
+        s.invulnTimer = 60;
+        s.vy = -6.5;
+        s.shake = 9;
+        playReveal();
+        spawnParticles(PLAYER_X, s.y, '#38bdf8', 20, 'dot');
+        spawnPopup(PLAYER_X, s.y - 34, '🛡️ โล่กันไว้!', '#0284c7');
+        return;
+      }
       if (s.phase === 'over') return;
       s.phase = 'over';
       s.shake = 12;
@@ -200,21 +228,23 @@ export function FlappyMascotGame({
       const ctx = canvas?.getContext('2d');
 
       if (ctx) {
-        const speed = s.phase === 'playing' ? Math.min(5.6, 3.1 + s.score * 0.03) : 1.0;
+        const baseSpeed = Math.min(5.6, 3.1 + s.score * 0.03);
+        const speed = s.phase === 'playing' ? (s.windTimer > 0 ? baseSpeed * 1.25 : baseSpeed) : 1.0;
+
         s.bgX = (s.bgX - speed * 0.35 * dt) % W;
         s.groundX = (s.groundX - speed * dt) % 64;
         s.flapImpulse = Math.max(0, s.flapImpulse - 0.075 * dt);
         s.happyTimer = Math.max(0, s.happyTimer - 0.025 * dt);
+        s.invulnTimer = Math.max(0, s.invulnTimer - dt);
+        s.windTimer = Math.max(0, s.windTimer - dt);
+        s.bannerTimer = Math.max(0, s.bannerTimer - dt);
         s.squashX += (1 - s.squashX) * 0.16 * dt;
         s.squashY += (1 - s.squashY) * 0.16 * dt;
         s.shake = Math.max(0, s.shake - 0.9 * dt);
 
         ctx.save();
         if (s.shake > 0.2) {
-          ctx.translate(
-            (Math.random() - 0.5) * s.shake,
-            (Math.random() - 0.5) * s.shake
-          );
+          ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
         }
 
         // Layer 1: Scenic pastel backdrop
@@ -228,6 +258,22 @@ export function FlappyMascotGame({
           grad.addColorStop(1, '#bae6fd');
           ctx.fillStyle = grad;
           ctx.fillRect(0, 0, W, H);
+        }
+
+        // Wind lines during Wind Gust event
+        if (s.windTimer > 0 && s.phase === 'playing') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.lineWidth = 2.5;
+          for (let i = 0; i < 6; i++) {
+            const wx = W - ((now * 0.8 + i * 190) % (W + 120)) + 60;
+            const wy = 65 + i * 62;
+            ctx.beginPath();
+            ctx.moveTo(wx, wy);
+            ctx.lineTo(wx + 60, wy);
+            ctx.stroke();
+          }
+          ctx.restore();
         }
 
         // Layer 2: Drifting fluffy parallax clouds
@@ -254,44 +300,71 @@ export function FlappyMascotGame({
           s.vy += GRAVITY * dt;
           s.y += s.vy * dt;
 
+          // Trigger Wind Gust / Speed Rush every 12+ points
+          if (s.score >= s.nextEventScore && s.windTimer <= 0) {
+            s.windTimer = 300; // ~5s
+            s.bannerText = '🌬️ ลมกรรโชก! บินไวขึ้น + ท่อขยับ!';
+            s.bannerTimer = 130;
+            s.nextEventScore = s.score + 16;
+            playReveal();
+          }
+
           const lastPipe = s.pipes[s.pipes.length - 1];
           const spacing = Math.max(225, 290 - s.score * 1.1);
           if (!lastPipe || W - lastPipe.x >= spacing) {
             const gapH = Math.max(128, 160 - s.score * 0.45);
-            const gapY = 92 + Math.random() * (H - 196 - gapH) + gapH / 2;
+            const baseGapY = 100 + Math.random() * (H - 210 - gapH) + gapH / 2;
+            const shouldMove = s.score >= 8 && Math.random() > 0.45;
+            const spawnShield = !s.hasShield && Math.random() > 0.84;
             s.pipes.push({
               x: W + 40,
-              gapY,
+              baseGapY,
+              gapY: baseGapY,
               gapH,
+              moveAmp: shouldMove ? 26 + Math.random() * 18 : 0,
+              movePhase: Math.random() * Math.PI * 2,
               passed: false,
-              starY: gapY + (Math.random() - 0.5) * (gapH * 0.34),
-              starCollected: false
+              starY: baseGapY + (Math.random() - 0.5) * (gapH * 0.3),
+              starPhase: Math.random() * Math.PI * 2,
+              starCollected: false,
+              isShield: spawnShield
             });
           }
 
           for (let i = s.pipes.length - 1; i >= 0; i--) {
             const p = s.pipes[i];
             p.x -= speed * dt;
+            if (p.moveAmp > 0) {
+              const offset = Math.sin(now * 0.0022 + p.movePhase) * p.moveAmp;
+              p.gapY = Math.max(95, Math.min(H - 115, p.baseGapY + offset));
+              p.starY = p.gapY;
+            }
 
             const topBottom = p.gapY - p.gapH / 2;
             const botTop = p.gapY + p.gapH / 2;
 
-            // Star pickup
+            // Star or Shield pickup
             if (!p.starCollected) {
               const dx = PLAYER_X - (p.x + PIPE_W / 2);
               const dy = s.y - p.starY;
               if (dx * dx + dy * dy < (PLAYER_R + 20) ** 2) {
                 p.starCollected = true;
-                s.score += 3;
                 s.happyTimer = 1;
-                setScore(s.score);
-                playLike();
-                spawnParticles(p.x + PIPE_W / 2, p.starY, '#fde047', 14, 'dot');
-                spawnPopup(p.x + PIPE_W / 2, p.starY - 12, '+3 ⭐', '#f59e0b');
+                if (p.isShield) {
+                  s.hasShield = true;
+                  playReveal();
+                  spawnParticles(p.x + PIPE_W / 2, p.starY, '#38bdf8', 14, 'dot');
+                  spawnPopup(p.x + PIPE_W / 2, p.starY - 12, '🛡️ SHIELD!', '#0284c7');
+                } else {
+                  s.score += 3;
+                  setScore(s.score);
+                  playLike();
+                  spawnParticles(p.x + PIPE_W / 2, p.starY, '#fde047', 14, 'dot');
+                  spawnPopup(p.x + PIPE_W / 2, p.starY - 12, '+3 ⭐', '#f59e0b');
+                }
               }
             }
 
-            // Pass pipe
             if (!p.passed && p.x + PIPE_W < PLAYER_X) {
               p.passed = true;
               s.score += 1;
@@ -302,7 +375,7 @@ export function FlappyMascotGame({
             const hitR = PLAYER_R - 5;
             if (PLAYER_X + hitR > p.x && PLAYER_X - hitR < p.x + PIPE_W) {
               if (s.y - hitR < topBottom || s.y + hitR > botTop) {
-                triggerOver();
+                handleHit();
               }
             }
 
@@ -312,29 +385,36 @@ export function FlappyMascotGame({
           }
 
           if (s.y + PLAYER_R > H - 24 || s.y - PLAYER_R < 6) {
-            triggerOver();
+            handleHit();
           }
         } else {
           s.frame += dt;
         }
 
-        // Layer 3: Glossy 3D pastel candy pipes & glowing stars
+        // Layer 3: Glossy 3D pastel candy pipes & collectibles
         for (const p of s.pipes) {
           const topH = p.gapY - p.gapH / 2;
           const botY = p.gapY + p.gapH / 2;
           const botH = H - botY;
 
           const pipeGrad = ctx.createLinearGradient(p.x, 0, p.x + PIPE_W, 0);
-          pipeGrad.addColorStop(0, '#db2777');
-          pipeGrad.addColorStop(0.28, '#f9a8d4');
-          pipeGrad.addColorStop(0.55, '#f472b6');
-          pipeGrad.addColorStop(1, '#be185d');
+          if (p.moveAmp > 0) {
+            // Moving pipes have a cute purple-lavender tint so players spot them!
+            pipeGrad.addColorStop(0, '#7e22ce');
+            pipeGrad.addColorStop(0.28, '#d8b4fe');
+            pipeGrad.addColorStop(0.55, '#a855f7');
+            pipeGrad.addColorStop(1, '#6b21a8');
+          } else {
+            pipeGrad.addColorStop(0, '#db2777');
+            pipeGrad.addColorStop(0.28, '#f9a8d4');
+            pipeGrad.addColorStop(0.55, '#f472b6');
+            pipeGrad.addColorStop(1, '#be185d');
+          }
 
           ctx.fillStyle = pipeGrad;
-          ctx.strokeStyle = '#831843';
+          ctx.strokeStyle = p.moveAmp > 0 ? '#581c87' : '#831843';
           ctx.lineWidth = 3;
 
-          // Top pipe + glossy highlight
           ctx.beginPath();
           ctx.roundRect(p.x, -6, PIPE_W, topH + 6, 10);
           ctx.fill();
@@ -347,7 +427,6 @@ export function FlappyMascotGame({
           ctx.fill();
           ctx.stroke();
 
-          // Bottom pipe + glossy highlight
           ctx.beginPath();
           ctx.roundRect(p.x, botY, PIPE_W, botH + 6, 10);
           ctx.fill();
@@ -360,40 +439,48 @@ export function FlappyMascotGame({
           ctx.fill();
           ctx.stroke();
 
-          // Glowing Collectible Star
           if (!p.starCollected) {
             const sx = p.x + PIPE_W / 2;
-            const sy = p.starY + Math.sin(now * 0.006 + p.x) * 5;
+            const sy = p.starY + Math.sin(now * 0.0045 + p.starPhase) * 5;
             ctx.save();
             ctx.translate(sx, sy);
-            // Halo glow
-            ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
-            ctx.beginPath();
-            ctx.arc(0, 0, 21 + Math.sin(now * 0.01) * 3, 0, Math.PI * 2);
-            ctx.fill();
-            // Star shape
-            ctx.rotate(Math.sin(now * 0.004 + p.x) * 0.25);
-            ctx.fillStyle = '#fde047';
-            ctx.strokeStyle = '#ca8a04';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            for (let k = 0; k < 5; k++) {
-              const a1 = (k * 2 * Math.PI) / 5 - Math.PI / 2;
-              const a2 = a1 + Math.PI / 5;
-              const r1 = 15;
-              const r2 = 7;
-              if (k === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
-              else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
-              ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+            if (p.isShield) {
+              ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+              ctx.beginPath();
+              ctx.arc(0, 0, 21, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.font = '24px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('🛡️', 0, 1);
+            } else {
+              ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+              ctx.beginPath();
+              ctx.arc(0, 0, 21 + Math.sin(now * 0.006 + p.starPhase) * 2.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.rotate(Math.sin(now * 0.003 + p.starPhase) * 0.22);
+              ctx.fillStyle = '#fde047';
+              ctx.strokeStyle = '#ca8a04';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              for (let k = 0; k < 5; k++) {
+                const a1 = (k * 2 * Math.PI) / 5 - Math.PI / 2;
+                const a2 = a1 + Math.PI / 5;
+                const r1 = 15;
+                const r2 = 7;
+                if (k === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+                else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+                ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+              }
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
             }
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
             ctx.restore();
           }
         }
 
-        // Layer 4: Scrolling pastel cloud-candy floor trim
+        // Layer 4: Scrolling pastel cloud floor
         ctx.save();
         ctx.fillStyle = 'rgba(255, 241, 246, 0.92)';
         for (let gx = s.groundX - 64; gx < W + 64; gx += 64) {
@@ -403,7 +490,7 @@ export function FlappyMascotGame({
         }
         ctx.restore();
 
-        // Layer 5: Feather & sparkle particles
+        // Layer 5: Particles
         for (let i = s.particles.length - 1; i >= 0; i--) {
           const pt = s.particles[i];
           pt.x += pt.vx * dt;
@@ -430,7 +517,7 @@ export function FlappyMascotGame({
           ctx.restore();
         }
 
-        // Layer 6: Animated Mascot with real flapping wings!
+        // Layer 6: Animated Mascot
         const wingAngle =
           s.phase === 'over'
             ? 0.65
@@ -452,6 +539,10 @@ export function FlappyMascotGame({
                 ? 'jump'
                 : 'normal';
 
+        ctx.save();
+        if (s.invulnTimer > 0 && Math.floor(s.invulnTimer / 4) % 2 === 0) {
+          ctx.globalAlpha = 0.5;
+        }
         drawAnimatedMascot(ctx, {
           mascot,
           x: PLAYER_X,
@@ -466,8 +557,21 @@ export function FlappyMascotGame({
           squashY: s.squashY,
           timeMs: now
         });
+        ctx.restore();
 
-        // Layer 7: Floating score popups (+1, +3 ⭐)
+        if (s.hasShield) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(PLAYER_X, s.y, 35 + Math.sin(now * 0.008) * 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Layer 7: Popups
         for (let i = s.popups.length - 1; i >= 0; i--) {
           const pop = s.popups[i];
           pop.y -= 1.3 * dt;
@@ -488,7 +592,23 @@ export function FlappyMascotGame({
           ctx.restore();
         }
 
-        // Layer 8: Score HUD
+        // Event Banner
+        if (s.bannerTimer > 0 && s.bannerText) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, s.bannerTimer / 25);
+          ctx.fillStyle = 'rgba(126, 34, 206, 0.9)';
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 190, 70, 380, 36, 18);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 14px Prompt, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(s.bannerText, W / 2, 89);
+          ctx.restore();
+        }
+
+        // Score HUD
         ctx.save();
         ctx.font = '800 36px Prompt, sans-serif';
         ctx.textAlign = 'center';
@@ -533,7 +653,7 @@ export function FlappyMascotGame({
                 {mascot === 'duck' ? '🐥 Flappy น้องเป็ด' : '🐻 Flappy น้องหมี'}
               </p>
               <p className="text-xs text-meekor-ink/75">
-                แตะหน้าจอหรือกด <strong>Spacebar</strong> เพื่อกระพือปีกบินลอดท่อ + เก็บดาว ⭐ (+3 แต้ม!)
+                บินลอดท่อ (มีท่อม่วงขยับได้ + ลมกรรโชก!) เก็บดาว ⭐ (+3 แต้ม) และเก็บ <strong>🛡️ โล่กันชน</strong>!
               </p>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-500 px-5 py-2 text-xs font-extrabold text-white shadow">
                 <Play className="h-3.5 w-3.5 fill-white" /> แตะเพื่อเริ่มบิน!
@@ -578,8 +698,8 @@ export function FlappyMascotGame({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-meekor-ink/70 px-1">
-        <span>🎮 วิธีเล่น: แตะจอ / คลิกเมาส์ / กด Spacebar หรือ ↑</span>
-        <span>⭐ เก็บดาว +3 แต้ม • ลอดท่อ +1 แต้ม</span>
+        <span>🎮 แตะจอ / Spacebar • 🟣 ท่อม่วงขยับขึ้นลงได้!</span>
+        <span>⭐ +3 แต้ม • 🛡️ โล่กันชน 1 ครั้ง • 🌬️ ลมกรรโชก</span>
       </div>
     </div>
   );

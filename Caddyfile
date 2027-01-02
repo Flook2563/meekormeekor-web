@@ -18,3 +18,24 @@
         reverse_proxy web:3000
     }
 }
+
+{$ANANPED_DOMAIN:ananped.meekormeekor.com} {
+    encode zstd gzip
+
+    # Socket.IO WebSocket & polling (Ananped)
+    handle /socket.io/* {
+        reverse_proxy server-ananped:4000 {
+            flush_interval -1
+        }
+    }
+
+    # REST API (Ananped)
+    handle /api/* {
+        reverse_proxy server-ananped:4000
+    }
+
+    # Next.js Frontend (Ananped)
+    handle {
+        reverse_proxy web-ananped:3000
+    }
+}

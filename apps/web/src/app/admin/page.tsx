@@ -24,6 +24,7 @@ import { Navbar } from '@/components/Navbar';
 import { AdminGuideModal } from '@/components/AdminGuideModal';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
+import { BRAND } from '@/lib/brand';
 
 export default function AdminOverviewPage() {
   const {
@@ -218,7 +219,7 @@ export default function AdminOverviewPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-extrabold text-meekor-ink neon-text-pink">
-                  🛠️ MeekorMeekor Admin Control Center
+                  🛠️ {BRAND.name} Admin Control Center
                 </h1>
                 <div className="mt-1 flex items-center gap-2">
                   <span
@@ -235,7 +236,14 @@ export default function AdminOverviewPage() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href={`${BRAND.partnerUrl}/admin`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 shadow-sm transition hover:bg-amber-100"
+                >
+                  <span>{BRAND.partnerEmoji}</span>
+                  <span>สลับไป Admin {BRAND.partnerName}</span>
+                </a>
                 <button
                   type="button"
                   onClick={() => setAdminGuideOpen(true)}

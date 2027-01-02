@@ -31,6 +31,7 @@ import { ReactionBar } from '@/components/ReactionBar';
 import { SocialFooter } from '@/components/SocialFooter';
 import { useApp } from '@/context/AppContext';
 import { API_URL, apiFetch } from '@/lib/api';
+import { BRAND } from '@/lib/brand';
 import type { ClipItem, GalleryPhoto, LiveQuizStatePublic } from '@meekor/shared';
 
 interface PublicStats {
@@ -125,7 +126,7 @@ export default function HomePage() {
     {
       href: '/wall',
       enabled: settings.wallEnabled,
-      title: 'อยากบอกอะไรกับไมเนอร์',
+      title: BRAND.wallTitle,
       desc: 'เขียนความในใจ คำอวยพรส่งท้ายปี แปะการ์ดสวยๆ ขึ้นบอร์ด',
       icon: MessageCircleHeart,
       badge: 'Wall',
@@ -135,7 +136,7 @@ export default function HomePage() {
       href: '/qa',
       enabled: settings.qaEnabled,
       title: 'Q&A & โหวตที่สุดแห่งปี',
-      desc: 'ร่วมตอบคำถามจากไมเนอร์ และโหวต Community Awards 2026',
+      desc: BRAND.qaDesc,
       icon: HelpCircle,
       badge: 'Q&A',
       accent: 'from-sky-300 to-indigo-400'
@@ -143,7 +144,7 @@ export default function HomePage() {
     {
       href: '/doodle',
       enabled: settings.doodleEnabled ?? true,
-      title: 'กระดานวาดรูปให้ไมเนอร์ 🎨',
+      title: BRAND.doodleTitle,
       desc: 'วาดรูปน่ารักๆ ด้วยนิ้วหรือเมาส์ ส่งขึ้นบอร์ดให้แชทดูสด!',
       icon: Palette,
       badge: 'Doodle',
@@ -260,7 +261,7 @@ export default function HomePage() {
               <div className="inline-flex items-center gap-2 rounded-full border border-pink-200 bg-pink-50 px-3 py-0.5 text-xs font-semibold text-pink-600">
                 <span>✨ พื้นที่ของชาวแชท</span>
                 <span>•</span>
-                <span>Kick & TikTok : MeekorMeekor</span>
+                <span>{BRAND.heroBadge}</span>
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-pink-700 sm:text-3xl">
                 {settings.eventTitle}

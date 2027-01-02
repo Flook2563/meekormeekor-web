@@ -8,6 +8,7 @@ services:
       - "443:443"
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
+      ANANPED_DOMAIN: ${ANANPED_DOMAIN:-ananped.meekormeekor.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -19,6 +20,8 @@ services:
     depends_on:
       - web
       - server
+      - web-ananped
+      - server-ananped
 
   web:
     build:
@@ -27,7 +30,9 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
         NEXT_PUBLIC_SOCKET_URL: ${NEXT_PUBLIC_SOCKET_URL:-}
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://localhost}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://meekormeekor.com}
+        NEXT_PUBLIC_SITE_BRAND: meekor
+        NEXT_PUBLIC_PARTNER_URL: https://${ANANPED_DOMAIN:-ananped.meekormeekor.com}
     container_name: meekor-web
     restart: unless-stopped
     environment:
@@ -45,19 +50,71 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      CORS_ORIGIN: ${CORS_ORIGIN:-https://localhost}
+      SITE_BRAND: meekor
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://meekormeekor.com}
       ADMIN_PASSCODE: ${ADMIN_PASSCODE}
+      ADMIN_PASSCODES: ${ADMIN_PASSCODES:-meekor2026,ananped2026}
       SUPER_ADMIN_PASSCODE: ${SUPER_ADMIN_PASSCODE}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-.meekormeekor.com}
       JWT_SECRET: ${JWT_SECRET}
       STORAGE_MODE: postgres
       DATABASE_URL: postgresql://meekor:${POSTGRES_PASSWORD:-meekor_secret}@postgres:5432/meekor_recap?schema=public
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://redis:6379/0
     ulimits:
       nofile:
         soft: 65535
         hard: 65535
     volumes:
       - uploads_data:/app/apps/server/.uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web-ananped:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ""
+        NEXT_PUBLIC_SOCKET_URL: ""
+        NEXT_PUBLIC_SITE_URL: https://${ANANPED_DOMAIN:-ananped.meekormeekor.com}
+        NEXT_PUBLIC_SITE_BRAND: ananped
+        NEXT_PUBLIC_PARTNER_URL: https://${SITE_DOMAIN:-meekormeekor.com}
+    container_name: ananped-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    depends_on:
+      - server-ananped
+
+  server-ananped:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    container_name: ananped-server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      SITE_BRAND: ananped
+      CORS_ORIGIN: https://${ANANPED_DOMAIN:-ananped.meekormeekor.com}
+      ADMIN_PASSCODE: ${ADMIN_PASSCODE}
+      ADMIN_PASSCODES: ${ADMIN_PASSCODES:-meekor2026,ananped2026}
+      SUPER_ADMIN_PASSCODE: ${SUPER_ADMIN_PASSCODE}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-.meekormeekor.com}
+      JWT_SECRET: ${JWT_SECRET}
+      STORAGE_MODE: postgres
+      DATABASE_URL: postgresql://meekor:${POSTGRES_PASSWORD:-meekor_secret}@postgres:5432/ananped_recap?schema=public
+      REDIS_URL: redis://redis:6379/1
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    volumes:
+      - uploads_ananped_data:/app/apps/server/.uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -101,3 +158,4 @@ volumes:
   postgres_prod_data:
   redis_prod_data:
   uploads_data:
+  uploads_ananped_data:

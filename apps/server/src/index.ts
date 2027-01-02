@@ -482,7 +482,7 @@ app.post('/api/admin/login', async (req, reply) => {
   let role: AdminRole | null = null;
   if (config.superAdminPasscode && body?.passcode === config.superAdminPasscode) {
     role = 'superadmin';
-  } else if (config.adminPasscode && body?.passcode === config.adminPasscode) {
+  } else if (body?.passcode && config.adminPasscodes.includes(body.passcode)) {
     role = 'admin';
   }
   if (!role) {
@@ -493,7 +493,8 @@ app.post('/api/admin/login', async (req, reply) => {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    maxAge: 60 * 60 * 24
+    maxAge: 60 * 60 * 24,
+    ...(config.cookieDomain ? { domain: config.cookieDomain } : {})
   });
   const gToken = (req.headers['x-guest-token'] as string | undefined) ?? '';
   const gProfile = gToken ? store.getGuestByToken(gToken) : undefined;

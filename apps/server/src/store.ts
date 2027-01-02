@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { config } from './config.js';
 import { getPrisma, initPrisma, isPostgresActive } from './db.js';
 import {
   DEFAULT_SITE_SETTINGS,
@@ -59,10 +60,101 @@ interface PersistedData {
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
-const DATA_FILE = path.join(DATA_DIR, 'meekor-store.json');
+const DATA_FILE = path.join(DATA_DIR, `${config.brand}-store.json`);
 
 function createSeedData(): PersistedData {
   const now = new Date().toISOString();
+
+  if (config.brand === 'ananped') {
+    const ananQuizId = 'quiz-ananped-2026';
+    return {
+      guests: [],
+      quizzes: [
+        {
+          id: ananQuizId,
+          title: 'Ananped Fan Quiz 2026 🐥✨',
+          description: 'ทดสอบความเป็นแฟนพันธุ์แท้ช่อง Ananped! ตอบไวได้คะแนนเยอะกว่านะ',
+          status: 'ACTIVE',
+          createdAt: now,
+          questions: [
+            {
+              id: 'aq-1',
+              quizId: ananQuizId,
+              orderIndex: 0,
+              questionText: 'ช่อง YouTube สำหรับสตรีมเกมของ Ananped ชื่อว่าอะไร?',
+              options: ['@Ananped', '@godpedgame', '@pedlive', '@ananstream'],
+              correctIndex: 1,
+              timeLimitSec: 15,
+              basePoints: 500
+            },
+            {
+              id: 'aq-2',
+              quizId: ananQuizId,
+              orderIndex: 1,
+              questionText: 'แพลตฟอร์มสตรีมสดอีกช่องทางของ Ananped คือข้อไหน?',
+              options: ['Kick', 'Facebook Gaming', 'NimoTV', 'Bigo Live'],
+              correctIndex: 0,
+              timeLimitSec: 15,
+              basePoints: 500
+            }
+          ]
+        }
+      ],
+      wallMessages: [],
+      qaPrompts: [
+        {
+          id: 'anan-qa-1',
+          questionText: '🏆 โมเมนต์ไหนของช่อง Ananped ในปีนี้ที่คุณชอบที่สุด?',
+          promptType: 'POLL',
+          options: [
+            'ซีนฮาหลุดขำทั้งแชท',
+            'เกมตึงๆ ลุ้นจนลืมหายใจ',
+            'ช่วงคุยเล่นกับคนดู',
+            'คลิปหลักใน YouTube @Ananped'
+          ],
+          isActive: true,
+          createdAt: now
+        },
+        {
+          id: 'anan-qa-2',
+          questionText: '💬 ปีหน้าอยากเห็น Ananped เล่นเกมอะไร หรือทำคลิปแนวไหน?',
+          promptType: 'OPEN_TEXT',
+          options: [],
+          isActive: true,
+          createdAt: now
+        }
+      ],
+      qaResponses: [],
+      recapItems: [],
+      doodles: [],
+      voiceTapes: [],
+      shipHeartCount: 0,
+      coupleWishes: [],
+      galleryPhotos: [],
+      clips: [],
+      siteSettings: {
+        ...DEFAULT_SITE_SETTINGS,
+        recapEnabled: false,
+        eventTitle: 'Ananped Community Hub 2026 🐥✨',
+        eventDescription:
+          'พื้นที่ของชาวแชท Ananped! แค่ตั้งชื่อเล่นก็ร่วมเล่น Live Quiz, ฝากความในใจ, อัดเสียงใส่ตลับเทป, วาดรูป และโหวตโมเมนต์แห่งปีได้ทันที',
+        streamerThankYouNote:
+          'ขอบคุณทุกคนที่แวะมาดูสตรีมและอยู่ด้วยกันตลอดทั้งปีนะ! ปีหน้ามาสนุกด้วยกันอีกนะ 🐥💛',
+        streamerThankYouNotes: [
+          'ขอบคุณทุกคนที่แวะมาดูสตรีมและอยู่ด้วยกันตลอดทั้งปีนะ! ปีหน้ามาสนุกด้วยกันอีกนะ 🐥💛',
+          'ขอให้ปีหน้าเป็นปีที่ใจดีกับทุกคนมากๆ นะ เหงาเมื่อไหร่ก็แวะมาเจอกันในไลฟ์ได้เสมอ ✨',
+          'ขอบคุณที่เป็นกำลังใจให้กันทุกคลิปและทุกสตรีมเลยนะ อยู่ด้วยกันไปนานๆ น้า 🎉🐥'
+        ]
+      },
+      quizFinalResults: {},
+      quizHistory: [],
+      activityLogs: [],
+      personaResults: {},
+      guestExtras: {},
+      radarLogs: []
+    };
+  }
+
   const sampleQuizId = 'quiz-meekor-2026';
 
   return {

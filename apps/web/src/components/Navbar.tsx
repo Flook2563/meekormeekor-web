@@ -28,6 +28,7 @@ import { useApp } from '@/context/AppContext';
 import { GuestNameModal } from '@/components/GuestNameModal';
 import { UserGuideModal } from '@/components/UserGuideModal';
 import { isSfxMuted, playClick, setSfxMuted } from '@/lib/sfx';
+import { BRAND } from '@/lib/brand';
 
 const PRIMARY_NAV = [
   { href: '/', label: 'หน้าแรก', icon: Home, settingKey: null },
@@ -107,13 +108,13 @@ export function Navbar() {
         {/* Brand */}
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <img
-            src="/images/brand/meekor-icon.jpg"
-            alt="MeekorMeekor"
+            src={BRAND.avatar}
+            alt={BRAND.name}
             className="h-9 w-9 shrink-0 rounded-xl object-cover ring-2 ring-pink-300 shadow-sm"
           />
           <div className="whitespace-nowrap">
-            <p className="text-sm font-bold leading-tight text-pink-700">MeekorMeekor</p>
-            <p className="hidden text-[11px] text-pink-500/80 sm:block">MeekorMeekor • 2026</p>
+            <p className="text-sm font-bold leading-tight text-pink-700">{BRAND.name}</p>
+            <p className="hidden text-[11px] text-pink-500/80 sm:block">{BRAND.subtitle}</p>
           </div>
         </Link>
 

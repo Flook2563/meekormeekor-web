@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
+import { BRAND } from '@/lib/brand';
 
 export const metadata: Metadata = {
-  title: 'MeekorMeekor Year-End Recap 2026 🐻💖',
-  description: 'พื้นที่ของชาวแชท MeekorMeekor — Live Quiz, Message Wall, Q&A & Year-End Recap',
+  title: BRAND.pageTitle,
+  description: BRAND.pageDescription,
   icons: {
-    icon: '/images/brand/meekor-icon.jpg',
-    apple: '/images/brand/meekor-icon.jpg'
+    icon: BRAND.avatar,
+    apple: BRAND.avatar
   }
 };
 
@@ -22,7 +23,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="font-sans antialiased selection:bg-meekor-pink/40 selection:text-white">
+      <body
+        data-brand={BRAND.id}
+        className="font-sans antialiased selection:bg-meekor-pink/40 selection:text-white"
+      >
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

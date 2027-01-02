@@ -15,7 +15,7 @@ interface BeltFood {
   label: string;
   points: number;
   fullness: number;
-  kind: 'food' | 'tea' | 'chili' | 'hazard';
+  kind: 'food' | 'tea' | 'chili' | 'hazard' | 'rotten';
   eaten: boolean;
 }
 
@@ -69,7 +69,7 @@ export function ChubbyFeastGame({
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(45);
-  const [overReason, setOverReason] = useState<'pop' | 'time'>('time');
+  const [overReason, setOverReason] = useState<'pop' | 'starve' | 'time'>('time');
   const [isNewBest, setIsNewBest] = useState(false);
 
   const stateRef = useRef({
@@ -77,14 +77,17 @@ export function ChubbyFeastGame({
     score: 0,
     timeLeft: 45,
     fullness: 0, // 0..100 (>= 100 = POP!)
+    starveMeter: 0, // 0..100 (>= 100 = FAINT FROM HUNGER!)
     bellyScale: 1,
     eatAnim: 0,
     burpCooldown: 0,
     chiliTimer: 0, // fire-breath x3 mode!
     buffetTimer: 0, // golden BBQ x2 mode!
+    overdriveTimer: 0, // fast conveyor hazard event!
     bannerText: '',
     bannerTimer: 0,
     nextEventAt: 32,
+    nextOverdriveAt: 20,
     combo: 0,
     beltOffset: 0,
     spawnIn: 24,
@@ -123,14 +126,17 @@ export function ChubbyFeastGame({
     s.score = 0;
     s.timeLeft = 45;
     s.fullness = 0;
+    s.starveMeter = 0;
     s.bellyScale = 1;
     s.eatAnim = 0;
     s.burpCooldown = 0;
     s.chiliTimer = 0;
     s.buffetTimer = 0;
-    s.bannerText = '🍜 กดป้อนอาหารเมื่อเข้าโซนชมพู • กดเรอเมื่อพุงใกล้แตก!';
+    s.overdriveTimer = 0;
+    s.bannerText = '🍜 รีบงับของอร่อยก่อนหิวเป็นลม • ระวังหิน🪨 & หมูบูด🤢!';
     s.bannerTimer = 140;
     s.nextEventAt = 31;
+    s.nextOverdriveAt = 19;
     s.combo = 0;
     s.spawnIn = 12;
     s.shake = 0;
@@ -149,15 +155,15 @@ export function ChubbyFeastGame({
   }, [onGameStart]);
 
   const finishGame = useCallback(
-    (reason: 'pop' | 'time') => {
+    (reason: 'pop' | 'starve' | 'time') => {
       const s = stateRef.current;
       if (s.phase === 'over') return;
       s.phase = 'over';
       setOverReason(reason);
       setPhase('over');
-      if (reason === 'pop') {
+      if (reason === 'pop' || reason === 'starve') {
         s.shake = 18;
-        spawnParticles(MASCOT_X, MASCOT_Y, '#fb7185', 32);
+        spawnParticles(MASCOT_X, MASCOT_Y, reason === 'pop' ? '#fb7185' : '#94a3b8', 32);
         spawnParticles(MASCOT_X, MASCOT_Y, '#fde047', 18);
       }
       if (s.score > bestScore && s.score > 0) {
@@ -215,7 +221,7 @@ export function ChubbyFeastGame({
     s.squashX = 1.16;
     s.squashY = 0.88;
 
-    if (target.kind === 'hazard') {
+    if (target.kind === 'hazard' || target.kind === 'rotten') {
       if (s.chiliTimer > 0) {
         // Fire breath burns the hazard!
         s.score += 25;
@@ -223,15 +229,27 @@ export function ChubbyFeastGame({
         playLike();
         spawnParticles(target.x, target.y, '#fb923c', 14);
         spawnPopup(target.x, target.y - 26, '🔥 เผาของปลอม! +25', '#ea580c');
+      } else if (target.kind === 'rotten') {
+        s.combo = 0;
+        s.score = Math.max(0, s.score - 25);
+        s.fullness = Math.min(100, s.fullness + 18);
+        s.shake = 13;
+        setScore(s.score);
+        playClick();
+        spawnParticles(target.x, target.y, '#84cc16', 14);
+        spawnPopup(target.x, target.y - 26, '🤢 หมูบูด! -25 แต้ม', '#65a30d');
       } else {
         s.combo = 0;
+        s.score = Math.max(0, s.score - 15);
         s.fullness = Math.min(100, s.fullness + 22);
         s.shake = 10;
+        setScore(s.score);
         playClick();
         spawnParticles(target.x, target.y, '#64748b', 12);
-        spawnPopup(target.x, target.y - 26, '🪨 เคี้ยวหิน! จุก +22%', '#e11d48');
+        spawnPopup(target.x, target.y - 26, '🪨 เคี้ยวหิน! -15 แต้ม', '#e11d48');
       }
     } else if (target.kind === 'tea') {
+      s.starveMeter = Math.max(0, s.starveMeter - 25);
       s.fullness = Math.max(0, s.fullness - 38);
       s.score += 15;
       setScore(s.score);
@@ -239,6 +257,7 @@ export function ChubbyFeastGame({
       spawnParticles(target.x, target.y, '#4ade80', 14);
       spawnPopup(target.x, target.y - 26, '🍵 ชาเขียว! พุงยุบ -38%', '#16a34a');
     } else if (target.kind === 'chili') {
+      s.starveMeter = 0;
       s.chiliTimer = 240; // 4s fire breath x3!
       s.score += 30;
       s.fullness = Math.min(100, s.fullness + 10);
@@ -247,6 +266,7 @@ export function ChubbyFeastGame({
       spawnParticles(MASCOT_X + 30, MASCOT_Y - 10, '#f97316', 18);
       spawnPopup(MASCOT_X + 20, MASCOT_Y - 58, '🌶️ พ่นไฟ แต้ม x3!', '#ea580c');
     } else {
+      s.starveMeter = 0;
       s.combo += 1;
       const mult = (s.chiliTimer > 0 ? 3 : 1) * (s.buffetTimer > 0 ? 2 : 1);
       const comboBonus = s.combo >= 4 ? Math.min(12, s.combo * 2) : 0;
@@ -308,16 +328,20 @@ export function ChubbyFeastGame({
       const ctx = prepareHiDpiCanvas(canvasRef.current, W, H);
 
       if (ctx) {
-        const beltSpeed =
+        const baseBelt =
           s.phase === 'playing'
-            ? (s.buffetTimer > 0 ? 6.2 : 4.2 + (45 - s.timeLeft) * 0.06)
+            ? s.buffetTimer > 0
+              ? 6.2
+              : 4.2 + (45 - s.timeLeft) * 0.06
             : 1.4;
+        const beltSpeed = s.overdriveTimer > 0 ? baseBelt * 1.45 : baseBelt;
 
         s.beltOffset = (s.beltOffset - beltSpeed * dt) % 48;
         s.eatAnim = Math.max(0, s.eatAnim - dt);
         s.burpCooldown = Math.max(0, s.burpCooldown - dt);
         s.chiliTimer = Math.max(0, s.chiliTimer - dt);
         s.buffetTimer = Math.max(0, s.buffetTimer - dt);
+        s.overdriveTimer = Math.max(0, s.overdriveTimer - dt);
         s.bannerTimer = Math.max(0, s.bannerTimer - dt);
         s.shake = Math.max(0, s.shake - 0.9 * dt);
         s.squashX += (1 - s.squashX) * 0.16 * dt;
@@ -330,8 +354,12 @@ export function ChubbyFeastGame({
         if (s.phase === 'playing') {
           s.timeLeft = Math.max(0, s.timeLeft - dt / 60);
           setTimeLeft(Math.ceil(s.timeLeft));
-          // Gentle natural digestion
+          // Gentle natural digestion + Hunger pressure (forces eating!)
           s.fullness = Math.max(0, s.fullness - 0.065 * dt);
+          s.starveMeter = Math.min(100, s.starveMeter + 0.19 * dt);
+          if (s.starveMeter >= 100) {
+            finishGame('starve');
+          }
 
           if (s.timeLeft <= 0) {
             finishGame('time');
@@ -346,16 +374,27 @@ export function ChubbyFeastGame({
             playReveal();
           }
 
+          // Trigger Conveyor Overdrive Hazard Event!
+          if (s.timeLeft <= s.nextOverdriveAt && s.overdriveTimer <= 0) {
+            s.overdriveTimer = 300; // 5 seconds fast belt + rotten traps!
+            s.bannerText = '⚡ สายพานคลั่ง! เร็วจัด + ระวังหมูบูด 🤢 & หิน 🪨!';
+            s.bannerTimer = 140;
+            s.nextOverdriveAt -= 22;
+            playReveal();
+          }
+
           // Spawn belt foods
           s.spawnIn -= dt;
           if (s.spawnIn <= 0) {
             const roll = Math.random();
             let item: Omit<BeltFood, 'id' | 'x' | 'y' | 'eaten'>;
-            if (roll > 0.86) {
+            if (roll > 0.87) {
               item = { emoji: '🍵', label: 'ชาเขียว', points: 15, fullness: -35, kind: 'tea' };
-            } else if (roll > 0.78) {
+            } else if (roll > 0.79) {
               item = { emoji: '🌶️', label: 'พริกนรก', points: 30, fullness: 10, kind: 'chili' };
-            } else if (roll > 0.65 && s.buffetTimer <= 0) {
+            } else if (roll > 0.69 && s.buffetTimer <= 0) {
+              item = { emoji: '🤢', label: 'หมูบูด!', points: 0, fullness: 18, kind: 'rotten' };
+            } else if (roll > 0.59 && s.buffetTimer <= 0) {
               item = { emoji: '🪨', label: 'จานเปล่า/หิน', points: 0, fullness: 22, kind: 'hazard' };
             } else {
               const base = NORMAL_FOODS[Math.floor(Math.random() * NORMAL_FOODS.length)];
@@ -368,13 +407,22 @@ export function ChubbyFeastGame({
               ...item,
               eaten: false
             });
-            s.spawnIn = s.buffetTimer > 0 ? 22 + Math.random() * 14 : 34 + Math.random() * 24;
+            s.spawnIn = s.buffetTimer > 0 ? 22 + Math.random() * 14 : 32 + Math.random() * 22;
           }
 
           for (let i = s.foods.length - 1; i >= 0; i--) {
             const f = s.foods[i];
             f.x -= beltSpeed * dt;
             if (f.x < -50 || f.eaten) {
+              // Missed a good food dish -> hunger rises & combo breaks!
+              if (!f.eaten && f.kind === 'food') {
+                s.combo = 0;
+                s.starveMeter = Math.min(100, s.starveMeter + 16);
+                spawnPopup(95, BELT_Y - 46, '😢 พลาดของอร่อย!', '#f97316');
+                if (s.starveMeter >= 100) {
+                  finishGame('starve');
+                }
+              }
               s.foods.splice(i, 1);
             }
           }
@@ -552,32 +600,49 @@ export function ChubbyFeastGame({
           ctx.restore();
         }
 
-        // Fullness / Belly Burst Meter (Top Left)
+        // Fullness & Hunger Warning Meter (Top Left)
         ctx.save();
         ctx.fillStyle = 'rgba(255,255,255,0.92)';
-        ctx.strokeStyle = s.fullness > 78 ? '#e11d48' : '#f472b6';
+        ctx.strokeStyle = s.fullness > 78 || s.starveMeter > 70 ? '#e11d48' : '#f472b6';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.roundRect(18, 16, 235, 50, 16);
+        ctx.roundRect(18, 16, 248, 68, 16);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = s.fullness > 78 ? '#e11d48' : '#9d174d';
-        ctx.font = '800 12px Prompt, sans-serif';
+        ctx.font = '800 11.5px Prompt, sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText(
-          s.fullness > 78 ? `⚠️ พุงจะแตกแล้ว! (${Math.round(s.fullness)}%)` : `🫃 ความอิ่ม (${Math.round(s.fullness)}%)`,
+          s.fullness > 78 ? `⚠️ พุงจะแตก! (${Math.round(s.fullness)}%)` : `🫃 ความอิ่ม (${Math.round(s.fullness)}%)`,
           30,
-          34
+          32
         );
         ctx.fillStyle = '#fce7f3';
         ctx.beginPath();
-        ctx.roundRect(30, 42, 210, 14, 7);
+        ctx.roundRect(30, 38, 224, 10, 5);
         ctx.fill();
         const barColor = s.fullness > 78 ? '#e11d48' : s.fullness > 50 ? '#f59e0b' : '#ec4899';
         ctx.fillStyle = barColor;
         ctx.beginPath();
-        ctx.roundRect(30, 42, Math.max(4, (210 * s.fullness) / 100), 14, 7);
+        ctx.roundRect(30, 38, Math.max(4, (224 * s.fullness) / 100), 10, 5);
+        ctx.fill();
+
+        // Hunger / Starve Bar (beneath fullness!)
+        ctx.fillStyle = s.starveMeter > 70 ? '#e11d48' : '#b45309';
+        ctx.font = '800 10.5px Prompt, sans-serif';
+        ctx.fillText(
+          s.starveMeter > 70 ? `😵 หิวจะเป็ลมแล้ว! รีบกิน!` : `🍽️ ความหิว (${Math.round(s.starveMeter)}%)`,
+          30,
+          61
+        );
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.roundRect(30, 66, 224, 8, 4);
+        ctx.fill();
+        ctx.fillStyle = s.starveMeter > 70 ? '#ef4444' : '#f59e0b';
+        ctx.beginPath();
+        ctx.roundRect(30, 66, Math.max(4, (224 * s.starveMeter) / 100), 8, 4);
         ctx.fill();
         ctx.restore();
 
@@ -721,12 +786,18 @@ export function ChubbyFeastGame({
                 </div>
               )}
               <h3 className="text-xl font-black text-pink-700">
-                {overReason === 'pop' ? '💥 พุงแตกแล้วจ้า!!' : '⏱️ หมดเวลาบุฟเฟต์!'}
+                {overReason === 'pop'
+                  ? '💥 พุงแตกแล้วจ้า!!'
+                  : overReason === 'starve'
+                    ? '😵 หิวตาลายเป็นลม!!'
+                    : '⏱️ หมดเวลาบุฟเฟต์!'}
               </h3>
               <p className="text-xs text-meekor-ink/65">
                 {overReason === 'pop'
                   ? 'กินเพลินเกินไปจนตัวกลมระเบิด! คราวหน้าอย่าลืมกดเรอนะ 🍵'
-                  : `อิ่มจุกๆ ครบ 45 วินาที! ทำคะแนนได้สุดยอดมาก!`}
+                  : overReason === 'starve'
+                    ? 'ปล่อยอาหารไหลทิ้งนานเกินไปจนน้องหิวเป็นลม! ต้องรีบงับนะ!'
+                    : `อิ่มจุกๆ ครบ 45 วินาที! ทำคะแนนได้สุดยอดมาก!`}
               </p>
               <div className="flex items-center justify-center gap-6 py-1">
                 <div>

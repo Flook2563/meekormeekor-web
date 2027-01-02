@@ -10,12 +10,14 @@ import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
 interface CatchItem {
   emoji: string;
   name: string;
-  rarity: 'COMMON' | 'RARE' | 'SSR';
+  rarity: 'COMMON' | 'RARE' | 'SSR' | 'CURSED';
   points: number;
   difficulty: number; // 1..3
 }
 
 const CATCH_TABLE: CatchItem[] = [
+  { emoji: '💣', name: 'ระเบิดแชทต้องสาป!!', rarity: 'CURSED', points: -30, difficulty: 1.1 },
+  { emoji: '⚡', name: 'ปลากระเบนช็อตไฟ!!', rarity: 'CURSED', points: -25, difficulty: 1.2 },
   { emoji: '🥾', name: 'รองเท้าแตะเก่า', rarity: 'COMMON', points: 10, difficulty: 0.7 },
   { emoji: '🐟', name: 'ปลาทูหน้างอ', rarity: 'COMMON', points: 25, difficulty: 0.9 },
   { emoji: '🦐', name: 'กุ้งแม่น้ำตัวโต', rarity: 'COMMON', points: 32, difficulty: 1.0 },
@@ -47,6 +49,7 @@ export function ChaosFishingGame({
   const bgRef = useRef<HTMLImageElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [score, setScore] = useState(0);
+  const [overReason, setOverReason] = useState<'time' | 'lines'>('time');
   const [isNewBest, setIsNewBest] = useState(false);
 
   const stateRef = useRef({
@@ -54,6 +57,8 @@ export function ChaosFishingGame({
     stage: 'idle' as FishStage,
     holding: false,
     score: 0,
+    linesLeft: 3, // 3 fishing lines (lives!)
+    idleSec: 0, // AFK pressure if player doesn't cast!
     timeLeft: 60,
     waitTimer: 0,
     biteTimer: 0,
@@ -96,6 +101,7 @@ export function ChaosFishingGame({
     const r = Math.random();
     const ssrChance = isFrenzy ? 0.28 : 0.14;
     const rareChance = isFrenzy ? 0.65 : 0.45;
+    const cursedChance = isFrenzy ? 0.72 : 0.6;
     if (r < ssrChance) {
       const ssrs = CATCH_TABLE.filter((c) => c.rarity === 'SSR');
       return ssrs[Math.floor(Math.random() * ssrs.length)];
@@ -103,6 +109,10 @@ export function ChaosFishingGame({
     if (r < rareChance) {
       const rares = CATCH_TABLE.filter((c) => c.rarity === 'RARE');
       return rares[Math.floor(Math.random() * rares.length)];
+    }
+    if (r < cursedChance) {
+      const cursed = CATCH_TABLE.filter((c) => c.rarity === 'CURSED');
+      return cursed[Math.floor(Math.random() * cursed.length)];
     }
     const commons = CATCH_TABLE.filter((c) => c.rarity === 'COMMON');
     return commons[Math.floor(Math.random() * commons.length)];
@@ -114,6 +124,8 @@ export function ChaosFishingGame({
     s.stage = 'idle';
     s.holding = false;
     s.score = 0;
+    s.linesLeft = 3;
+    s.idleSec = 0;
     s.timeLeft = 60;
     s.waitTimer = 0;
     s.biteTimer = 0;
@@ -122,12 +134,13 @@ export function ChaosFishingGame({
     s.currentFish = null;
     s.frenzyTimer = 0;
     s.nextFrenzyAt = 36;
-    s.bannerText = '🎣 แตะจอ / กด Space เพื่อเหวี่ยงเบ็ดตกปลา!';
-    s.bannerTimer = 130;
+    s.bannerText = '🎣 รีบเหวี่ยงเบ็ด! ระวังสายเบ็ดขาด 3 เส้น (🧵) & ระเบิด 💣!';
+    s.bannerTimer = 140;
     s.shake = 0;
     s.particles = [];
     s.popups = [];
     setScore(0);
+    setOverReason('time');
     setIsNewBest(false);
     setPhase('playing');
     onGameStart?.();
@@ -200,11 +213,12 @@ export function ChaosFishingGame({
     let raf = 0;
     let lastTime = performance.now();
 
-    const finishGame = () => {
+    const finishGame = (reason: 'time' | 'lines' = 'time') => {
       const s = stateRef.current;
       if (s.phase === 'over') return;
       s.phase = 'over';
       s.holding = false;
+      setOverReason(reason);
       setPhase('over');
       if (s.score > bestScore && s.score > 0) {
         setIsNewBest(true);
@@ -228,7 +242,28 @@ export function ChaosFishingGame({
         if (s.phase === 'playing') {
           s.timeLeft = Math.max(0, s.timeLeft - dt / 60);
           if (s.timeLeft <= 0) {
-            finishGame();
+            finishGame('time');
+          }
+
+          // Anti-AFK idle check: if player doesn't cast for > 6s, lose score & warn!
+          if (s.stage === 'idle') {
+            s.idleSec += dt / 60;
+            if (s.idleSec >= 6.5) {
+              s.idleSec = 0;
+              s.score = Math.max(0, s.score - 15);
+              setScore(s.score);
+              s.shake = 6;
+              playClick();
+              s.popups.push({
+                x: 400,
+                y: 230,
+                text: '⚠️ รีบเหวี่ยงเบ็ด! ปลาหนี -15 แต้ม',
+                color: '#e11d48',
+                life: 1
+              });
+            }
+          } else {
+            s.idleSec = 0;
           }
 
           if (s.timeLeft <= s.nextFrenzyAt && s.frenzyTimer <= 0) {
@@ -251,7 +286,15 @@ export function ChaosFishingGame({
             s.biteTimer -= dt;
             if (s.biteTimer <= 0) {
               s.stage = 'idle';
-              s.popups.push({ x: 470, y: 280, text: 'ปลาหนีไปแล้ว! 💨', color: '#64748b', life: 1 });
+              s.linesLeft -= 1;
+              s.score = Math.max(0, s.score - 15);
+              setScore(s.score);
+              s.shake = 9;
+              playClick();
+              s.popups.push({ x: 470, y: 280, text: '💨 ปลาหนี! -1 🧵 (-15 แต้ม)', color: '#e11d48', life: 1 });
+              if (s.linesLeft <= 0) {
+                finishGame('lines');
+              }
             }
           } else if (s.stage === 'reeling' && s.currentFish) {
             // Player bar physics (Stardew-style smooth tug-of-war!)
@@ -286,32 +329,55 @@ export function ChaosFishingGame({
 
             if (s.catchProgress >= 100) {
               // Caught!!
-              const mult = s.frenzyTimer > 0 ? 2 : 1;
+              const isCursed = s.currentFish.rarity === 'CURSED';
+              const mult = !isCursed && s.frenzyTimer > 0 ? 2 : 1;
               const gained = s.currentFish.points * mult;
-              s.score += gained;
+              s.score = Math.max(0, s.score + gained);
               setScore(s.score);
               s.lastCatch = s.currentFish;
               s.currentFish = null;
               s.stage = 'caught';
               s.caughtShowTimer = 95;
-              s.shake = s.lastCatch.rarity === 'SSR' ? 10 : 4;
-              if (s.lastCatch.rarity === 'SSR') playVictory();
-              else playLike();
-              spawnParticles(470, 260, s.lastCatch.rarity === 'SSR' ? '#facc15' : '#f472b6', 22);
-              s.popups.push({
-                x: 470,
-                y: 230,
-                text: `+${gained} ${s.lastCatch.emoji}`,
-                color: s.lastCatch.rarity === 'SSR' ? '#d97706' : '#db2777',
-                life: 1
-              });
+              s.shake = isCursed || s.lastCatch.rarity === 'SSR' ? 12 : 4;
+              if (isCursed) {
+                s.linesLeft -= 1;
+                playClick();
+                spawnParticles(470, 260, '#ef4444', 24);
+                s.popups.push({
+                  x: 470,
+                  y: 230,
+                  text: `💥 โดนของต้องสาป! ${gained} (-1 🧵)`,
+                  color: '#e11d48',
+                  life: 1
+                });
+                if (s.linesLeft <= 0) {
+                  finishGame('lines');
+                }
+              } else {
+                if (s.lastCatch.rarity === 'SSR') playVictory();
+                else playLike();
+                spawnParticles(470, 260, s.lastCatch.rarity === 'SSR' ? '#facc15' : '#f472b6', 22);
+                s.popups.push({
+                  x: 470,
+                  y: 230,
+                  text: `+${gained} ${s.lastCatch.emoji}`,
+                  color: s.lastCatch.rarity === 'SSR' ? '#d97706' : '#db2777',
+                  life: 1
+                });
+              }
             } else if (s.catchProgress <= 0) {
               // Line snapped!
               s.currentFish = null;
               s.stage = 'idle';
-              s.shake = 8;
+              s.linesLeft -= 1;
+              s.score = Math.max(0, s.score - 15);
+              setScore(s.score);
+              s.shake = 10;
               playClick();
-              s.popups.push({ x: 470, y: 270, text: 'สายเบ็ดขาด! 💦', color: '#e11d48', life: 1 });
+              s.popups.push({ x: 470, y: 270, text: '💦 สายเบ็ดขาด! -1 🧵 (-15)', color: '#e11d48', life: 1 });
+              if (s.linesLeft <= 0) {
+                finishGame('lines');
+              }
             }
           } else if (s.stage === 'caught') {
             s.caughtShowTimer -= dt;
@@ -615,18 +681,18 @@ export function ChaosFishingGame({
         ctx.fillText(`⏱️ เหลือ ${Math.ceil(s.timeLeft)} วิ`, W - 32, 56);
         ctx.restore();
 
-        // Hint Pill (Top Left)
+        // Hint & Fishing Lines Pill (Top Left)
         ctx.save();
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2;
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeStyle = s.linesLeft <= 1 ? '#e11d48' : '#38bdf8';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(18, 16, 260, 38, 18);
+        ctx.roundRect(18, 16, 275, 58, 18);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#0369a1';
-        ctx.font = '800 13px Prompt, sans-serif';
-        ctx.textAlign = 'center';
+        ctx.font = '800 12.5px Prompt, sans-serif';
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         const hint =
           s.stage === 'idle' || s.stage === 'caught'
@@ -635,8 +701,15 @@ export function ChaosFishingGame({
               ? '⏳ รอปลากินเบ็ดสักครู่...'
               : s.stage === 'bite'
                 ? '⚡ กดตวัดเบ็ดด่วน!!'
-                : '💪 กดค้าง/ปล่อย เลี้ยงปลาให้อยู่แถบเขียว!';
-        ctx.fillText(hint, 148, 35);
+                : '💪 กดค้าง/ปล่อย เลี้ยงปลาในแถบเขียว!';
+        ctx.fillText(hint, 30, 34);
+        ctx.fillStyle = s.linesLeft <= 1 ? '#e11d48' : '#64748b';
+        ctx.font = '800 12px Prompt, sans-serif';
+        ctx.fillText(
+          `สายเบ็ด: ${'🧵'.repeat(Math.max(0, s.linesLeft))}${'✖️'.repeat(Math.max(0, 3 - s.linesLeft))}`,
+          30,
+          57
+        );
         ctx.restore();
 
         if (s.bannerTimer > 0 && s.bannerText) {
@@ -712,7 +785,9 @@ export function ChaosFishingGame({
                   <Sparkles className="h-3.5 w-3.5 text-amber-500" /> สถิติใหม่! New Best!
                 </div>
               )}
-              <h3 className="text-xl font-black text-pink-700">หมดเวลาตกปลา! 🎣</h3>
+              <h3 className="text-xl font-black text-pink-700">
+                {overReason === 'lines' ? '💦 สายเบ็ดขาดหมดแล้ว!' : 'หมดเวลาตกปลา! 🎣'}
+              </h3>
               <div className="flex items-center justify-center gap-6 py-1">
                 <div>
                   <p className="text-[11px] font-bold text-meekor-ink/60">คะแนนรอบนี้</p>

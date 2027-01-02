@@ -16,11 +16,12 @@ interface Target {
   r: number;
   emoji: string;
   label: string;
-  kind: 'spam' | 'boss' | 'friendly';
+  kind: 'spam' | 'boss' | 'friendly' | 'bomb';
   hp: number;
   maxHp: number;
   points: number;
   life: number;
+  maxLife: number;
   hitFlash: number;
 }
 
@@ -157,16 +158,26 @@ export function SlapSpamGame({
         const dist = Math.hypot(cx - t.x, cy - t.y);
         if (dist <= t.r + (isGolden ? 44 : 16)) {
           hitAny = true;
-          if (t.kind === 'friendly') {
-            // Slapped a nice viewer! (Golden slap protects against accidental friendly hit)
-            if (isGolden) continue;
+          if (t.kind === 'friendly' || t.kind === 'bomb') {
+            // Slapped a nice viewer or a Bomb trap! (Golden slap protects against accidental friendly hit)
+            if (isGolden && t.kind === 'friendly') continue;
             s.targets.splice(i, 1);
             s.hearts -= 1;
             s.combo = 0;
-            s.shake = 14;
+            if (t.kind === 'bomb') {
+              s.score = Math.max(0, s.score - 25);
+              setScore(s.score);
+            }
+            s.shake = 16;
             s.mascotBadTimer = 45;
             playClick();
-            s.popups.push({ x: t.x, y: t.y - 16, text: '💔 ตบผิดคน! -1 ❤️', color: '#e11d48', life: 1 });
+            s.popups.push({
+              x: t.x,
+              y: t.y - 16,
+              text: t.kind === 'bomb' ? '💣 ตบโดนระเบิด! -25 (-1 ❤️)' : '💔 ตบผิดคน! -1 ❤️',
+              color: '#e11d48',
+              life: 1
+            });
             if (s.hearts <= 0) {
               finishGame();
               return;
@@ -271,7 +282,7 @@ export function SlapSpamGame({
             const angle = Math.random() * Math.PI * 2;
             const spd = (s.raidTimer > 0 ? 2.8 : 1.7) + Math.random() * 1.4;
 
-            if (roll > 0.88) {
+            if (roll > 0.89) {
               s.targets.push({
                 id: s.nextId++,
                 x,
@@ -286,9 +297,28 @@ export function SlapSpamGame({
                 maxHp: 3,
                 points: 55,
                 life: 320,
+                maxLife: 320,
                 hitFlash: 0
               });
-            } else if (roll > 0.72 && s.raidTimer <= 0) {
+            } else if (roll > 0.78 && s.raidTimer <= 0) {
+              s.targets.push({
+                id: s.nextId++,
+                x,
+                y,
+                vx: Math.cos(angle) * 1.4,
+                vy: Math.sin(angle) * 1.4,
+                r: 28,
+                emoji: '💣',
+                label: 'ห้ามตบ!',
+                kind: 'bomb',
+                hp: 1,
+                maxHp: 1,
+                points: 0,
+                life: 190,
+                maxLife: 190,
+                hitFlash: 0
+              });
+            } else if (roll > 0.67 && s.raidTimer <= 0) {
               s.targets.push({
                 id: s.nextId++,
                 x,
@@ -303,6 +333,7 @@ export function SlapSpamGame({
                 maxHp: 1,
                 points: 0,
                 life: 210,
+                maxLife: 210,
                 hitFlash: 0
               });
             } else {
@@ -320,7 +351,8 @@ export function SlapSpamGame({
                 hp: 1,
                 maxHp: 1,
                 points: base.points,
-                life: 240,
+                life: 230,
+                maxLife: 230,
                 hitFlash: 0
               });
             }
@@ -338,7 +370,32 @@ export function SlapSpamGame({
 
             if (t.x < 50 || t.x > W - 50) t.vx *= -1;
             if (t.y < 85 || t.y > 325) t.vy *= -1;
-            if (t.life <= 0) s.targets.splice(i, 1);
+            if (t.life <= 0) {
+              // Escaping spam/boss damages channel & subtracts score! (Anti-AFK!)
+              if (t.kind === 'spam' || t.kind === 'boss') {
+                s.hearts -= 1;
+                s.combo = 0;
+                s.score = Math.max(0, s.score - 15);
+                setScore(s.score);
+                s.shake = 12;
+                s.mascotBadTimer = 35;
+                playClick();
+                s.popups.push({
+                  x: t.x,
+                  y: t.y - 12,
+                  text: '💥 ปล่อยบอทหลุด! -1 ❤️ (-15)',
+                  color: '#e11d48',
+                  life: 1
+                });
+                s.targets.splice(i, 1);
+                if (s.hearts <= 0) {
+                  finishGame();
+                  break;
+                }
+              } else {
+                s.targets.splice(i, 1);
+              }
+            }
           }
         }
 
@@ -375,20 +432,34 @@ export function SlapSpamGame({
           ctx.fillStyle =
             t.kind === 'friendly'
               ? 'rgba(255, 241, 242, 0.95)'
-              : t.kind === 'boss'
-                ? 'rgba(254, 243, 199, 0.96)'
-                : 'rgba(255, 255, 255, 0.94)';
+              : t.kind === 'bomb'
+                ? 'rgba(254, 226, 226, 0.96)'
+                : t.kind === 'boss'
+                  ? 'rgba(254, 243, 199, 0.96)'
+                  : 'rgba(255, 255, 255, 0.94)';
           ctx.strokeStyle =
             t.kind === 'friendly'
               ? '#fb7185'
-              : t.kind === 'boss'
-                ? '#d97706'
-                : '#7c3aed';
+              : t.kind === 'bomb'
+                ? '#dc2626'
+                : t.kind === 'boss'
+                  ? '#d97706'
+                  : '#7c3aed';
           ctx.lineWidth = t.kind === 'boss' ? 3.5 : 2.5;
           ctx.beginPath();
           ctx.arc(0, 0, t.r, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
+
+          // Countdown danger ring on spam & boss so players see when it's about to escape!
+          if (t.kind === 'spam' || t.kind === 'boss') {
+            const ratio = Math.max(0, t.life / t.maxLife);
+            ctx.strokeStyle = ratio < 0.35 ? '#ef4444' : '#a855f7';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, t.r + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+            ctx.stroke();
+          }
 
           ctx.font = `${t.kind === 'boss' ? 34 : 28}px sans-serif`;
           ctx.textAlign = 'center';

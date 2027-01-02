@@ -27,12 +27,14 @@ export function SneakyNapGame({
   const bgRef = useRef<HTMLImageElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
   const [score, setScore] = useState(0);
+  const [overReason, setOverReason] = useState<'caught' | 'exhausted'>('caught');
   const [isNewBest, setIsNewBest] = useState(false);
 
   const stateRef = useRef({
     phase: 'ready' as 'ready' | 'playing' | 'over',
     holding: false,
     score: 0,
+    energy: 100, // Drains while awake -> forces sneaky naps!
     streakSec: 0,
     bossState: 'away' as BossState,
     bossTimer: 130,
@@ -70,6 +72,7 @@ export function SneakyNapGame({
     s.phase = 'playing';
     s.holding = false;
     s.score = 0;
+    s.energy = 100;
     s.streakSec = 0;
     s.bossState = 'away';
     s.bossTimer = 110 + Math.random() * 70;
@@ -80,11 +83,12 @@ export function SneakyNapGame({
     s.shake = 0;
     s.squashX = 1;
     s.squashY = 1;
-    s.bannerText = '💤 กดค้างเพื่อแอบงีบ/กินขนม • ปล่อยมือทันทีตอน Mod จะหันมา!';
+    s.bannerText = '💤 กดค้างแอบงีบเติมพลังก่อนง่วงน็อก • ปล่อยมือทันทีตอน Mod จะหันมา!';
     s.bannerTimer = 140;
     s.roundCount = 0;
     s.particles = [];
     setScore(0);
+    setOverReason('caught');
     setIsNewBest(false);
     setPhase('playing');
     onGameStart?.();
@@ -132,17 +136,18 @@ export function SneakyNapGame({
     let raf = 0;
     let lastTime = performance.now();
 
-    const triggerCaught = () => {
+    const triggerCaught = (reason: 'caught' | 'exhausted' = 'caught') => {
       const s = stateRef.current;
       if (s.phase === 'over') return;
       s.phase = 'over';
       s.holding = false;
-      s.hammerHit = true;
+      s.hammerHit = reason === 'caught';
       s.hammerY = 230;
-      s.squashX = 1.75;
-      s.squashY = 0.38;
+      s.squashX = reason === 'caught' ? 1.75 : 1.15;
+      s.squashY = reason === 'caught' ? 0.38 : 0.85;
       s.shake = 18;
       s.caughtFlash = 1;
+      setOverReason(reason);
       setPhase('over');
       spawnParticles(280, 290, '#f43f5e', 24);
       const finalScore = Math.floor(s.score);
@@ -212,12 +217,13 @@ export function SneakyNapGame({
 
           // Check caught!
           if (s.bossState === 'looking' && s.holding) {
-            triggerCaught();
+            triggerCaught('caught');
           }
 
-          // Score accumulation when holding safely
+          // Score & Energy management (Energy drains when awake -> forces risking a nap!)
           if (s.holding && s.bossState !== 'looking') {
             s.streakSec += dt / 60;
+            s.energy = Math.min(100, s.energy + 0.48 * dt);
             const mult = s.bossState === 'bathroom' ? 2 : 1 + Math.min(1.5, Math.floor(s.streakSec / 3) * 0.25);
             s.score += 0.42 * mult * dt;
             setScore(Math.floor(s.score));
@@ -226,6 +232,11 @@ export function SneakyNapGame({
             }
           } else {
             s.streakSec = Math.max(0, s.streakSec - 0.04 * dt);
+            const drainRate = s.bossState === 'looking' ? 0.08 : 0.18 + Math.min(0.12, s.score * 0.0004);
+            s.energy = Math.max(0, s.energy - drainRate * dt);
+            if (s.energy <= 0) {
+              triggerCaught('exhausted');
+            }
           }
         }
 
@@ -478,6 +489,33 @@ export function SneakyNapGame({
         ctx.fillText(statusLabel, 130, 36);
         ctx.restore();
 
+        // Energy / Sleepiness Gauge right below Status Pill (Top Left)
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeStyle = s.energy < 28 ? '#e11d48' : '#a855f7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(18, 62, 225, 34, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = s.energy < 28 ? '#e11d48' : '#6b21a8';
+        ctx.font = '800 10.5px Prompt, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(
+          s.energy < 28 ? `😵 ง่วงจะน็อกแล้ว! (${Math.round(s.energy)}%)` : `⚡ พลังงาน (${Math.round(s.energy)}%)`,
+          28,
+          75
+        );
+        ctx.fillStyle = '#f3e8ff';
+        ctx.beginPath();
+        ctx.roundRect(28, 82, 205, 8, 4);
+        ctx.fill();
+        ctx.fillStyle = s.energy < 28 ? '#ef4444' : s.energy < 55 ? '#f59e0b' : '#22c55e';
+        ctx.beginPath();
+        ctx.roundRect(28, 82, Math.max(4, (205 * s.energy) / 100), 8, 4);
+        ctx.fill();
+        ctx.restore();
+
         // Score Pill (Top Right)
         ctx.save();
         ctx.fillStyle = 'rgba(255,255,255,0.92)';
@@ -571,8 +609,14 @@ export function SneakyNapGame({
                   <Sparkles className="h-3.5 w-3.5 text-amber-500" /> สถิติใหม่! New Best!
                 </div>
               )}
-              <h3 className="text-xl font-black text-rose-600">โดน Mod จับได้! 🔨</h3>
-              <p className="text-xs text-meekor-ink/65">โดนค้อนแบนทุบหัวแบนเป็นแพนเค้กเลย!</p>
+              <h3 className="text-xl font-black text-rose-600">
+                {overReason === 'exhausted' ? '😵 ง่วงน็อกหลับคาโต๊ะ!' : 'โดน Mod จับได้! 🔨'}
+              </h3>
+              <p className="text-xs text-meekor-ink/65">
+                {overReason === 'exhausted'
+                  ? 'ฝืนไม่ยอมแอบงีบนานเกินไปจนพลังงานหมดเกลี้ยง!'
+                  : 'โดนค้อนแบนทุบหัวแบนเป็นแพนเค้กเลย!'}
+              </p>
               <div className="flex items-center justify-center gap-6 py-1">
                 <div>
                   <p className="text-[11px] font-bold text-meekor-ink/60">คะแนนรอบนี้</p>

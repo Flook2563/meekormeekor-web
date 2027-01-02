@@ -224,7 +224,7 @@ export interface VoiceTapeItem {
   createdAt: string;
 }
 
-export type MiniGameId = 'flappy' | 'runner';
+export type MiniGameId = 'flappy' | 'runner' | 'feast' | 'sneaky' | 'fishing' | 'slap';
 
 export type MascotCharacterId = 'bear' | 'duck';
 
@@ -243,6 +243,10 @@ export interface MiniGameHallEntry {
   totalScore: number;
   flappyBest: number;
   runnerBest: number;
+  feastBest: number;
+  sneakyBest: number;
+  fishingBest: number;
+  slapBest: number;
   mascot: MascotCharacterId;
 }
 

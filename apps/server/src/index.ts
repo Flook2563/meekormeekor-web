@@ -1453,9 +1453,12 @@ app.delete('/api/admin/voice', { preHandler: requireSuperAdmin }, async () => {
 });
 
 // ---- Mini-Games Arcade & Leaderboard (with Server-Side Run Validation) ----
+const VALID_MINI_GAMES = new Set(['flappy', 'runner', 'feast', 'sneaky', 'fishing', 'slap']);
+type ValidMiniGameId = 'flappy' | 'runner' | 'feast' | 'sneaky' | 'fishing' | 'slap';
+
 const activeGameRuns = new Map<
   string,
-  { guestId: string; gameId: 'flappy' | 'runner'; startedAt: number }
+  { guestId: string; gameId: ValidMiniGameId; startedAt: number }
 >();
 
 // Cleanup stale game run tokens older than 30 minutes
@@ -1478,7 +1481,7 @@ app.post('/api/games/:gameId/start', async (req, reply) => {
     return reply.code(403).send({ error: 'หมวดหมู่เกมปิดชั่วคราว' });
   }
   const { gameId } = req.params as { gameId: string };
-  if (gameId !== 'flappy' && gameId !== 'runner') {
+  if (!VALID_MINI_GAMES.has(gameId)) {
     return reply.code(400).send({ error: 'ไม่พบเกมนี้ในระบบ' });
   }
   const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
@@ -1487,7 +1490,11 @@ app.post('/api/games/:gameId/start', async (req, reply) => {
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
 
   const runId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  activeGameRuns.set(runId, { guestId: guest.id, gameId, startedAt: Date.now() });
+  activeGameRuns.set(runId, {
+    guestId: guest.id,
+    gameId: gameId as ValidMiniGameId,
+    startedAt: Date.now()
+  });
   return { ok: true, runId };
 });
 
@@ -1497,15 +1504,16 @@ app.post('/api/games/:gameId/score', async (req, reply) => {
     return reply.code(403).send({ error: 'หมวดหมู่เกมปิดชั่วคราว' });
   }
   const { gameId } = req.params as { gameId: string };
-  if (gameId !== 'flappy' && gameId !== 'runner') {
+  if (!VALID_MINI_GAMES.has(gameId)) {
     return reply.code(400).send({ error: 'ไม่พบเกมนี้ในระบบ' });
   }
+  const validGameId = gameId as ValidMiniGameId;
   const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
   const guest = store.getGuestByToken(token);
   if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนบันทึกคะแนน' });
   if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
 
-  const rl = await rateLimiter.checkRateLimit(`game:${gameId}:${guest.id}`, 2000);
+  const rl = await rateLimiter.checkRateLimit(`game:${validGameId}:${guest.id}`, 2000);
   if (!rl.allowed) {
     return reply.code(429).send({ error: 'ส่งคะแนนเร็วเกินไป รอสักครู่' });
   }
@@ -1516,26 +1524,31 @@ app.post('/api/games/:gameId/score', async (req, reply) => {
 
   // Anti-cheat: require valid server-issued runId and verify realistic score/sec ceiling
   const runInfo = body?.runId ? activeGameRuns.get(body.runId) : undefined;
-  if (!runInfo || runInfo.guestId !== guest.id || runInfo.gameId !== gameId) {
+  if (!runInfo || runInfo.guestId !== guest.id || runInfo.gameId !== validGameId) {
     return reply.code(400).send({ error: 'ไม่พบเซสชันการเล่นที่ถูกต้อง กรุณาเริ่มรอบใหม่' });
   }
   activeGameRuns.delete(body.runId!);
 
   const elapsedSec = Math.max(1, (Date.now() - runInfo.startedAt) / 1000);
-  const maxRealisticScore =
-    gameId === 'flappy'
-      ? Math.ceil(elapsedSec * 4.5 + 10)
-      : Math.ceil(elapsedSec * 42 + 45);
+  const maxPerSec: Record<ValidMiniGameId, { rate: number; base: number; cap: number }> = {
+    flappy: { rate: 4.5, base: 10, cap: 2000 },
+    runner: { rate: 42, base: 45, cap: 15000 },
+    feast: { rate: 55, base: 60, cap: 12000 },
+    sneaky: { rate: 48, base: 50, cap: 12000 },
+    fishing: { rate: 38, base: 180, cap: 10000 },
+    slap: { rate: 55, base: 80, cap: 12000 }
+  };
+  const limits = maxPerSec[validGameId];
+  const maxRealisticScore = Math.ceil(elapsedSec * limits.rate + limits.base);
 
   if (rawScore > maxRealisticScore) {
     return reply.code(400).send({ error: 'คะแนนผิดปกติเกินเวลาที่เล่นจริง ระบบไม่บันทึกคะแนนนี้' });
   }
 
-  const hardCap = gameId === 'flappy' ? 2000 : 15000;
-  const score = Math.min(hardCap, rawScore);
+  const score = Math.min(limits.cap, rawScore);
 
   const result = store.submitMiniGameScore({
-    gameId,
+    gameId: validGameId,
     guestId: guest.id,
     displayName: guest.displayName,
     score,

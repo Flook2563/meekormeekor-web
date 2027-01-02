@@ -12,7 +12,7 @@ import {
   Medal,
   ArrowRight
 } from 'lucide-react';
-import type { MiniGamesLeaderboardResponse } from '@meekor/shared';
+import type { MiniGameId, MiniGamesLeaderboardResponse } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { GAMES_CATALOG } from '@/components/games/gamesCatalog';
 import { useApp } from '@/context/AppContext';
@@ -21,16 +21,16 @@ import { BRAND } from '@/lib/brand';
 import { playClick } from '@/lib/sfx';
 
 const EMPTY_BOARD: MiniGamesLeaderboardResponse = {
-  leaderboards: { flappy: [], runner: [] },
+  leaderboards: { flappy: [], runner: [], feast: [], sneaky: [], fishing: [], slap: [] },
   hallOfFame: [],
-  myBest: { flappy: 0, runner: 0 }
+  myBest: { flappy: 0, runner: 0, feast: 0, sneaky: 0, fishing: 0, slap: 0 }
 };
 
 export default function GamesHubPage() {
   const { guest, settings, socket } = useApp();
   const guestToken = guest?.sessionToken;
 
-  const [boardTab, setBoardTab] = useState<'hall' | 'flappy' | 'runner'>('hall');
+  const [boardTab, setBoardTab] = useState<'hall' | MiniGameId>('hall');
   const [data, setData] = useState<MiniGamesLeaderboardResponse>(EMPTY_BOARD);
 
   const loadLeaderboard = useCallback(async () => {
@@ -138,13 +138,21 @@ export default function GamesHubPage() {
                     className="group glass-card overflow-hidden rounded-3xl border border-pink-200/80 transition hover:-translate-y-1 hover:border-pink-400 hover:shadow-neon-pink flex flex-col"
                   >
                     {/* Preview Banner */}
-                    <div className="relative h-36 w-full overflow-hidden bg-pink-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={game.previewImg}
-                        alt={game.title}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
+                    <div
+                      className={`relative h-36 w-full overflow-hidden bg-gradient-to-br ${game.previewGradient}`}
+                    >
+                      {game.previewImg ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={game.previewImg}
+                          alt={game.title}
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-6xl drop-shadow-sm transition duration-300 group-hover:scale-110">
+                          {game.emoji}
+                        </div>
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-pink-950/60 via-transparent to-transparent" />
                       <span
                         className={`absolute left-3 top-3 rounded-full bg-gradient-to-r ${game.accent} px-3 py-0.5 text-[11px] font-black text-white shadow`}
@@ -215,11 +223,11 @@ export default function GamesHubPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-pink-50 p-1 text-xs font-bold">
+            <div className="flex flex-wrap gap-1 rounded-2xl bg-pink-50 p-1 text-[11px] font-bold">
               <button
                 type="button"
                 onClick={() => setBoardTab('hall')}
-                className={`inline-flex items-center justify-center gap-1 rounded-xl py-1.5 transition ${
+                className={`inline-flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 transition ${
                   boardTab === 'hall'
                     ? 'bg-gradient-to-r from-amber-400 to-rose-500 text-white shadow-sm'
                     : 'text-amber-800 hover:bg-amber-100/70'
@@ -227,28 +235,20 @@ export default function GamesHubPage() {
               >
                 <Crown className="h-3 w-3" /> รวม
               </button>
-              <button
-                type="button"
-                onClick={() => setBoardTab('flappy')}
-                className={`rounded-xl py-1.5 transition ${
-                  boardTab === 'flappy'
-                    ? 'bg-pink-600 text-white shadow-sm'
-                    : 'text-pink-700 hover:bg-pink-100'
-                }`}
-              >
-                Flappy
-              </button>
-              <button
-                type="button"
-                onClick={() => setBoardTab('runner')}
-                className={`rounded-xl py-1.5 transition ${
-                  boardTab === 'runner'
-                    ? 'bg-pink-600 text-white shadow-sm'
-                    : 'text-pink-700 hover:bg-pink-100'
-                }`}
-              >
-                Runner
-              </button>
+              {GAMES_CATALOG.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setBoardTab(g.id)}
+                  className={`rounded-xl px-2.5 py-1.5 transition ${
+                    boardTab === g.id
+                      ? 'bg-pink-600 text-white shadow-sm'
+                      : 'text-pink-700 hover:bg-pink-100'
+                  }`}
+                >
+                  {g.shortTitle}
+                </button>
+              ))}
             </div>
 
             {boardTab === 'hall' ? (

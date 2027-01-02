@@ -1,0 +1,700 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import type { MascotCharacterId } from '@meekor/shared';
+import { playClick, playLike, playReveal, playTick, playVictory } from '@/lib/sfx';
+import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
+
+interface CatchItem {
+  emoji: string;
+  name: string;
+  rarity: 'COMMON' | 'RARE' | 'SSR';
+  points: number;
+  difficulty: number; // 1..3
+}
+
+const CATCH_TABLE: CatchItem[] = [
+  { emoji: '🥾', name: 'รองเท้าแตะเก่า', rarity: 'COMMON', points: 10, difficulty: 0.7 },
+  { emoji: '🐟', name: 'ปลาทูหน้างอ', rarity: 'COMMON', points: 25, difficulty: 0.9 },
+  { emoji: '🦐', name: 'กุ้งแม่น้ำตัวโต', rarity: 'COMMON', points: 32, difficulty: 1.0 },
+  { emoji: '🧋', name: 'ชานมตกน้ำ (ยังกินได้!)', rarity: 'RARE', points: 48, difficulty: 1.3 },
+  { emoji: '🐙', name: 'น้องหมึกยักษ์', rarity: 'RARE', points: 58, difficulty: 1.45 },
+  { emoji: '💎', name: 'หีบสมบัติแชท', rarity: 'RARE', points: 75, difficulty: 1.6 },
+  { emoji: '👑', name: 'ปลาทองคำจักรพรรดิ', rarity: 'SSR', points: 130, difficulty: 2.0 },
+  { emoji: '🐻', name: 'หมีแอบบิดสตรีม!!', rarity: 'SSR', points: 150, difficulty: 2.1 },
+  { emoji: '🐥', name: 'เป็ดทองคำในตำนาน!!', rarity: 'SSR', points: 150, difficulty: 2.1 }
+];
+
+type FishStage = 'idle' | 'waiting' | 'bite' | 'reeling' | 'caught';
+
+const W = 800;
+const H = 450;
+
+export function ChaosFishingGame({
+  mascot,
+  bestScore,
+  onGameStart,
+  onGameOver
+}: {
+  mascot: MascotCharacterId;
+  bestScore: number;
+  onGameStart?: () => void;
+  onGameOver: (score: number) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
+  const [score, setScore] = useState(0);
+  const [isNewBest, setIsNewBest] = useState(false);
+
+  const stateRef = useRef({
+    phase: 'ready' as 'ready' | 'playing' | 'over',
+    stage: 'idle' as FishStage,
+    holding: false,
+    score: 0,
+    timeLeft: 60,
+    waitTimer: 0,
+    biteTimer: 0,
+    caughtShowTimer: 0,
+    lastCatch: null as CatchItem | null,
+    currentFish: null as CatchItem | null,
+    // Tug-of-war reel state
+    barPos: 0.5, // 0..1 player sweet-spot bar center
+    barVel: 0,
+    fishPos: 0.5, // 0..1 fish target position
+    fishTarget: 0.5,
+    fishMoveTimer: 30,
+    catchProgress: 35, // 0..100
+    frenzyTimer: 0,
+    nextFrenzyAt: 36,
+    bannerText: '',
+    bannerTimer: 0,
+    shake: 0,
+    particles: [] as Array<{ x: number; y: number; vx: number; vy: number; life: number; color: string; size: number }>,
+    popups: [] as Array<{ x: number; y: number; text: string; color: string; life: number }>
+  });
+
+  const spawnParticles = (x: number, y: number, color: string, count = 12) => {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 1.5 + Math.random() * 4;
+      stateRef.current.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 1.5,
+        life: 1,
+        color,
+        size: 3 + Math.random() * 4
+      });
+    }
+  };
+
+  const pickCatch = (isFrenzy: boolean): CatchItem => {
+    const r = Math.random();
+    const ssrChance = isFrenzy ? 0.28 : 0.14;
+    const rareChance = isFrenzy ? 0.65 : 0.45;
+    if (r < ssrChance) {
+      const ssrs = CATCH_TABLE.filter((c) => c.rarity === 'SSR');
+      return ssrs[Math.floor(Math.random() * ssrs.length)];
+    }
+    if (r < rareChance) {
+      const rares = CATCH_TABLE.filter((c) => c.rarity === 'RARE');
+      return rares[Math.floor(Math.random() * rares.length)];
+    }
+    const commons = CATCH_TABLE.filter((c) => c.rarity === 'COMMON');
+    return commons[Math.floor(Math.random() * commons.length)];
+  };
+
+  const resetAndStart = useCallback(() => {
+    const s = stateRef.current;
+    s.phase = 'playing';
+    s.stage = 'idle';
+    s.holding = false;
+    s.score = 0;
+    s.timeLeft = 60;
+    s.waitTimer = 0;
+    s.biteTimer = 0;
+    s.caughtShowTimer = 0;
+    s.lastCatch = null;
+    s.currentFish = null;
+    s.frenzyTimer = 0;
+    s.nextFrenzyAt = 36;
+    s.bannerText = '🎣 แตะจอ / กด Space เพื่อเหวี่ยงเบ็ดตกปลา!';
+    s.bannerTimer = 130;
+    s.shake = 0;
+    s.particles = [];
+    s.popups = [];
+    setScore(0);
+    setIsNewBest(false);
+    setPhase('playing');
+    onGameStart?.();
+    playClick();
+  }, [onGameStart]);
+
+  const handleActionDown = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase !== 'playing') {
+      resetAndStart();
+      return;
+    }
+    s.holding = true;
+
+    if (s.stage === 'idle' || s.stage === 'caught') {
+      // Cast the fishing line!
+      s.stage = 'waiting';
+      s.waitTimer = (s.frenzyTimer > 0 ? 35 : 65) + Math.random() * 75;
+      playClick();
+      spawnParticles(470, 315, '#bae6fd', 10);
+    } else if (s.stage === 'bite') {
+      // Hooked the fish! Start Tug-of-War!
+      s.stage = 'reeling';
+      s.currentFish = pickCatch(s.frenzyTimer > 0);
+      s.barPos = 0.45;
+      s.barVel = 0;
+      s.fishPos = 0.5;
+      s.fishTarget = 0.5;
+      s.catchProgress = 34;
+      playReveal();
+      spawnParticles(470, 315, '#fde047', 14);
+    }
+  }, [resetAndStart]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        if (!e.repeat) handleActionDown();
+        else stateRef.current.holding = true;
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        stateRef.current.holding = false;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [handleActionDown]);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastTime = performance.now();
+
+    const finishGame = () => {
+      const s = stateRef.current;
+      if (s.phase === 'over') return;
+      s.phase = 'over';
+      s.holding = false;
+      setPhase('over');
+      if (s.score > bestScore && s.score > 0) {
+        setIsNewBest(true);
+        playVictory();
+      }
+      onGameOver(s.score);
+    };
+
+    const loop = (now: number) => {
+      const dt = Math.min(2, (now - lastTime) / 16.666);
+      lastTime = now;
+
+      const s = stateRef.current;
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+
+      if (ctx) {
+        s.shake = Math.max(0, s.shake - 0.85 * dt);
+        s.bannerTimer = Math.max(0, s.bannerTimer - dt);
+        s.frenzyTimer = Math.max(0, s.frenzyTimer - dt);
+
+        if (s.phase === 'playing') {
+          s.timeLeft = Math.max(0, s.timeLeft - dt / 60);
+          if (s.timeLeft <= 0) {
+            finishGame();
+          }
+
+          if (s.timeLeft <= s.nextFrenzyAt && s.frenzyTimer <= 0) {
+            s.frenzyTimer = 480; // 8s frenzy!
+            s.bannerText = '🌊 น้ำขึ้นปลาชุก! โอกาสตก SSR พุ่ง + คะแนน x2!';
+            s.bannerTimer = 150;
+            s.nextFrenzyAt -= 26;
+            playReveal();
+          }
+
+          if (s.stage === 'waiting') {
+            s.waitTimer -= dt;
+            if (s.waitTimer <= 0) {
+              s.stage = 'bite';
+              s.biteTimer = 68; // ~1.1s reaction window
+              playTick(true);
+              spawnParticles(470, 315, '#ffffff', 12);
+            }
+          } else if (s.stage === 'bite') {
+            s.biteTimer -= dt;
+            if (s.biteTimer <= 0) {
+              s.stage = 'idle';
+              s.popups.push({ x: 470, y: 280, text: 'ปลาหนีไปแล้ว! 💨', color: '#64748b', life: 1 });
+            }
+          } else if (s.stage === 'reeling' && s.currentFish) {
+            // Player bar physics (Stardew-style smooth tug-of-war!)
+            s.barVel += (s.holding ? 0.0024 : -0.0021) * dt;
+            s.barVel *= Math.pow(0.92, dt);
+            s.barPos += s.barVel * dt;
+            if (s.barPos < 0.14) {
+              s.barPos = 0.14;
+              s.barVel = Math.max(0, s.barVel * -0.3);
+            }
+            if (s.barPos > 0.86) {
+              s.barPos = 0.86;
+              s.barVel = Math.min(0, s.barVel * -0.3);
+            }
+
+            // Fish AI movement
+            s.fishMoveTimer -= dt;
+            if (s.fishMoveTimer <= 0) {
+              s.fishTarget = 0.12 + Math.random() * 0.76;
+              s.fishMoveTimer = Math.max(18, 48 - s.currentFish.difficulty * 12) + Math.random() * 25;
+            }
+            s.fishPos += (s.fishTarget - s.fishPos) * (0.025 + s.currentFish.difficulty * 0.018) * dt;
+
+            // Check if fish is inside player's sweet-spot bar (+/- 0.15)
+            const inZone = Math.abs(s.fishPos - s.barPos) <= 0.16;
+            if (inZone) {
+              s.catchProgress = Math.min(100, s.catchProgress + 0.82 * dt);
+              if (Math.random() < 0.18) spawnParticles(470, 315, '#fde047', 1);
+            } else {
+              s.catchProgress = Math.max(0, s.catchProgress - 0.52 * dt);
+            }
+
+            if (s.catchProgress >= 100) {
+              // Caught!!
+              const mult = s.frenzyTimer > 0 ? 2 : 1;
+              const gained = s.currentFish.points * mult;
+              s.score += gained;
+              setScore(s.score);
+              s.lastCatch = s.currentFish;
+              s.currentFish = null;
+              s.stage = 'caught';
+              s.caughtShowTimer = 95;
+              s.shake = s.lastCatch.rarity === 'SSR' ? 10 : 4;
+              if (s.lastCatch.rarity === 'SSR') playVictory();
+              else playLike();
+              spawnParticles(470, 260, s.lastCatch.rarity === 'SSR' ? '#facc15' : '#f472b6', 22);
+              s.popups.push({
+                x: 470,
+                y: 230,
+                text: `+${gained} ${s.lastCatch.emoji}`,
+                color: s.lastCatch.rarity === 'SSR' ? '#d97706' : '#db2777',
+                life: 1
+              });
+            } else if (s.catchProgress <= 0) {
+              // Line snapped!
+              s.currentFish = null;
+              s.stage = 'idle';
+              s.shake = 8;
+              playClick();
+              s.popups.push({ x: 470, y: 270, text: 'สายเบ็ดขาด! 💦', color: '#e11d48', life: 1 });
+            }
+          } else if (s.stage === 'caught') {
+            s.caughtShowTimer -= dt;
+            if (s.caughtShowTimer <= 0) {
+              s.stage = 'idle';
+            }
+          }
+        }
+
+        ctx.save();
+        if (s.shake > 0.2) {
+          ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
+        }
+
+        // Sky
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, 260);
+        skyGrad.addColorStop(0, s.frenzyTimer > 0 ? '#fef08a' : '#bae6fd');
+        skyGrad.addColorStop(1, '#fce7f3');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, 260);
+
+        // Shimmering Pastel Pond
+        const waterGrad = ctx.createLinearGradient(0, 240, 0, H);
+        waterGrad.addColorStop(0, s.frenzyTimer > 0 ? '#38bdf8' : '#7dd3fc');
+        waterGrad.addColorStop(1, '#3b82f6');
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(0, 240, W, H - 240);
+
+        // Animated water shimmer lines
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < 6; i++) {
+          const wx = ((i * 150 + now * 0.03) % (W + 80)) - 40;
+          const wy = 270 + i * 28;
+          ctx.beginPath();
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(wx + 55, wy);
+          ctx.stroke();
+        }
+
+        // Cute lily pads
+        for (const [lx, ly] of [[340, 375], [575, 345], [685, 395]]) {
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.ellipse(lx + Math.sin(now * 0.002 + lx) * 4, ly, 26, 10, 0, 0.25, Math.PI * 2 - 0.15);
+          ctx.lineTo(lx, ly);
+          ctx.fill();
+        }
+
+        // Wooden Pier on left
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(0, 246, 265, 22);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(45, 268, 18, 182);
+        ctx.fillRect(215, 268, 18, 182);
+
+        // Animated Bear/Duck on the Pier!
+        const isReeling = s.stage === 'reeling';
+        const leanBack = isReeling ? -0.22 - (s.holding ? 0.12 : 0) : Math.sin(now * 0.003) * 0.04;
+        const mood: MascotMood =
+          s.stage === 'caught'
+            ? 'happy'
+            : s.stage === 'bite'
+              ? 'panic'
+              : isReeling
+                ? 'jump'
+                : 'normal';
+
+        drawAnimatedMascot(ctx, {
+          mascot,
+          x: 185,
+          y: 215,
+          scale: 1.25,
+          tilt: leanBack,
+          wingAngle: isReeling ? Math.sin(now * 0.03) * 0.55 : Math.sin(now * 0.006) * 0.2,
+          earWiggle: Math.sin(now * 0.01) * 0.18,
+          mood,
+          effect: isReeling ? 'sweat' : 'none',
+          timeMs: now
+        });
+
+        // Bamboo Fishing Rod + Dynamic Bending Line!
+        const rodTipX = isReeling ? 345 : 355;
+        const rodTipY = isReeling ? 155 + (s.holding ? -16 : 12) : 138;
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(212, 212);
+        ctx.quadraticCurveTo(285, 145, rodTipX, rodTipY);
+        ctx.stroke();
+
+        // Bobber & Line
+        if (s.stage === 'waiting' || s.stage === 'bite' || s.stage === 'reeling') {
+          const bobX = 470 + (isReeling ? Math.sin(now * 0.04) * 14 : 0);
+          const bobY =
+            315 +
+            (s.stage === 'bite'
+              ? Math.sin(now * 0.06) * 12
+              : Math.sin(now * 0.005) * 4);
+
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(rodTipX, rodTipY);
+          ctx.lineTo(bobX, bobY);
+          ctx.stroke();
+
+          // Water ripple
+          ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+          ctx.lineWidth = 2;
+          const rRad = 14 + ((now * 0.03) % 20);
+          ctx.beginPath();
+          ctx.ellipse(bobX, bobY + 4, rRad, rRad * 0.35, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Red-white bobber
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(bobX, bobY, 10, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(bobX, bobY, 10, 0, Math.PI);
+          ctx.fill();
+
+          if (s.stage === 'bite') {
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.roundRect(bobX - 82, bobY - 62, 164, 34, 17);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 15px Prompt, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('⚡ ปลากินเบ็ด! กดเลย!', bobX, bobY - 45);
+          }
+        }
+
+        // Tug-of-War Reeling Gauge (Right side of pond!)
+        if (s.stage === 'reeling') {
+          const gx = 690;
+          const gy = 95;
+          const gh = 270;
+
+          ctx.save();
+          // Outer panel
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.strokeStyle = '#f472b6';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(gx - 34, gy - 16, 86, gh + 32, 20);
+          ctx.fill();
+          ctx.stroke();
+
+          // Water track
+          ctx.fillStyle = '#e0f2fe';
+          ctx.beginPath();
+          ctx.roundRect(gx - 18, gy, 36, gh, 14);
+          ctx.fill();
+
+          // Green sweet-spot bar (player controlled)
+          const barH = gh * 0.32;
+          const barY = gy + (1 - s.barPos) * gh - barH / 2;
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
+          ctx.strokeStyle = '#059669';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(gx - 16, Math.max(gy, Math.min(gy + gh - barH, barY)), 32, barH, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          // Fish target icon
+          const fy = gy + (1 - s.fishPos) * gh;
+          ctx.font = '24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(s.currentFish?.emoji ?? '🐟', gx, fy);
+
+          // Catch Progress bar beside track
+          ctx.fillStyle = '#fce7f3';
+          ctx.beginPath();
+          ctx.roundRect(gx + 26, gy, 14, gh, 7);
+          ctx.fill();
+          const progH = (gh * s.catchProgress) / 100;
+          ctx.fillStyle = s.catchProgress > 70 ? '#22c55e' : '#ec4899';
+          ctx.beginPath();
+          ctx.roundRect(gx + 26, gy + gh - progH, 14, progH, 7);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Caught Showcase Card
+        if (s.stage === 'caught' && s.lastCatch) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(255,255,255,0.95)';
+          ctx.strokeStyle = s.lastCatch.rarity === 'SSR' ? '#f59e0b' : '#ec4899';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 145, 110, 290, 96, 22);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = '38px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(s.lastCatch.emoji, W / 2, 152);
+          ctx.fillStyle = s.lastCatch.rarity === 'SSR' ? '#d97706' : '#be185d';
+          ctx.font = '900 15px Prompt, sans-serif';
+          ctx.fillText(`[${s.lastCatch.rarity}] ${s.lastCatch.name}`, W / 2, 188);
+          ctx.restore();
+        }
+
+        // Particles & Popups
+        for (let i = s.particles.length - 1; i >= 0; i--) {
+          const pt = s.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= 0.035 * dt;
+          if (pt.life <= 0) {
+            s.particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (let i = s.popups.length - 1; i >= 0; i--) {
+          const pop = s.popups[i];
+          pop.y -= 1.2 * dt;
+          pop.life -= 0.025 * dt;
+          if (pop.life <= 0) {
+            s.popups.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pop.life);
+          ctx.font = '900 19px Prompt, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        }
+
+        // HUD Score & Timer Pill
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(W - 190, 16, 172, 50, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#be185d';
+        ctx.font = '800 20px Prompt, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${s.score.toLocaleString()} pts`, W - 32, 38);
+        ctx.fillStyle = s.timeLeft <= 10 ? '#e11d48' : '#7e22ce';
+        ctx.font = '700 12px Prompt, sans-serif';
+        ctx.fillText(`⏱️ เหลือ ${Math.ceil(s.timeLeft)} วิ`, W - 32, 56);
+        ctx.restore();
+
+        // Hint Pill (Top Left)
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(18, 16, 260, 38, 18);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0369a1';
+        ctx.font = '800 13px Prompt, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const hint =
+          s.stage === 'idle' || s.stage === 'caught'
+            ? '🎣 แตะจอ / Space เพื่อเหวี่ยงเบ็ด!'
+            : s.stage === 'waiting'
+              ? '⏳ รอปลากินเบ็ดสักครู่...'
+              : s.stage === 'bite'
+                ? '⚡ กดตวัดเบ็ดด่วน!!'
+                : '💪 กดค้าง/ปล่อย เลี้ยงปลาให้อยู่แถบเขียว!';
+        ctx.fillText(hint, 148, 35);
+        ctx.restore();
+
+        if (s.bannerTimer > 0 && s.bannerText) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, s.bannerTimer / 25);
+          ctx.fillStyle = 'rgba(2, 132, 199, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 220, 68, 440, 34, 17);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 13px Prompt, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(s.bannerText, W / 2, 86);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      raf = requestAnimationFrame(loop);
+    };
+
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [bestScore, mascot, onGameOver]);
+
+  return (
+    <div className="space-y-3">
+      <div className="relative overflow-hidden rounded-3xl border-2 border-pink-300/80 bg-sky-100 shadow-neon-pink select-none">
+        <canvas
+          ref={canvasRef}
+          width={W}
+          height={H}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            handleActionDown();
+          }}
+          onPointerUp={() => {
+            stateRef.current.holding = false;
+          }}
+          onPointerLeave={() => {
+            stateRef.current.holding = false;
+          }}
+          onPointerCancel={() => {
+            stateRef.current.holding = false;
+          }}
+          className="block w-full h-auto cursor-pointer touch-none"
+        />
+
+        {phase === 'ready' && (
+          <div
+            onClick={resetAndStart}
+            className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center bg-pink-950/20 backdrop-blur-[1px] p-4 text-center"
+          >
+            <div className="rounded-3xl border-2 border-pink-200 bg-white/95 backdrop-blur-md px-7 py-6 shadow-2xl space-y-3 max-w-sm">
+              <p className="text-lg font-extrabold text-pink-700">🎣 ตกปลาในบ่อแชท (Chaos Fishing)</p>
+              <p className="text-xs text-meekor-ink/75">
+                เหวี่ยงเบ็ด → รอปลากิน → <strong>กดค้าง/ปล่อย Space (หรือแตะจอ)</strong> เพื่อเลี้ยงปลาให้อยู่ในแถบสีเขียว! ลุ้นตกของหายากระดับ SSR ภายใน 60 วินาที!
+              </p>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sky-500 to-pink-500 px-5 py-2.5 text-xs font-extrabold text-white shadow">
+                <Play className="h-3.5 w-3.5 fill-white" /> เริ่มตกปลา 60 วิ!
+              </span>
+            </div>
+          </div>
+        )}
+
+        {phase === 'over' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-pink-950/40 backdrop-blur-[2px] p-4 text-center">
+            <div className="rounded-3xl border border-pink-200 bg-white/95 px-7 py-5 shadow-2xl space-y-3 max-w-xs w-full">
+              {isNewBest && (
+                <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-500" /> สถิติใหม่! New Best!
+                </div>
+              )}
+              <h3 className="text-xl font-black text-pink-700">หมดเวลาตกปลา! 🎣</h3>
+              <div className="flex items-center justify-center gap-6 py-1">
+                <div>
+                  <p className="text-[11px] font-bold text-meekor-ink/60">คะแนนรอบนี้</p>
+                  <p className="text-3xl font-black text-pink-600">{score}</p>
+                </div>
+                <div className="h-9 w-px bg-pink-200" />
+                <div>
+                  <p className="text-[11px] font-bold text-meekor-ink/60">สถิติสูงสุด</p>
+                  <p className="flex items-center justify-center gap-1 text-2xl font-black text-amber-600">
+                    <Trophy className="h-5 w-5 text-amber-500" />
+                    {Math.max(score, bestScore)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={resetAndStart}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-pink-500 py-2.5 text-sm font-extrabold text-white shadow-md hover:brightness-105"
+              >
+                <RotateCcw className="h-4 w-4" /> ตกปลาอีกรอบ (Space)
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-meekor-ink/70 px-1">
+        <span>🎮 แตะจอ / Space = เหวี่ยงเบ็ด • กดค้าง/ปล่อย = ดึงสู้ปลาให้อยู่แถบเขียว</span>
+        <span>🌊 ช่วงน้ำขึ้นปลาชุก โอกาส SSR พุ่ง + แต้ม x2!</span>
+      </div>
+    </div>
+  );
+}

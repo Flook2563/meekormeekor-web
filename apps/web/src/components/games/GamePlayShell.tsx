@@ -22,6 +22,10 @@ import type {
 import { Navbar } from '@/components/Navbar';
 import { FlappyMascotGame } from '@/components/games/FlappyMascotGame';
 import { DashRunnerGame } from '@/components/games/DashRunnerGame';
+import { ChubbyFeastGame } from '@/components/games/ChubbyFeastGame';
+import { SneakyNapGame } from '@/components/games/SneakyNapGame';
+import { ChaosFishingGame } from '@/components/games/ChaosFishingGame';
+import { SlapSpamGame } from '@/components/games/SlapSpamGame';
 import { GAMES_CATALOG, getGameMeta } from '@/components/games/gamesCatalog';
 import { useApp } from '@/context/AppContext';
 import { apiFetch } from '@/lib/api';
@@ -29,9 +33,9 @@ import { BRAND } from '@/lib/brand';
 import { playClick } from '@/lib/sfx';
 
 const EMPTY_BOARD: MiniGamesLeaderboardResponse = {
-  leaderboards: { flappy: [], runner: [] },
+  leaderboards: { flappy: [], runner: [], feast: [], sneaky: [], fishing: [], slap: [] },
   hallOfFame: [],
-  myBest: { flappy: 0, runner: 0 }
+  myBest: { flappy: 0, runner: 0, feast: 0, sneaky: 0, fishing: 0, slap: 0 }
 };
 
 export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
@@ -289,9 +293,41 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
                 onGameStart={handleGameStart}
                 onGameOver={handleGameOver}
               />
-            ) : (
+            ) : gameId === 'runner' ? (
               <DashRunnerGame
                 key={`runner-${mascot}`}
+                mascot={mascot}
+                bestScore={myGameBest}
+                onGameStart={handleGameStart}
+                onGameOver={handleGameOver}
+              />
+            ) : gameId === 'feast' ? (
+              <ChubbyFeastGame
+                key={`feast-${mascot}`}
+                mascot={mascot}
+                bestScore={myGameBest}
+                onGameStart={handleGameStart}
+                onGameOver={handleGameOver}
+              />
+            ) : gameId === 'sneaky' ? (
+              <SneakyNapGame
+                key={`sneaky-${mascot}`}
+                mascot={mascot}
+                bestScore={myGameBest}
+                onGameStart={handleGameStart}
+                onGameOver={handleGameOver}
+              />
+            ) : gameId === 'fishing' ? (
+              <ChaosFishingGame
+                key={`fishing-${mascot}`}
+                mascot={mascot}
+                bestScore={myGameBest}
+                onGameStart={handleGameStart}
+                onGameOver={handleGameOver}
+              />
+            ) : (
+              <SlapSpamGame
+                key={`slap-${mascot}`}
                 mascot={mascot}
                 bestScore={myGameBest}
                 onGameStart={handleGameStart}

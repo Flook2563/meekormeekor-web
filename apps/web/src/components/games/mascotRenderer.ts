@@ -2,7 +2,7 @@
 
 import type { MascotCharacterId } from '@meekor/shared';
 
-export type MascotMood = 'normal' | 'happy' | 'jump' | 'dizzy';
+export type MascotMood = 'normal' | 'happy' | 'jump' | 'dizzy' | 'sleep' | 'eat' | 'panic';
 
 export interface MascotDrawOptions {
   mascot: MascotCharacterId;
@@ -12,8 +12,13 @@ export interface MascotDrawOptions {
   tilt?: number;
   wingAngle?: number; // radians: negative = up, positive = down
   runPhase?: number; // continuous phase for leg/arm stride
+  earWiggle?: number; // radians for lively ear/tuft movement
+  bellyScale?: number; // 1.0 = normal, up to 2.2 = super chubby!
+  faceRedness?: number; // 0..1 for spicy chili / full belly blush
+  facingLeft?: boolean;
   isAirborne?: boolean;
   mood?: MascotMood;
+  effect?: 'none' | 'fire' | 'angel' | 'sweat' | 'visor';
   squashX?: number;
   squashY?: number;
   timeMs?: number;
@@ -21,10 +26,9 @@ export interface MascotDrawOptions {
 
 /**
  * Draws an animated, multi-part kawaii Bear or Duck mascot at 60fps:
- * - Independently articulated flapping wings
- * - Animated running legs & arms
- * - Automatic eye blinking & reactive facial expressions (normal / happy / jump / dizzy)
- * - Squash-and-stretch support
+ * - Independently articulated flapping wings, wiggling ears/tuft, running legs
+ * - Dynamic belly inflation (Chubby Feast!) & face blush/redness
+ * - Automatic eye blinking & reactive expressions + special accessories (halo, fire, sweat, mod visor)
  */
 export function drawAnimatedMascot(ctx: CanvasRenderingContext2D, opts: MascotDrawOptions) {
   const {
@@ -35,8 +39,13 @@ export function drawAnimatedMascot(ctx: CanvasRenderingContext2D, opts: MascotDr
     tilt = 0,
     wingAngle = 0,
     runPhase = 0,
+    earWiggle = 0,
+    bellyScale = 1,
+    faceRedness = 0,
+    facingLeft = false,
     isAirborne = false,
     mood = 'normal',
+    effect = 'none',
     squashX = 1,
     squashY = 1,
     timeMs = 0
@@ -47,12 +56,82 @@ export function drawAnimatedMascot(ctx: CanvasRenderingContext2D, opts: MascotDr
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt);
-  ctx.scale(scale * squashX, scale * squashY);
+  ctx.scale((facingLeft ? -1 : 1) * scale * squashX, scale * squashY);
 
   if (mascot === 'bear') {
-    drawBear(ctx, { wingAngle, runPhase, isAirborne, mood, isBlinking });
+    drawBear(ctx, { wingAngle, runPhase, earWiggle, bellyScale, faceRedness, isAirborne, mood, isBlinking });
   } else {
-    drawDuck(ctx, { wingAngle, runPhase, isAirborne, mood, isBlinking });
+    drawDuck(ctx, { wingAngle, runPhase, earWiggle, bellyScale, faceRedness, isAirborne, mood, isBlinking });
+  }
+
+  // Optional Mod Visor / Shades
+  if (effect === 'visor') {
+    ctx.save();
+    ctx.fillStyle = '#1e1b4b';
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(1, -20, 17, 8, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(4, -18, 6, 2);
+    ctx.restore();
+  }
+
+  // Angel Halo (innocent mode!)
+  if (effect === 'angel') {
+    ctx.save();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(2, -37 + Math.sin(timeMs * 0.006) * 2, 14, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Sweat drop
+  if (effect === 'sweat') {
+    ctx.save();
+    const sy = -22 + ((timeMs * 0.02) % 8);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(-14, sy - 6);
+    ctx.quadraticCurveTo(-19, sy + 2, -14, sy + 5);
+    ctx.quadraticCurveTo(-9, sy + 2, -14, sy - 6);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Spicy Fire Breath!
+  if (effect === 'fire') {
+    ctx.save();
+    const flicker = Math.sin(timeMs * 0.04) * 5;
+    const fGrad = ctx.createLinearGradient(18, -10, 62 + flicker, -10);
+    fGrad.addColorStop(0, '#fef08a');
+    fGrad.addColorStop(0.5, '#fb923c');
+    fGrad.addColorStop(1, 'rgba(239, 68, 68, 0.1)');
+    ctx.fillStyle = fGrad;
+    ctx.beginPath();
+    ctx.moveTo(18, -10);
+    ctx.quadraticCurveTo(42, -26 - flicker, 64 + flicker, -12);
+    ctx.quadraticCurveTo(44, 6 + flicker, 18, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Sleeping Zzz
+  if (mood === 'sleep') {
+    ctx.save();
+    ctx.fillStyle = '#6366f1';
+    ctx.font = '800 13px Prompt, sans-serif';
+    const lift = (timeMs * 0.02) % 16;
+    ctx.globalAlpha = 1 - lift / 16;
+    ctx.fillText('Z', 16, -26 - lift);
+    ctx.font = '800 10px Prompt, sans-serif';
+    ctx.fillText('z', 26, -34 - lift * 0.7);
+    ctx.restore();
   }
 
   // Dizzy spinning stars on Game Over
@@ -80,6 +159,9 @@ function drawBear(
   p: {
     wingAngle: number;
     runPhase: number;
+    earWiggle: number;
+    bellyScale: number;
+    faceRedness: number;
     isAirborne: boolean;
     mood: MascotMood;
     isBlinking: boolean;
@@ -90,10 +172,11 @@ function drawBear(
   const furLight = '#f6dfc8';
   const wingFill = '#fbcfe8';
   const wingStroke = '#db2777';
+  const bScale = Math.max(1, Math.min(2.3, p.bellyScale));
 
   // Back wing (behind body)
   ctx.save();
-  ctx.translate(-8, -2);
+  ctx.translate(-8 * bScale * 0.85, -2);
   ctx.rotate(-0.35 + p.wingAngle * 0.85);
   ctx.fillStyle = '#f9a8d4';
   ctx.strokeStyle = wingStroke;
@@ -106,9 +189,8 @@ function drawBear(
 
   // Animated legs
   const legSwing = p.isAirborne ? 0.55 : Math.sin(p.runPhase) * 0.65;
-  // Back leg
   ctx.save();
-  ctx.translate(-5, 16);
+  ctx.translate(-5, 16 + (bScale - 1) * 10);
   ctx.rotate(-legSwing);
   ctx.fillStyle = '#a4693e';
   ctx.strokeStyle = outline;
@@ -119,9 +201,8 @@ function drawBear(
   ctx.stroke();
   ctx.restore();
 
-  // Front leg
   ctx.save();
-  ctx.translate(6, 16);
+  ctx.translate(6, 16 + (bScale - 1) * 10);
   ctx.rotate(legSwing);
   ctx.fillStyle = fur;
   ctx.strokeStyle = outline;
@@ -137,23 +218,23 @@ function drawBear(
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(-19, 10, 5.5, 0, Math.PI * 2);
+  ctx.arc(-19 * bScale * 0.9, 10, 5.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Chubby body
-  ctx.fillStyle = fur;
+  // Chubby inflatable body!
+  ctx.fillStyle = p.faceRedness > 0.5 ? '#ef6c57' : fur;
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.ellipse(0, 6, 19, 16, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 6 + (bScale - 1) * 4, 19 * bScale, 16 * (1 + (bScale - 1) * 0.85), 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Belly patch
-  ctx.fillStyle = furLight;
+  // Belly patch (scales with chubbiness!)
+  ctx.fillStyle = p.faceRedness > 0.65 ? '#fecaca' : furLight;
   ctx.beginPath();
-  ctx.ellipse(5, 8, 10, 9.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(5 * bScale * 0.85, 8 + (bScale - 1) * 4, 10 * bScale, 9.5 * (1 + (bScale - 1) * 0.8), 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Cute pink scarf
@@ -165,32 +246,43 @@ function drawBear(
   ctx.fill();
   ctx.stroke();
 
-  // Back ear
+  // Back ear (wiggles!)
+  ctx.save();
+  ctx.translate(10, -24);
+  ctx.rotate(p.earWiggle);
   ctx.fillStyle = '#a4693e';
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.arc(10, -24, 7, 0, Math.PI * 2);
+  ctx.arc(0, 0, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
 
-  // Front ear
+  // Front ear (wiggles!)
+  ctx.save();
+  ctx.translate(-8, -24);
+  ctx.rotate(-p.earWiggle);
   ctx.fillStyle = fur;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.arc(-8, -24, 7.5, 0, Math.PI * 2);
+  ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f9a8d4';
   ctx.beginPath();
-  ctx.arc(-8, -24, 3.8, 0, Math.PI * 2);
+  ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
-  // Head
-  ctx.fillStyle = fur;
+  // Head (puffs slightly when super full!)
+  const headPuff = 1 + (bScale - 1) * 0.18;
+  ctx.fillStyle = p.faceRedness > 0.5 ? '#ef6c57' : fur;
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.ellipse(2, -13, 18.5, 16, 0, 0, Math.PI * 2);
+  ctx.ellipse(2, -13, 18.5 * headPuff, 16 * headPuff, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -210,29 +302,36 @@ function drawBear(
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2;
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  if (p.mood === 'happy' || p.mood === 'jump') {
-    ctx.arc(14, -8.5, 3.2, 0.1, Math.PI - 0.1);
-  } else if (p.mood === 'dizzy') {
-    ctx.arc(14, -6.5, 2.5, Math.PI + 0.3, -0.3);
+  if (p.mood === 'eat') {
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(14, -8, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   } else {
-    ctx.moveTo(15.5, -10);
-    ctx.quadraticCurveTo(14.5, -7.5, 12, -8);
+    ctx.beginPath();
+    if (p.mood === 'happy' || p.mood === 'jump') {
+      ctx.arc(14, -8.5, 3.2, 0.1, Math.PI - 0.1);
+    } else if (p.mood === 'dizzy' || p.mood === 'panic') {
+      ctx.arc(14, -6.5, 2.8, Math.PI + 0.3, -0.3);
+    } else {
+      ctx.moveTo(15.5, -10);
+      ctx.quadraticCurveTo(14.5, -7.5, 12, -8);
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
 
-  // Rosy cheek
-  ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
+  // Rosy cheek (grows redder & puffier when eating/blushing!)
+  ctx.fillStyle = `rgba(244, 63, 94, ${0.45 + p.faceRedness * 0.45})`;
   ctx.beginPath();
-  ctx.ellipse(7, -8.5, 4.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(7, -8.5, 4.5 * headPuff, 3 * headPuff, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eyes (facing right)
   drawEyes(ctx, 8, -16, outline, p.mood, p.isBlinking);
 
-  // Front articulated wing (flaps up & down!)
+  // Front articulated wing
   ctx.save();
-  ctx.translate(-5, 2);
+  ctx.translate(-5 * bScale * 0.85, 2);
   ctx.rotate(p.wingAngle);
   ctx.fillStyle = wingFill;
   ctx.strokeStyle = wingStroke;
@@ -241,7 +340,6 @@ function drawBear(
   ctx.ellipse(-12, 0, 15, 8.5, -0.15, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  // Inner wing feather detail
   ctx.strokeStyle = 'rgba(219, 39, 119, 0.35)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -258,22 +356,24 @@ function drawDuck(
   p: {
     wingAngle: number;
     runPhase: number;
+    earWiggle: number;
+    bellyScale: number;
+    faceRedness: number;
     isAirborne: boolean;
     mood: MascotMood;
     isBlinking: boolean;
   }
 ) {
   const outline = '#713f12';
-  const bodyYellow = '#fde047';
+  const bodyYellow = p.faceRedness > 0.55 ? '#fb923c' : '#fde047';
   const wingYellow = '#facc15';
   const beakOrange = '#fb923c';
   const beakStroke = '#c2410c';
+  const bScale = Math.max(1, Math.min(2.3, p.bellyScale));
 
-  // Animated webbed feet
   const legSwing = p.isAirborne ? 0.5 : Math.sin(p.runPhase) * 0.7;
-  // Back foot
   ctx.save();
-  ctx.translate(-4, 17);
+  ctx.translate(-4, 17 + (bScale - 1) * 10);
   ctx.rotate(-legSwing);
   ctx.fillStyle = '#ea580c';
   ctx.strokeStyle = beakStroke;
@@ -284,9 +384,8 @@ function drawDuck(
   ctx.stroke();
   ctx.restore();
 
-  // Front foot
   ctx.save();
-  ctx.translate(6, 17);
+  ctx.translate(6, 17 + (bScale - 1) * 10);
   ctx.rotate(legSwing);
   ctx.fillStyle = beakOrange;
   ctx.strokeStyle = beakStroke;
@@ -297,21 +396,21 @@ function drawDuck(
   ctx.stroke();
   ctx.restore();
 
-  // Cute tail tuft
+  // Tail tuft
   ctx.fillStyle = bodyYellow;
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(-16, 4);
-  ctx.quadraticCurveTo(-28, -2, -23, 9);
-  ctx.quadraticCurveTo(-26, 14, -15, 13);
+  ctx.moveTo(-16 * bScale * 0.85, 4);
+  ctx.quadraticCurveTo(-28 * bScale * 0.85, -2, -23 * bScale * 0.85, 9);
+  ctx.quadraticCurveTo(-26 * bScale * 0.85, 14, -15 * bScale * 0.85, 13);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
   // Back wing
   ctx.save();
-  ctx.translate(-2, -1);
+  ctx.translate(-2 * bScale * 0.85, -1);
   ctx.rotate(-0.3 + p.wingAngle * 0.85);
   ctx.fillStyle = '#eab308';
   ctx.strokeStyle = outline;
@@ -322,34 +421,33 @@ function drawDuck(
   ctx.stroke();
   ctx.restore();
 
-  // Plump duck body
+  // Plump inflatable duck body
   ctx.fillStyle = bodyYellow;
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.ellipse(0, 6, 20, 15.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 6 + (bScale - 1) * 4, 20 * bScale, 15.5 * (1 + (bScale - 1) * 0.85), 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Soft cream belly highlight
   ctx.fillStyle = '#fef9c3';
   ctx.beginPath();
-  ctx.ellipse(6, 9, 11, 8.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(6 * bScale * 0.85, 9 + (bScale - 1) * 4, 11 * bScale, 8.5 * (1 + (bScale - 1) * 0.8), 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Head
+  const headPuff = 1 + (bScale - 1) * 0.16;
   ctx.fillStyle = bodyYellow;
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.ellipse(3, -12, 17, 15.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(3, -12, 17 * headPuff, 15.5 * headPuff, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Cute head feather tuft (bounces with wing/run!)
+  // Cute bouncing head feather tuft!
   ctx.save();
   ctx.translate(1, -27);
-  ctx.rotate(Math.sin(p.runPhase * 0.5) * 0.15 + p.wingAngle * 0.2);
+  ctx.rotate(Math.sin(p.runPhase * 0.5) * 0.15 + p.wingAngle * 0.2 + p.earWiggle);
   ctx.fillStyle = bodyYellow;
   ctx.strokeStyle = outline;
   ctx.lineWidth = 2.4;
@@ -362,12 +460,13 @@ function drawDuck(
   ctx.stroke();
   ctx.restore();
 
-  // Orange beak (opens slightly when happy/jumping!)
+  // Orange beak (opens wide when eating!)
   ctx.fillStyle = beakOrange;
   ctx.strokeStyle = beakStroke;
   ctx.lineWidth = 2.4;
+  const beakH = p.mood === 'eat' ? 7 : p.mood === 'happy' || p.mood === 'jump' ? 5.5 : 4.2;
   ctx.beginPath();
-  ctx.ellipse(21, -10, 8.5, p.mood === 'happy' || p.mood === 'jump' ? 5.5 : 4.2, 0.08, 0, Math.PI * 2);
+  ctx.ellipse(21, -10, 8.5, beakH, 0.08, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.beginPath();
@@ -375,18 +474,16 @@ function drawDuck(
   ctx.lineTo(28, -9.5);
   ctx.stroke();
 
-  // Rosy cheek
-  ctx.fillStyle = 'rgba(251, 113, 133, 0.5)';
+  ctx.fillStyle = `rgba(251, 113, 133, ${0.5 + p.faceRedness * 0.4})`;
   ctx.beginPath();
-  ctx.ellipse(10, -8, 4.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(10, -8, 4.5 * headPuff, 2.8 * headPuff, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eyes
   drawEyes(ctx, 10, -15, outline, p.mood, p.isBlinking);
 
-  // Front articulated wing (flaps vigorously!)
+  // Front articulated wing
   ctx.save();
-  ctx.translate(-3, 4);
+  ctx.translate(-3 * bScale * 0.85, 4);
   ctx.rotate(p.wingAngle);
   ctx.fillStyle = wingYellow;
   ctx.strokeStyle = outline;
@@ -413,29 +510,39 @@ function drawEyes(
   ctx.lineCap = 'round';
 
   if (mood === 'dizzy') {
-    // > < dizzy eye
     ctx.beginPath();
     ctx.moveTo(ex - 3.5, ey - 3.5);
     ctx.lineTo(ex + 3.5, ey + 3.5);
     ctx.moveTo(ex + 3.5, ey - 3.5);
     ctx.lineTo(ex - 3.5, ey + 3.5);
     ctx.stroke();
-  } else if (mood === 'happy' || isBlinking) {
-    // Cute curved ^ eye
+  } else if (mood === 'sleep') {
+    // Closed peaceful sleeping eye (u curve)
+    ctx.beginPath();
+    ctx.arc(ex, ey - 1, 4, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  } else if (mood === 'happy' || mood === 'eat' || isBlinking) {
     ctx.beginPath();
     ctx.arc(ex, ey + 1, 4, Math.PI + 0.25, -0.25);
     ctx.stroke();
+  } else if (mood === 'panic') {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(ex + 1, ey, 2, 0, Math.PI * 2);
+    ctx.fill();
   } else {
-    // Big sparkling kawaii eye
     ctx.beginPath();
     ctx.arc(ex, ey, 4.3, 0, Math.PI * 2);
     ctx.fill();
-    // Main white sparkle
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(ex + 1.4, ey - 1.4, 1.7, 0, Math.PI * 2);
     ctx.fill();
-    // Tiny secondary sparkle
     ctx.beginPath();
     ctx.arc(ex - 1.2, ey + 1.4, 0.9, 0, Math.PI * 2);
     ctx.fill();

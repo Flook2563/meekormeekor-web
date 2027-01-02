@@ -135,7 +135,7 @@ function createSeedData(): PersistedData {
       recapItems: [],
       doodles: [],
       voiceTapes: [],
-      miniGameScores: { flappy: {}, runner: {} },
+      miniGameScores: { flappy: {}, runner: {}, feast: {}, sneaky: {}, fishing: {}, slap: {} },
       shipHeartCount: 0,
       coupleWishes: [],
       galleryPhotos: [],
@@ -346,7 +346,7 @@ function createSeedData(): PersistedData {
     ],
     doodles: [],
     voiceTapes: [],
-    miniGameScores: { flappy: {}, runner: {} },
+    miniGameScores: { flappy: {}, runner: {}, feast: {}, sneaky: {}, fishing: {}, slap: {} },
     shipHeartCount: 0,
     coupleWishes: [],
     galleryPhotos: [
@@ -430,7 +430,11 @@ export class AppStore {
           voiceTapes: parsed.voiceTapes ?? seed.voiceTapes,
           miniGameScores: {
             flappy: parsed.miniGameScores?.flappy ?? {},
-            runner: parsed.miniGameScores?.runner ?? {}
+            runner: parsed.miniGameScores?.runner ?? {},
+            feast: parsed.miniGameScores?.feast ?? {},
+            sneaky: parsed.miniGameScores?.sneaky ?? {},
+            fishing: parsed.miniGameScores?.fishing ?? {},
+            slap: parsed.miniGameScores?.slap ?? {}
           },
           runnerScoresRebalancedV1: parsed.runnerScoresRebalancedV1 ?? false,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
@@ -488,7 +492,11 @@ export class AppStore {
           voiceTapes: parsed.voiceTapes ?? seed.voiceTapes,
           miniGameScores: {
             flappy: parsed.miniGameScores?.flappy ?? {},
-            runner: parsed.miniGameScores?.runner ?? {}
+            runner: parsed.miniGameScores?.runner ?? {},
+            feast: parsed.miniGameScores?.feast ?? {},
+            sneaky: parsed.miniGameScores?.sneaky ?? {},
+            fishing: parsed.miniGameScores?.fishing ?? {},
+            slap: parsed.miniGameScores?.slap ?? {}
           },
           runnerScoresRebalancedV1: parsed.runnerScoresRebalancedV1 ?? false,
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
@@ -1238,11 +1246,20 @@ export class AppStore {
 
   // ---- Mini-Games Arcade & Leaderboards ----
   private ensureMiniGameBuckets(): void {
+    const ids: MiniGameId[] = ['flappy', 'runner', 'feast', 'sneaky', 'fishing', 'slap'];
     if (!this.data.miniGameScores) {
-      this.data.miniGameScores = { flappy: {}, runner: {} };
+      this.data.miniGameScores = {
+        flappy: {},
+        runner: {},
+        feast: {},
+        sneaky: {},
+        fishing: {},
+        slap: {}
+      };
     }
-    if (!this.data.miniGameScores.flappy) this.data.miniGameScores.flappy = {};
-    if (!this.data.miniGameScores.runner) this.data.miniGameScores.runner = {};
+    for (const id of ids) {
+      if (!this.data.miniGameScores[id]) this.data.miniGameScores[id] = {};
+    }
   }
 
   submitMiniGameScore(input: {
@@ -1283,69 +1300,77 @@ export class AppStore {
         })
         .slice(0, 20);
 
-    const flappyList = sortEntries(this.data.miniGameScores.flappy);
-    const runnerList = sortEntries(this.data.miniGameScores.runner);
+    const gameIds: MiniGameId[] = ['flappy', 'runner', 'feast', 'sneaky', 'fishing', 'slap'];
+    const leaderboards: Record<MiniGameId, MiniGameScoreEntry[]> = {
+      flappy: sortEntries(this.data.miniGameScores.flappy),
+      runner: sortEntries(this.data.miniGameScores.runner),
+      feast: sortEntries(this.data.miniGameScores.feast),
+      sneaky: sortEntries(this.data.miniGameScores.sneaky),
+      fishing: sortEntries(this.data.miniGameScores.fishing),
+      slap: sortEntries(this.data.miniGameScores.slap)
+    };
 
-    // Fair Rank Points per game (so high-number games like Runner never drown out Flappy or future games)
-    // #1 = 100, #2 = 85, #3 = 72, #4 = 62, #5 = 54, #6 = 47, #7 = 41, #8 = 36, ... min 10 pts
     const RANK_POINTS = [100, 85, 72, 62, 54, 47, 41, 36, 32, 28, 25, 22, 20, 18, 16, 14, 13, 12, 11, 10];
     const pointsForRank = (idx: number) => RANK_POINTS[idx] ?? 10;
 
     const hallMap = new Map<string, MiniGameHallEntry>();
-    flappyList.forEach((e, idx) => {
-      const pts = pointsForRank(idx);
-      hallMap.set(e.guestId, {
-        guestId: e.guestId,
-        displayName: e.displayName,
-        totalScore: pts,
-        flappyBest: e.bestScore,
-        runnerBest: 0,
-        mascot: e.mascot
-      });
-    });
-
-    runnerList.forEach((e, idx) => {
-      const pts = pointsForRank(idx);
-      const cur = hallMap.get(e.guestId);
-      if (cur) {
+    for (const gid of gameIds) {
+      leaderboards[gid].forEach((e, idx) => {
+        const pts = pointsForRank(idx);
+        let cur = hallMap.get(e.guestId);
+        if (!cur) {
+          cur = {
+            guestId: e.guestId,
+            displayName: e.displayName,
+            totalScore: 0,
+            flappyBest: 0,
+            runnerBest: 0,
+            feastBest: 0,
+            sneakyBest: 0,
+            fishingBest: 0,
+            slapBest: 0,
+            mascot: e.mascot
+          };
+          hallMap.set(e.guestId, cur);
+        }
         cur.displayName = e.displayName;
-        cur.runnerBest = e.bestScore;
         cur.totalScore += pts;
-      } else {
-        hallMap.set(e.guestId, {
-          guestId: e.guestId,
-          displayName: e.displayName,
-          totalScore: pts,
-          flappyBest: 0,
-          runnerBest: e.bestScore,
-          mascot: e.mascot
-        });
-      }
-    });
+        if (gid === 'flappy') cur.flappyBest = e.bestScore;
+        if (gid === 'runner') cur.runnerBest = e.bestScore;
+        if (gid === 'feast') cur.feastBest = e.bestScore;
+        if (gid === 'sneaky') cur.sneakyBest = e.bestScore;
+        if (gid === 'fishing') cur.fishingBest = e.bestScore;
+        if (gid === 'slap') cur.slapBest = e.bestScore;
+      });
+    }
 
     const hallOfFame = Array.from(hallMap.values())
-      .sort((a, b) => {
-        const diff = b.totalScore - a.totalScore;
-        if (diff !== 0) return diff;
-        return b.flappyBest + b.runnerBest - (a.flappyBest + a.runnerBest);
-      })
+      .sort((a, b) => b.totalScore - a.totalScore)
       .slice(0, 20);
 
     return {
-      leaderboards: {
-        flappy: flappyList,
-        runner: runnerList
-      },
+      leaderboards,
       hallOfFame,
       myBest: {
         flappy: viewerGuestId ? (this.data.miniGameScores.flappy[viewerGuestId]?.bestScore ?? 0) : 0,
-        runner: viewerGuestId ? (this.data.miniGameScores.runner[viewerGuestId]?.bestScore ?? 0) : 0
+        runner: viewerGuestId ? (this.data.miniGameScores.runner[viewerGuestId]?.bestScore ?? 0) : 0,
+        feast: viewerGuestId ? (this.data.miniGameScores.feast[viewerGuestId]?.bestScore ?? 0) : 0,
+        sneaky: viewerGuestId ? (this.data.miniGameScores.sneaky[viewerGuestId]?.bestScore ?? 0) : 0,
+        fishing: viewerGuestId ? (this.data.miniGameScores.fishing[viewerGuestId]?.bestScore ?? 0) : 0,
+        slap: viewerGuestId ? (this.data.miniGameScores.slap[viewerGuestId]?.bestScore ?? 0) : 0
       }
     };
   }
 
   clearMiniGameScores(): void {
-    this.data.miniGameScores = { flappy: {}, runner: {} };
+    this.data.miniGameScores = {
+      flappy: {},
+      runner: {},
+      feast: {},
+      sneaky: {},
+      fishing: {},
+      slap: {}
+    };
     this.scheduleSave();
   }
 
@@ -1886,7 +1911,14 @@ export class AppStore {
     this.data.wallMessages = [];
     this.data.doodles = [];
     this.data.voiceTapes = [];
-    this.data.miniGameScores = { flappy: {}, runner: {} };
+    this.data.miniGameScores = {
+      flappy: {},
+      runner: {},
+      feast: {},
+      sneaky: {},
+      fishing: {},
+      slap: {}
+    };
     this.data.qaResponses = [];
     this.data.quizFinalResults = {};
     this.data.quizHistory = [];

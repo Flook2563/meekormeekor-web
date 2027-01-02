@@ -1,0 +1,580 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import type { MascotCharacterId } from '@meekor/shared';
+import { playClick, playLike, playReveal, playTick, playVictory } from '@/lib/sfx';
+import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
+
+type BossState = 'away' | 'warning' | 'looking' | 'bathroom';
+
+const W = 800;
+const H = 450;
+
+export function SneakyNapGame({
+  mascot,
+  bestScore,
+  onGameStart,
+  onGameOver
+}: {
+  mascot: MascotCharacterId;
+  bestScore: number;
+  onGameStart?: () => void;
+  onGameOver: (score: number) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
+  const [score, setScore] = useState(0);
+  const [isNewBest, setIsNewBest] = useState(false);
+
+  const stateRef = useRef({
+    phase: 'ready' as 'ready' | 'playing' | 'over',
+    holding: false,
+    score: 0,
+    streakSec: 0,
+    bossState: 'away' as BossState,
+    bossTimer: 130,
+    isFakeout: false,
+    hammerY: -120,
+    hammerHit: false,
+    caughtFlash: 0,
+    shake: 0,
+    squashX: 1,
+    squashY: 1,
+    bannerText: '',
+    bannerTimer: 0,
+    roundCount: 0,
+    particles: [] as Array<{ x: number; y: number; vx: number; vy: number; life: number; color: string; size: number }>
+  });
+
+  const spawnParticles = (x: number, y: number, color: string, count = 8) => {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 1.4 + Math.random() * 3.5;
+      stateRef.current.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 1,
+        life: 1,
+        color,
+        size: 3 + Math.random() * 4
+      });
+    }
+  };
+
+  const resetAndStart = useCallback(() => {
+    const s = stateRef.current;
+    s.phase = 'playing';
+    s.holding = false;
+    s.score = 0;
+    s.streakSec = 0;
+    s.bossState = 'away';
+    s.bossTimer = 110 + Math.random() * 70;
+    s.isFakeout = false;
+    s.hammerY = -120;
+    s.hammerHit = false;
+    s.caughtFlash = 0;
+    s.shake = 0;
+    s.squashX = 1;
+    s.squashY = 1;
+    s.bannerText = '💤 กดค้างเพื่อแอบงีบ/กินขนม • ปล่อยมือทันทีตอน Mod จะหันมา!';
+    s.bannerTimer = 140;
+    s.roundCount = 0;
+    s.particles = [];
+    setScore(0);
+    setIsNewBest(false);
+    setPhase('playing');
+    onGameStart?.();
+    playClick();
+  }, [onGameStart]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        if (stateRef.current.phase !== 'playing') {
+          resetAndStart();
+        } else {
+          stateRef.current.holding = true;
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        stateRef.current.holding = false;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [resetAndStart]);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastTime = performance.now();
+
+    const triggerCaught = () => {
+      const s = stateRef.current;
+      if (s.phase === 'over') return;
+      s.phase = 'over';
+      s.holding = false;
+      s.hammerHit = true;
+      s.hammerY = 230;
+      s.squashX = 1.75;
+      s.squashY = 0.38;
+      s.shake = 18;
+      s.caughtFlash = 1;
+      setPhase('over');
+      spawnParticles(280, 290, '#f43f5e', 24);
+      const finalScore = Math.floor(s.score);
+      if (finalScore > bestScore && finalScore > 0) {
+        setIsNewBest(true);
+        playVictory();
+      }
+      onGameOver(finalScore);
+    };
+
+    const loop = (now: number) => {
+      const dt = Math.min(2, (now - lastTime) / 16.666);
+      lastTime = now;
+
+      const s = stateRef.current;
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+
+      if (ctx) {
+        s.shake = Math.max(0, s.shake - 0.9 * dt);
+        s.bannerTimer = Math.max(0, s.bannerTimer - dt);
+        s.caughtFlash = Math.max(0, s.caughtFlash - 0.03 * dt);
+        if (s.phase !== 'over') {
+          s.squashX += (1 - s.squashX) * 0.16 * dt;
+          s.squashY += (1 - s.squashY) * 0.16 * dt;
+        }
+
+        if (s.phase === 'playing') {
+          // Boss AI cycle
+          s.bossTimer -= dt;
+          if (s.bossTimer <= 0) {
+            if (s.bossState === 'away') {
+              s.roundCount += 1;
+              // Every 5th round: Mod goes to bathroom = 4.5s SAFE BONUS RUSH!
+              if (s.roundCount % 5 === 0) {
+                s.bossState = 'bathroom';
+                s.bossTimer = 270;
+                s.bannerText = '🚽 Mod ไปห้องน้ำ! กดค้างรัวๆ แต้ม x2 ปลอดภัย 100%!';
+                s.bannerTimer = 150;
+                playReveal();
+              } else {
+                s.bossState = 'warning';
+                // Warning shrinks slightly as score grows (minimum 28 frames ~0.46s)
+                s.bossTimer = Math.max(28, 52 - Math.floor(s.score / 60));
+                s.isFakeout = s.roundCount >= 2 && Math.random() > 0.72;
+                playTick(true);
+              }
+            } else if (s.bossState === 'warning') {
+              if (s.isFakeout) {
+                // Fakeout! Boss stays away!
+                s.bossState = 'away';
+                s.bossTimer = 65 + Math.random() * 55;
+                s.bannerText = '😜 แกล้งหันหลอกเฉยๆ! หลอกให้ตกใจเล่น!';
+                s.bannerTimer = 80;
+                playClick();
+              } else {
+                s.bossState = 'looking';
+                s.bossTimer = 75 + Math.random() * 65;
+                playTick(true);
+              }
+            } else {
+              // Looking or Bathroom finished -> back to away
+              s.bossState = 'away';
+              s.bossTimer = Math.max(55, 115 - Math.floor(s.score / 35)) + Math.random() * 65;
+              if (s.roundCount > 0) playLike();
+            }
+          }
+
+          // Check caught!
+          if (s.bossState === 'looking' && s.holding) {
+            triggerCaught();
+          }
+
+          // Score accumulation when holding safely
+          if (s.holding && s.bossState !== 'looking') {
+            s.streakSec += dt / 60;
+            const mult = s.bossState === 'bathroom' ? 2 : 1 + Math.min(1.5, Math.floor(s.streakSec / 3) * 0.25);
+            s.score += 0.42 * mult * dt;
+            setScore(Math.floor(s.score));
+            if (Math.random() < 0.14) {
+              spawnParticles(295, 270, s.bossState === 'bathroom' ? '#fde047' : '#f472b6', 1);
+            }
+          } else {
+            s.streakSec = Math.max(0, s.streakSec - 0.04 * dt);
+          }
+        }
+
+        ctx.save();
+        if (s.shake > 0.2) {
+          ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
+        }
+
+        // Cozy Stream Room Background
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0, s.bossState === 'looking' ? '#ffe4e6' : '#f5f3ff');
+        bgGrad.addColorStop(1, s.bossState === 'bathroom' ? '#fef9c3' : '#fce7f3');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Window with stars/clouds in back
+        ctx.fillStyle = '#bae6fd';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(70, 75, 160, 120, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        // Desk
+        ctx.fillStyle = '#fde68a';
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(140, 325, 300, 95, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        // Snack bowl on desk
+        ctx.font = '32px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🍿', 355, 318);
+        ctx.fillText('🧋', 395, 318);
+
+        // Animated Mascot at Desk!
+        const isSneaking = s.holding && s.phase === 'playing';
+        const mood: MascotMood =
+          s.phase === 'over'
+            ? 'dizzy'
+            : isSneaking
+              ? now % 1200 > 600
+                ? 'eat'
+                : 'sleep'
+              : s.bossState === 'looking'
+                ? 'happy'
+                : 'normal';
+
+        drawAnimatedMascot(ctx, {
+          mascot,
+          x: 265,
+          y: s.phase === 'over' ? 312 : 280 + (isSneaking ? Math.sin(now * 0.015) * 3 : 0),
+          scale: 1.45,
+          wingAngle: isSneaking ? Math.sin(now * 0.025) * 0.45 : 0.15,
+          earWiggle: isSneaking ? Math.sin(now * 0.02) * 0.25 : 0,
+          mood,
+          effect:
+            s.phase === 'over'
+              ? 'none'
+              : !isSneaking && s.bossState === 'looking'
+                ? 'angel'
+                : s.bossState === 'warning' && isSneaking
+                  ? 'sweat'
+                  : 'none',
+          squashX: s.squashX,
+          squashY: s.squashY,
+          timeMs: now
+        });
+
+        // Ban Hammer when caught!
+        if (s.hammerHit) {
+          ctx.save();
+          ctx.translate(275, s.hammerY);
+          ctx.rotate(-0.4);
+          ctx.font = '68px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🔨', 0, 0);
+          ctx.restore();
+        }
+
+        // Boss / Mod Watch Character on the right side!
+        if (s.bossState !== 'bathroom') {
+          ctx.save();
+          const bossX = 620;
+          const bossY = 245;
+
+          // Red sight cone when looking!
+          if (s.bossState === 'looking') {
+            const coneGrad = ctx.createLinearGradient(bossX, bossY, 180, bossY);
+            coneGrad.addColorStop(0, 'rgba(244, 63, 94, 0.42)');
+            coneGrad.addColorStop(1, 'rgba(244, 63, 94, 0.04)');
+            ctx.fillStyle = coneGrad;
+            ctx.beginPath();
+            ctx.moveTo(bossX - 20, bossY - 25);
+            ctx.lineTo(150, 120);
+            ctx.lineTo(150, 390);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Boss character body (cute chibi Mod guard!)
+          const bossShake = s.bossState === 'warning' ? (Math.random() - 0.5) * 6 : 0;
+          ctx.translate(bossX + bossShake, bossY);
+          // Body
+          ctx.fillStyle = s.bossState === 'looking' ? '#e11d48' : '#6366f1';
+          ctx.strokeStyle = '#1e1b4b';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(-30, -10, 60, 72, 22);
+          ctx.fill();
+          ctx.stroke();
+          // Head
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(0, -34, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Mod Cap
+          ctx.fillStyle = '#1e1b4b';
+          ctx.beginPath();
+          ctx.arc(0, -44, 30, Math.PI, 0);
+          ctx.fill();
+
+          if (s.bossState === 'looking') {
+            // Fierce staring eyes looking LEFT!
+            ctx.fillStyle = '#1e1b4b';
+            ctx.beginPath();
+            ctx.arc(-14, -34, 5, 0, Math.PI * 2);
+            ctx.arc(-2, -34, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(-16, -35, 2, 0, Math.PI * 2);
+            ctx.arc(-4, -35, 2, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Facing away / humming
+            ctx.fillStyle = '#475569';
+            ctx.font = '700 13px Prompt, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(s.bossState === 'warning' ? 'เอ๊ะ?!' : '🎵', 0, -76);
+          }
+
+          // Big warning exclamation badge
+          if (s.bossState === 'warning') {
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(0, -92, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 26px Prompt, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('!', 0, -91);
+          } else if (s.bossState === 'looking') {
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.roundRect(-64, -108, 128, 30, 15);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 13px Prompt, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('👁️ จับตาดูอยู่!', 0, -93);
+          }
+          ctx.restore();
+        } else {
+          // Empty chair while Mod is in bathroom!
+          ctx.save();
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.strokeStyle = '#eab308';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(535, 210, 175, 62, 18);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#a16207';
+          ctx.font = '800 15px Prompt, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🚽 Mod ไปห้องน้ำ!', 622, 236);
+          ctx.font = '700 12px Prompt, sans-serif';
+          ctx.fillText('กดค้างปั๊มแต้ม x2 เลย!', 622, 256);
+          ctx.restore();
+        }
+
+        // Particles
+        for (let i = s.particles.length - 1; i >= 0; i--) {
+          const pt = s.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= 0.035 * dt;
+          if (pt.life <= 0) {
+            s.particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Status Pill (Top Left)
+        ctx.save();
+        const statusBg =
+          s.bossState === 'looking'
+            ? 'rgba(225, 29, 72, 0.92)'
+            : s.bossState === 'warning'
+              ? 'rgba(245, 158, 11, 0.94)'
+              : s.bossState === 'bathroom'
+                ? 'rgba(22, 163, 74, 0.92)'
+                : 'rgba(99, 102, 241, 0.9)';
+        ctx.fillStyle = statusBg;
+        ctx.beginPath();
+        ctx.roundRect(18, 16, 225, 40, 20);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 14px Prompt, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const statusLabel =
+          s.bossState === 'looking'
+            ? '🛑 ห้ามขยับ! Mod มองอยู่'
+            : s.bossState === 'warning'
+              ? '⚠️ ระวัง! กำลังจะหันมา!'
+              : s.bossState === 'bathroom'
+                ? '🚽 ปลอดภัย x2! กดค้างเลย'
+                : '✅ ปลอดภัย! กดค้างแอบงีบได้';
+        ctx.fillText(statusLabel, 130, 36);
+        ctx.restore();
+
+        // Score Pill (Top Right)
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(W - 175, 16, 157, 46, 18);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#be185d';
+        ctx.font = '800 22px Prompt, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${Math.floor(s.score).toLocaleString()} pts`, W - 32, 39);
+        ctx.restore();
+
+        // Banner
+        if (s.bannerTimer > 0 && s.bannerText) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, s.bannerTimer / 25);
+          ctx.fillStyle = 'rgba(126, 34, 206, 0.9)';
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 225, 70, 450, 34, 17);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 13px Prompt, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(s.bannerText, W / 2, 88);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      raf = requestAnimationFrame(loop);
+    };
+
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [bestScore, mascot, onGameOver]);
+
+  return (
+    <div className="space-y-3">
+      <div className="relative overflow-hidden rounded-3xl border-2 border-pink-300/80 bg-pink-100 shadow-neon-pink select-none">
+        <canvas
+          ref={canvasRef}
+          width={W}
+          height={H}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            if (stateRef.current.phase !== 'playing') resetAndStart();
+            else stateRef.current.holding = true;
+          }}
+          onPointerUp={() => {
+            stateRef.current.holding = false;
+          }}
+          onPointerLeave={() => {
+            stateRef.current.holding = false;
+          }}
+          onPointerCancel={() => {
+            stateRef.current.holding = false;
+          }}
+          className="block w-full h-auto cursor-pointer touch-none"
+        />
+
+        {phase === 'ready' && (
+          <div
+            onClick={resetAndStart}
+            className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center bg-pink-950/20 backdrop-blur-[1px] p-4 text-center"
+          >
+            <div className="rounded-3xl border-2 border-pink-200 bg-white/95 backdrop-blur-md px-7 py-6 shadow-2xl space-y-3 max-w-sm">
+              <p className="text-lg font-extrabold text-pink-700">
+                💤 แอบงีบ / แอบกินขนมไม่ให้ Mod จับได้!
+              </p>
+              <p className="text-xs text-meekor-ink/75">
+                <strong>กดค้าง (Space / แตะจอค้าง)</strong> เพื่อแอบกินขนม-งีบปั๊มคะแนน แต่เมื่อ Mod ขึ้นเตือน <strong>!</strong> ต้องรีบ <strong>ปล่อยมือ</strong> ทำหน้าเนียนก่อนโดนค้อนแบน 🔨!
+              </p>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-pink-500 px-5 py-2.5 text-xs font-extrabold text-white shadow">
+                <Play className="h-3.5 w-3.5 fill-white" /> เริ่มแอบอู้งาน!
+              </span>
+            </div>
+          </div>
+        )}
+
+        {phase === 'over' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-pink-950/40 backdrop-blur-[2px] p-4 text-center">
+            <div className="rounded-3xl border border-pink-200 bg-white/95 px-7 py-5 shadow-2xl space-y-3 max-w-xs w-full">
+              {isNewBest && (
+                <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-500" /> สถิติใหม่! New Best!
+                </div>
+              )}
+              <h3 className="text-xl font-black text-rose-600">โดน Mod จับได้! 🔨</h3>
+              <p className="text-xs text-meekor-ink/65">โดนค้อนแบนทุบหัวแบนเป็นแพนเค้กเลย!</p>
+              <div className="flex items-center justify-center gap-6 py-1">
+                <div>
+                  <p className="text-[11px] font-bold text-meekor-ink/60">คะแนนรอบนี้</p>
+                  <p className="text-3xl font-black text-pink-600">{score}</p>
+                </div>
+                <div className="h-9 w-px bg-pink-200" />
+                <div>
+                  <p className="text-[11px] font-bold text-meekor-ink/60">สถิติสูงสุด</p>
+                  <p className="flex items-center justify-center gap-1 text-2xl font-black text-amber-600">
+                    <Trophy className="h-5 w-5 text-amber-500" />
+                    {Math.max(score, bestScore)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={resetAndStart}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-pink-500 py-2.5 text-sm font-extrabold text-white shadow-md hover:brightness-105"
+              >
+                <RotateCcw className="h-4 w-4" /> เล่นใหม่อีกครั้ง (Space)
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-meekor-ink/70 px-1">
+        <span>🎮 กดค้าง Space / แตะจอค้าง = แอบงีบ-กินขนม • ปล่อยมือ = ทำหน้าเนียน 😇</span>
+        <span>😜 ระวัง Mod แกล้งหันหลอก • 🚽 ช่วงไปห้องน้ำ แต้ม x2!</span>
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -44,6 +44,7 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
   const [data, setData] = useState<MiniGamesLeaderboardResponse>(EMPTY_BOARD);
   const [toast, setToast] = useState('');
   const [copied, setCopied] = useState(false);
+  const runIdRef = useRef<string | null>(null);
 
   const loadLeaderboard = useCallback(async () => {
     try {
@@ -75,16 +76,33 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
     };
   }, [socket]);
 
+  const handleGameStart = useCallback(async () => {
+    if (!guestToken) return;
+    runIdRef.current = null;
+    try {
+      const res = await apiFetch<{ ok: boolean; runId: string }>(`/api/games/${gameId}/start`, {
+        method: 'POST',
+        guestToken
+      });
+      if (res.runId) runIdRef.current = res.runId;
+    } catch {
+      // ignore
+    }
+  }, [gameId, guestToken]);
+
   const handleGameOver = useCallback(
     async (finalScore: number) => {
       if (!guestToken || finalScore <= 0) return;
+      const runId = runIdRef.current;
+      runIdRef.current = null;
+      if (!runId) return;
       try {
         const res = await apiFetch<
           MiniGamesLeaderboardResponse & { ok: boolean; isNewRecord: boolean }
         >(`/api/games/${gameId}/score`, {
           method: 'POST',
           guestToken,
-          body: JSON.stringify({ score: finalScore, mascot })
+          body: JSON.stringify({ score: finalScore, mascot, runId })
         });
         setData({
           leaderboards: res.leaderboards,
@@ -236,6 +254,7 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
                 key={`flappy-${mascot}`}
                 mascot={mascot}
                 bestScore={myGameBest}
+                onGameStart={handleGameStart}
                 onGameOver={handleGameOver}
               />
             ) : (
@@ -243,6 +262,7 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
                 key={`runner-${mascot}`}
                 mascot={mascot}
                 bestScore={myGameBest}
+                onGameStart={handleGameStart}
                 onGameOver={handleGameOver}
               />
             )}
@@ -319,7 +339,7 @@ export function GamePlayShell({ gameId }: { gameId: MiniGameId }) {
                           </div>
                         </div>
                         <span className="shrink-0 font-mono text-sm font-black text-amber-600">
-                          {row.totalScore.toLocaleString()}
+                          {row.totalScore.toLocaleString()} 🏆
                         </span>
                       </div>
                     );

@@ -65,10 +65,12 @@ const JUMP_VY = -13.2;
 export function DashRunnerGame({
   mascot,
   bestScore,
+  onGameStart,
   onGameOver
 }: {
   mascot: MascotCharacterId;
   bestScore: number;
+  onGameStart?: () => void;
   onGameOver: (score: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -179,8 +181,9 @@ export function DashRunnerGame({
     setScore(0);
     setIsNewBest(false);
     setPhase('playing');
+    onGameStart?.();
     playClick();
-  }, []);
+  }, [onGameStart]);
 
   const jump = useCallback(() => {
     const s = stateRef.current;
@@ -402,7 +405,7 @@ export function DashRunnerGame({
             playReveal();
           }
 
-          // Event-specific spawns
+          // Event-specific spawns (balanced Fever pacing so scores stay rewarding without inflating)
           if (s.eventType === 'fever') {
             s.feverTreatCooldown -= dt;
             if (s.feverTreatCooldown <= 0) {
@@ -410,11 +413,11 @@ export function DashRunnerGame({
                 x: W + 20,
                 y: GROUND_Y - 45 - Math.random() * 140,
                 emoji: Math.random() > 0.5 ? '⭐' : '💖',
-                points: 20,
+                points: 8,
                 phase: Math.random() * Math.PI * 2,
                 collected: false
               });
-              s.feverTreatCooldown = 16;
+              s.feverTreatCooldown = 26;
             }
           } else if (s.eventType === 'storm') {
             s.meteorCooldown -= dt;
@@ -573,7 +576,7 @@ export function DashRunnerGame({
                   s.combo += 1;
                   s.comboDecay = 160;
                   const feverMult = s.eventType === 'fever' ? 2 : 1;
-                  const comboBonus = s.combo >= 3 ? Math.min(20, s.combo * 3) : 0;
+                  const comboBonus = s.combo >= 3 ? Math.min(8, s.combo * 2) : 0;
                   const gained = (t.points + comboBonus) * feverMult;
                   s.bonus += gained;
                   setScore(Math.floor(s.distance) + s.bonus);

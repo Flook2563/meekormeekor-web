@@ -78,7 +78,8 @@ export default function GamesHubPage() {
     );
   }
 
-  const myTotal = (data.myBest.flappy ?? 0) + (data.myBest.runner ?? 0);
+  const myHallRow = guest ? data.hallOfFame.find((h) => h.guestId === guest.id) : null;
+  const myHallPoints = myHallRow?.totalScore ?? 0;
 
   return (
     <div className="min-h-screen pb-16">
@@ -105,9 +106,9 @@ export default function GamesHubPage() {
             <div className="flex items-center gap-3 self-start rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-pink-50 px-4 py-3 shadow-sm sm:self-center">
               <Crown className="h-6 w-6 text-amber-500 shrink-0" />
               <div>
-                <p className="text-[11px] font-bold text-amber-800/80">คะแนนรวมทุกเกมของคุณ</p>
+                <p className="text-[11px] font-bold text-amber-800/80">คะแนน Hall of Fame ของคุณ</p>
                 <p className="text-xl font-black text-amber-700">
-                  {myTotal.toLocaleString()} <span className="text-xs font-bold">pts</span>
+                  {myHallPoints.toLocaleString()} <span className="text-xs font-bold">🏆</span>
                 </p>
               </div>
             </div>
@@ -286,7 +287,7 @@ export default function GamesHubPage() {
                           </div>
                         </div>
                         <span className="shrink-0 font-mono text-sm font-black text-amber-600">
-                          {row.totalScore.toLocaleString()}
+                          {row.totalScore.toLocaleString()} 🏆
                         </span>
                       </div>
                     );
@@ -337,7 +338,9 @@ export default function GamesHubPage() {
 
             <div className="rounded-2xl border border-pink-100 bg-pink-50/50 p-3 text-[11px] text-meekor-ink/70 flex items-center gap-2">
               <Flame className="h-4 w-4 shrink-0 text-rose-500" />
-              <span>คะแนนรวมคำนวณจากสถิติสูงสุดของทุกเกมในหมวดนี้รวมกัน!</span>
+              <span>
+                <strong>Hall of Fame</strong> คิดจากแต้มอันดับแต่ละเกม (#1 = 100 🏆, #2 = 85 🏆, #3 = 72 🏆...) เพื่อความเท่าเทียมทุกเกม!
+              </span>
             </div>
           </aside>
         </div>

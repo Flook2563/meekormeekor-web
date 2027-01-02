@@ -59,10 +59,12 @@ const FLAP_VY = -7.6;
 export function FlappyMascotGame({
   mascot,
   bestScore,
+  onGameStart,
   onGameOver
 }: {
   mascot: MascotCharacterId;
   bestScore: number;
+  onGameStart?: () => void;
   onGameOver: (score: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -160,9 +162,10 @@ export function FlappyMascotGame({
     setScore(0);
     setIsNewBest(false);
     setPhase('playing');
+    onGameStart?.();
     playClick();
     spawnParticles(PLAYER_X - 18, s.y + 4, mascot === 'duck' ? '#fef08a' : '#fbcfe8', 5, 'feather');
-  }, [mascot]);
+  }, [mascot, onGameStart]);
 
   const flap = useCallback(() => {
     const s = stateRef.current;

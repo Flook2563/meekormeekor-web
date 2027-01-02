@@ -1282,39 +1282,49 @@ export class AppStore {
     const flappyList = sortEntries(this.data.miniGameScores.flappy);
     const runnerList = sortEntries(this.data.miniGameScores.runner);
 
+    // Fair Rank Points per game (so high-number games like Runner never drown out Flappy or future games)
+    // #1 = 100, #2 = 85, #3 = 72, #4 = 62, #5 = 54, #6 = 47, #7 = 41, #8 = 36, ... min 10 pts
+    const RANK_POINTS = [100, 85, 72, 62, 54, 47, 41, 36, 32, 28, 25, 22, 20, 18, 16, 14, 13, 12, 11, 10];
+    const pointsForRank = (idx: number) => RANK_POINTS[idx] ?? 10;
+
     const hallMap = new Map<string, MiniGameHallEntry>();
-    for (const e of Object.values(this.data.miniGameScores.flappy)) {
-      if (e.bestScore <= 0) continue;
+    flappyList.forEach((e, idx) => {
+      const pts = pointsForRank(idx);
       hallMap.set(e.guestId, {
         guestId: e.guestId,
         displayName: e.displayName,
-        totalScore: e.bestScore,
+        totalScore: pts,
         flappyBest: e.bestScore,
         runnerBest: 0,
         mascot: e.mascot
       });
-    }
-    for (const e of Object.values(this.data.miniGameScores.runner)) {
-      if (e.bestScore <= 0) continue;
+    });
+
+    runnerList.forEach((e, idx) => {
+      const pts = pointsForRank(idx);
       const cur = hallMap.get(e.guestId);
       if (cur) {
         cur.displayName = e.displayName;
         cur.runnerBest = e.bestScore;
-        cur.totalScore = cur.flappyBest + cur.runnerBest;
+        cur.totalScore += pts;
       } else {
         hallMap.set(e.guestId, {
           guestId: e.guestId,
           displayName: e.displayName,
-          totalScore: e.bestScore,
+          totalScore: pts,
           flappyBest: 0,
           runnerBest: e.bestScore,
           mascot: e.mascot
         });
       }
-    }
+    });
 
     const hallOfFame = Array.from(hallMap.values())
-      .sort((a, b) => b.totalScore - a.totalScore)
+      .sort((a, b) => {
+        const diff = b.totalScore - a.totalScore;
+        if (diff !== 0) return diff;
+        return b.flappyBest + b.runnerBest - (a.flappyBest + a.runnerBest);
+      })
       .slice(0, 20);
 
     return {

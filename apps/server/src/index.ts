@@ -1452,11 +1452,43 @@ app.delete('/api/admin/voice', { preHandler: requireSuperAdmin }, async () => {
   return { ok: true };
 });
 
-// ---- Mini-Games Arcade & Leaderboard ----
+// ---- Mini-Games Arcade & Leaderboard (with Server-Side Run Validation) ----
+const activeGameRuns = new Map<
+  string,
+  { guestId: string; gameId: 'flappy' | 'runner'; startedAt: number }
+>();
+
+// Cleanup stale game run tokens older than 30 minutes
+setInterval(() => {
+  const cutoff = Date.now() - 30 * 60 * 1000;
+  for (const [runId, info] of activeGameRuns.entries()) {
+    if (info.startedAt < cutoff) activeGameRuns.delete(runId);
+  }
+}, 5 * 60 * 1000);
+
 app.get('/api/games/leaderboard', async (req) => {
   const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
   const guest = token ? store.getGuestByToken(token) : undefined;
   return store.getMiniGamesLeaderboard(guest?.id);
+});
+
+app.post('/api/games/:gameId/start', async (req, reply) => {
+  const settings = store.getSettings();
+  if (settings.gamesEnabled === false) {
+    return reply.code(403).send({ error: 'หมวดหมู่เกมปิดชั่วคราว' });
+  }
+  const { gameId } = req.params as { gameId: string };
+  if (gameId !== 'flappy' && gameId !== 'runner') {
+    return reply.code(400).send({ error: 'ไม่พบเกมนี้ในระบบ' });
+  }
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนเริ่มเกม' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const runId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  activeGameRuns.set(runId, { guestId: guest.id, gameId, startedAt: Date.now() });
+  return { ok: true, runId };
 });
 
 app.post('/api/games/:gameId/score', async (req, reply) => {
@@ -1478,9 +1510,29 @@ app.post('/api/games/:gameId/score', async (req, reply) => {
     return reply.code(429).send({ error: 'ส่งคะแนนเร็วเกินไป รอสักครู่' });
   }
 
-  const body = req.body as { score?: number; mascot?: string };
-  const score = Math.max(0, Math.min(50000, Math.floor(Number(body?.score) || 0)));
+  const body = req.body as { score?: number; mascot?: string; runId?: string };
+  const rawScore = Math.max(0, Math.floor(Number(body?.score) || 0));
   const mascot = body?.mascot === 'duck' ? 'duck' : 'bear';
+
+  // Anti-cheat: require valid server-issued runId and verify realistic score/sec ceiling
+  const runInfo = body?.runId ? activeGameRuns.get(body.runId) : undefined;
+  if (!runInfo || runInfo.guestId !== guest.id || runInfo.gameId !== gameId) {
+    return reply.code(400).send({ error: 'ไม่พบเซสชันการเล่นที่ถูกต้อง กรุณาเริ่มรอบใหม่' });
+  }
+  activeGameRuns.delete(body.runId!);
+
+  const elapsedSec = Math.max(1, (Date.now() - runInfo.startedAt) / 1000);
+  const maxRealisticScore =
+    gameId === 'flappy'
+      ? Math.ceil(elapsedSec * 4.5 + 10)
+      : Math.ceil(elapsedSec * 42 + 45);
+
+  if (rawScore > maxRealisticScore) {
+    return reply.code(400).send({ error: 'คะแนนผิดปกติเกินเวลาที่เล่นจริง ระบบไม่บันทึกคะแนนนี้' });
+  }
+
+  const hardCap = gameId === 'flappy' ? 2000 : 15000;
+  const score = Math.min(hardCap, rawScore);
 
   const result = store.submitMiniGameScore({
     gameId,

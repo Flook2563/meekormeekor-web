@@ -838,7 +838,7 @@ app.delete('/api/admin/wall/:id', { preHandler: requireAdmin }, async (req, repl
   return { ok: true };
 });
 
-app.delete('/api/admin/wall', { preHandler: requireAdmin }, async () => {
+app.delete('/api/admin/wall', { preHandler: requireSuperAdmin }, async () => {
   store.clearWallMessages();
   io.emit('wall:updated', []);
   return { ok: true };
@@ -1230,7 +1230,7 @@ app.delete('/api/admin/doodles/:id', { preHandler: requireAdmin }, async (req, r
   return { ok: true };
 });
 
-app.delete('/api/admin/doodles', { preHandler: requireAdmin }, async () => {
+app.delete('/api/admin/doodles', { preHandler: requireSuperAdmin }, async () => {
   store.clearDoodles();
   io.emit('doodle:updated', []);
   return { ok: true };
@@ -1422,7 +1422,7 @@ app.delete('/api/admin/voice/:id', { preHandler: requireAdmin }, async (req, rep
   return { ok: true };
 });
 
-app.delete('/api/admin/voice', { preHandler: requireAdmin }, async () => {
+app.delete('/api/admin/voice', { preHandler: requireSuperAdmin }, async () => {
   const removed = store.clearVoiceTapes();
   for (const item of removed) {
     if (item.audioUrl?.startsWith('/api/uploads/')) {

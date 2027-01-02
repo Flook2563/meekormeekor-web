@@ -28,7 +28,8 @@ const WALL_PER_PAGE = 20;
 const VOICE_PER_PAGE = 20;
 
 export default function AdminModerationPage() {
-  const { adminToken, settings, socket, refreshSettings } = useApp();
+  const { adminToken, adminRole, settings, socket, refreshSettings } = useApp();
+  const isSuperAdmin = adminRole === 'superadmin';
   const [activeTab, setActiveTab] = useState<'wall' | 'qa' | 'voice'>('wall');
   const [messages, setMessages] = useState<WallMessage[]>([]);
   const [voiceTapes, setVoiceTapes] = useState<VoiceTapeItem[]>([]);
@@ -411,13 +412,15 @@ export default function AdminModerationPage() {
                     >
                       <Download className="h-3.5 w-3.5" /> Export Sheet (CSV)
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleClearAllWall}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> ล้างข้อความทั้งหมด
-                    </button>
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        onClick={handleClearAllWall}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> ล้างข้อความทั้งหมด
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

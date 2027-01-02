@@ -130,7 +130,8 @@ function PaginationBar({
 }
 
 export default function AdminFunPage() {
-  const { guest, adminToken, socket } = useApp();
+  const { guest, adminToken, adminRole, socket } = useApp();
+  const isSuperAdmin = adminRole === 'superadmin';
 
   // Tabs & Pagination / Search state
   const [activeTab, setActiveTab] = useState<'clips' | 'gallery' | 'doodles'>('clips');
@@ -848,7 +849,7 @@ export default function AdminFunPage() {
                   </button>
                 )}
               </div>
-              {doodles.length > 0 && (
+              {isSuperAdmin && doodles.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClearDoodles}

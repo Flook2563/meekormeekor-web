@@ -15,6 +15,11 @@ import {
   type DoodleItem,
   type GalleryPhoto,
   type GuestProfile,
+  type MascotCharacterId,
+  type MiniGameHallEntry,
+  type MiniGameId,
+  type MiniGameScoreEntry,
+  type MiniGamesLeaderboardResponse,
   type ModerationStatus,
   type QAPrompt,
   type QAPromptType,
@@ -45,6 +50,7 @@ interface PersistedData {
   coupleWishes: CoupleWish[];
   doodles: DoodleItem[];
   voiceTapes: VoiceTapeItem[];
+  miniGameScores: Record<MiniGameId, Record<string, MiniGameScoreEntry>>;
   galleryPhotos: GalleryPhoto[];
   clips: ClipItem[];
   siteSettings: SiteSettings;
@@ -128,6 +134,7 @@ function createSeedData(): PersistedData {
       recapItems: [],
       doodles: [],
       voiceTapes: [],
+      miniGameScores: { flappy: {}, runner: {} },
       shipHeartCount: 0,
       coupleWishes: [],
       galleryPhotos: [],
@@ -338,6 +345,7 @@ function createSeedData(): PersistedData {
     ],
     doodles: [],
     voiceTapes: [],
+    miniGameScores: { flappy: {}, runner: {} },
     shipHeartCount: 0,
     coupleWishes: [],
     galleryPhotos: [
@@ -419,6 +427,10 @@ export class AppStore {
           coupleWishes: parsed.coupleWishes ?? [],
           doodles: parsed.doodles ?? seed.doodles,
           voiceTapes: parsed.voiceTapes ?? seed.voiceTapes,
+          miniGameScores: {
+            flappy: parsed.miniGameScores?.flappy ?? {},
+            runner: parsed.miniGameScores?.runner ?? {}
+          },
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
@@ -471,6 +483,10 @@ export class AppStore {
           coupleWishes: parsed.coupleWishes ?? [],
           doodles: parsed.doodles ?? seed.doodles,
           voiceTapes: parsed.voiceTapes ?? seed.voiceTapes,
+          miniGameScores: {
+            flappy: parsed.miniGameScores?.flappy ?? {},
+            runner: parsed.miniGameScores?.runner ?? {}
+          },
           galleryPhotos: parsed.galleryPhotos ?? seed.galleryPhotos,
           clips: parsed.clips ?? seed.clips,
           siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(parsed.siteSettings ?? {}) },
@@ -1216,6 +1232,109 @@ export class AppStore {
     return removed;
   }
 
+  // ---- Mini-Games Arcade & Leaderboards ----
+  private ensureMiniGameBuckets(): void {
+    if (!this.data.miniGameScores) {
+      this.data.miniGameScores = { flappy: {}, runner: {} };
+    }
+    if (!this.data.miniGameScores.flappy) this.data.miniGameScores.flappy = {};
+    if (!this.data.miniGameScores.runner) this.data.miniGameScores.runner = {};
+  }
+
+  submitMiniGameScore(input: {
+    gameId: MiniGameId;
+    guestId: string;
+    displayName: string;
+    score: number;
+    mascot: MascotCharacterId;
+  }): { entry: MiniGameScoreEntry; isNewRecord: boolean } {
+    this.ensureMiniGameBuckets();
+    const bucket = this.data.miniGameScores[input.gameId];
+    const existing = bucket[input.guestId];
+    const safeScore = Math.max(0, Math.min(50000, Math.floor(input.score)));
+    const isNewRecord = !existing || safeScore > existing.bestScore;
+
+    const entry: MiniGameScoreEntry = {
+      guestId: input.guestId,
+      displayName: input.displayName,
+      bestScore: isNewRecord ? safeScore : existing.bestScore,
+      playsCount: (existing?.playsCount ?? 0) + 1,
+      mascot: isNewRecord ? input.mascot : (existing?.mascot ?? input.mascot),
+      updatedAt: isNewRecord ? new Date().toISOString() : (existing?.updatedAt ?? new Date().toISOString())
+    };
+    bucket[input.guestId] = entry;
+    this.scheduleSave();
+    return { entry, isNewRecord };
+  }
+
+  getMiniGamesLeaderboard(viewerGuestId?: string): MiniGamesLeaderboardResponse {
+    this.ensureMiniGameBuckets();
+    const sortEntries = (bucket: Record<string, MiniGameScoreEntry>) =>
+      Object.values(bucket)
+        .filter((e) => e.bestScore > 0)
+        .sort((a, b) => {
+          const diff = b.bestScore - a.bestScore;
+          if (diff !== 0) return diff;
+          return a.updatedAt.localeCompare(b.updatedAt);
+        })
+        .slice(0, 20);
+
+    const flappyList = sortEntries(this.data.miniGameScores.flappy);
+    const runnerList = sortEntries(this.data.miniGameScores.runner);
+
+    const hallMap = new Map<string, MiniGameHallEntry>();
+    for (const e of Object.values(this.data.miniGameScores.flappy)) {
+      if (e.bestScore <= 0) continue;
+      hallMap.set(e.guestId, {
+        guestId: e.guestId,
+        displayName: e.displayName,
+        totalScore: e.bestScore,
+        flappyBest: e.bestScore,
+        runnerBest: 0,
+        mascot: e.mascot
+      });
+    }
+    for (const e of Object.values(this.data.miniGameScores.runner)) {
+      if (e.bestScore <= 0) continue;
+      const cur = hallMap.get(e.guestId);
+      if (cur) {
+        cur.displayName = e.displayName;
+        cur.runnerBest = e.bestScore;
+        cur.totalScore = cur.flappyBest + cur.runnerBest;
+      } else {
+        hallMap.set(e.guestId, {
+          guestId: e.guestId,
+          displayName: e.displayName,
+          totalScore: e.bestScore,
+          flappyBest: 0,
+          runnerBest: e.bestScore,
+          mascot: e.mascot
+        });
+      }
+    }
+
+    const hallOfFame = Array.from(hallMap.values())
+      .sort((a, b) => b.totalScore - a.totalScore)
+      .slice(0, 20);
+
+    return {
+      leaderboards: {
+        flappy: flappyList,
+        runner: runnerList
+      },
+      hallOfFame,
+      myBest: {
+        flappy: viewerGuestId ? (this.data.miniGameScores.flappy[viewerGuestId]?.bestScore ?? 0) : 0,
+        runner: viewerGuestId ? (this.data.miniGameScores.runner[viewerGuestId]?.bestScore ?? 0) : 0
+      }
+    };
+  }
+
+  clearMiniGameScores(): void {
+    this.data.miniGameScores = { flappy: {}, runner: {} };
+    this.scheduleSave();
+  }
+
   // ---- Memory & Meme Gallery ----
   listGalleryPhotos(includeAll = false, viewerGuestId?: string): GalleryPhoto[] {
     const items = includeAll
@@ -1733,6 +1852,7 @@ export class AppStore {
     this.data.wallMessages = [];
     this.data.doodles = [];
     this.data.voiceTapes = [];
+    this.data.miniGameScores = { flappy: {}, runner: {} };
     this.data.qaResponses = [];
     this.data.quizFinalResults = {};
     this.data.quizHistory = [];

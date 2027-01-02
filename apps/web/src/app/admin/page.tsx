@@ -435,6 +435,7 @@ export default function AdminOverviewPage() {
                     ['cardEnabled', 'เปิดเมนู Souvenir Card'],
                     ['doodleEnabled', 'เปิดเมนู กระดานวาดรูป'],
                     ['voiceEnabled', 'เปิดเมนู ตู้เทปฝากเสียง 📼'],
+                    ['gamesEnabled', 'เปิดเมนู หมวดหมู่เกม 🎮'],
                     ['galleryEnabled', 'เปิดเมนู แกลเลอรีมีม'],
                     ['clipsEnabled', 'เปิดเมนู คลิปแห่งปี (TikTok)'],
                     ['personaEnabled', 'เปิดเมนู ทายสายชาวแชท 🎭'],

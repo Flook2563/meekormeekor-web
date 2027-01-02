@@ -84,6 +84,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/relationship': 'Relationship (หมี & เป็ด)',
   '/doodle': 'กระดานวาดรูป',
   '/voice': 'ตู้เทปฝากเสียง',
+  '/games': 'หมวดหมู่เกม (Game Arcade)',
   '/persona': 'ทายสายชาวแชท',
   '/card': 'การ์ดที่ระลึก VIP',
   '/gallery': 'แกลเลอรีภาพ',
@@ -1448,6 +1449,62 @@ app.delete('/api/admin/voice', { preHandler: requireSuperAdmin }, async () => {
     }
   }
   io.emit('voice:updated', []);
+  return { ok: true };
+});
+
+// ---- Mini-Games Arcade & Leaderboard ----
+app.get('/api/games/leaderboard', async (req) => {
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = token ? store.getGuestByToken(token) : undefined;
+  return store.getMiniGamesLeaderboard(guest?.id);
+});
+
+app.post('/api/games/:gameId/score', async (req, reply) => {
+  const settings = store.getSettings();
+  if (settings.gamesEnabled === false) {
+    return reply.code(403).send({ error: 'หมวดหมู่เกมปิดชั่วคราว' });
+  }
+  const { gameId } = req.params as { gameId: string };
+  if (gameId !== 'flappy' && gameId !== 'runner') {
+    return reply.code(400).send({ error: 'ไม่พบเกมนี้ในระบบ' });
+  }
+  const token = (req.headers['x-guest-token'] as string | undefined) ?? '';
+  const guest = store.getGuestByToken(token);
+  if (!guest) return reply.code(401).send({ error: 'กรุณาตั้งชื่อเล่นก่อนบันทึกคะแนน' });
+  if (guest.isBanned) return reply.code(403).send({ error: 'บัญชีถูกระงับการใช้งาน' });
+
+  const rl = await rateLimiter.checkRateLimit(`game:${gameId}:${guest.id}`, 2000);
+  if (!rl.allowed) {
+    return reply.code(429).send({ error: 'ส่งคะแนนเร็วเกินไป รอสักครู่' });
+  }
+
+  const body = req.body as { score?: number; mascot?: string };
+  const score = Math.max(0, Math.min(50000, Math.floor(Number(body?.score) || 0)));
+  const mascot = body?.mascot === 'duck' ? 'duck' : 'bear';
+
+  const result = store.submitMiniGameScore({
+    gameId,
+    guestId: guest.id,
+    displayName: guest.displayName,
+    score,
+    mascot
+  });
+
+  const snapshot = store.getMiniGamesLeaderboard(guest.id);
+  if (result.isNewRecord) {
+    io.emit('games:leaderboard', store.getMiniGamesLeaderboard());
+  }
+  return {
+    ok: true,
+    isNewRecord: result.isNewRecord,
+    entry: result.entry,
+    ...snapshot
+  };
+});
+
+app.delete('/api/admin/games/scores', { preHandler: requireSuperAdmin }, async () => {
+  store.clearMiniGameScores();
+  io.emit('games:leaderboard', store.getMiniGamesLeaderboard());
   return { ok: true };
 });
 

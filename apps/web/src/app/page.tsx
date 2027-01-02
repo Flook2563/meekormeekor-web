@@ -156,8 +156,17 @@ export default function HomePage() {
       title: 'ตู้เทปคาสเซ็ตต์ฝากเสียง 📼',
       desc: 'อัดข้อความเสียง ร้องเพลง ใส่ฟิลเตอร์เปลี่ยนเสียง ส่งขึ้นชั้นวางให้สุ่มเปิดบนสตรีม!',
       icon: Mic,
-      badge: 'NEW • Voice',
+      badge: 'Voice',
       accent: 'from-fuchsia-400 to-purple-500'
+    },
+    {
+      href: '/games',
+      enabled: settings.gamesEnabled ?? true,
+      title: 'หมวดหมู่เกมอาเขต 🎮',
+      desc: 'เล่น Flappy น้องหมี/เป็ด & Dash Runner แข่งสะสมคะแนนขึ้นตาราง Leaderboard!',
+      icon: Gamepad2,
+      badge: 'NEW • Games',
+      accent: 'from-amber-400 to-pink-500'
     }
   ].filter((item) => item.enabled);
 

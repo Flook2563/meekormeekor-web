@@ -1,0 +1,586 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import type { MascotCharacterId } from '@meekor/shared';
+import { playClick, playLike, playVictory } from '@/lib/sfx';
+import { loadGameImage } from './spriteUtils';
+import { drawAnimatedMascot, type MascotMood } from './mascotRenderer';
+
+interface Pipe {
+  x: number;
+  gapY: number;
+  gapH: number;
+  passed: boolean;
+  starY: number;
+  starCollected: boolean;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  color: string;
+  size: number;
+  kind?: 'dot' | 'feather';
+  rot?: number;
+}
+
+interface FloatingText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+}
+
+interface Cloud {
+  x: number;
+  y: number;
+  scale: number;
+  speed: number;
+}
+
+const W = 800;
+const H = 450;
+const PLAYER_X = 185;
+const PLAYER_R = 23;
+const PIPE_W = 68;
+const GRAVITY = 0.42;
+const FLAP_VY = -7.6;
+
+export function FlappyMascotGame({
+  mascot,
+  bestScore,
+  onGameOver
+}: {
+  mascot: MascotCharacterId;
+  bestScore: number;
+  onGameOver: (score: number) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'over'>('ready');
+  const [score, setScore] = useState(0);
+  const [isNewBest, setIsNewBest] = useState(false);
+
+  const bgRef = useRef<HTMLImageElement | null>(null);
+  const stateRef = useRef({
+    phase: 'ready' as 'ready' | 'playing' | 'over',
+    y: H * 0.45,
+    vy: 0,
+    score: 0,
+    bgX: 0,
+    groundX: 0,
+    frame: 0,
+    flapImpulse: 0,
+    happyTimer: 0,
+    squashX: 1,
+    squashY: 1,
+    shake: 0,
+    pipes: [] as Pipe[],
+    particles: [] as Particle[],
+    popups: [] as FloatingText[],
+    clouds: [
+      { x: 110, y: 72, scale: 0.9, speed: 0.45 },
+      { x: 370, y: 52, scale: 1.15, speed: 0.35 },
+      { x: 640, y: 88, scale: 0.8, speed: 0.55 }
+    ] as Cloud[]
+  });
+
+  useEffect(() => {
+    loadGameImage('/images/games/flappy-bg.jpg')
+      .then((img) => {
+        bgRef.current = img;
+      })
+      .catch(() => {});
+  }, []);
+
+  const spawnParticles = (
+    x: number,
+    y: number,
+    color: string,
+    count = 8,
+    kind: 'dot' | 'feather' = 'dot'
+  ) => {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 1.2 + Math.random() * 3.2;
+      stateRef.current.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd - (kind === 'feather' ? 1.5 : 0),
+        vy: Math.sin(angle) * spd,
+        life: 1,
+        color,
+        size: kind === 'feather' ? 6 + Math.random() * 3 : 3 + Math.random() * 4,
+        kind,
+        rot: Math.random() * Math.PI
+      });
+    }
+  };
+
+  const spawnPopup = (x: number, y: number, text: string, color: string) => {
+    stateRef.current.popups.push({ x, y, text, color, life: 1 });
+  };
+
+  const resetAndStart = useCallback(() => {
+    const s = stateRef.current;
+    s.phase = 'playing';
+    s.y = H * 0.45;
+    s.vy = FLAP_VY;
+    s.score = 0;
+    s.frame = 0;
+    s.flapImpulse = 1;
+    s.happyTimer = 0;
+    s.squashX = 0.88;
+    s.squashY = 1.14;
+    s.shake = 0;
+    s.pipes = [];
+    s.particles = [];
+    s.popups = [];
+    setScore(0);
+    setIsNewBest(false);
+    setPhase('playing');
+    playClick();
+    spawnParticles(PLAYER_X - 18, s.y + 4, mascot === 'duck' ? '#fef08a' : '#fbcfe8', 5, 'feather');
+  }, [mascot]);
+
+  const flap = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase === 'ready' || s.phase === 'over') {
+      resetAndStart();
+      return;
+    }
+    s.vy = FLAP_VY;
+    s.flapImpulse = 1;
+    s.squashX = 0.88;
+    s.squashY = 1.15;
+    playClick();
+    spawnParticles(PLAYER_X - 18, s.y + 4, mascot === 'duck' ? '#fef08a' : '#fbcfe8', 4, 'feather');
+  }, [mascot, resetAndStart]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.key.toLowerCase() === 'w') {
+        e.preventDefault();
+        flap();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [flap]);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastTime = performance.now();
+
+    const triggerOver = () => {
+      const s = stateRef.current;
+      if (s.phase === 'over') return;
+      s.phase = 'over';
+      s.shake = 12;
+      setPhase('over');
+      spawnParticles(PLAYER_X, s.y, '#fb7185', 20, 'dot');
+      if (s.score > bestScore && s.score > 0) {
+        setIsNewBest(true);
+        playVictory();
+      }
+      onGameOver(s.score);
+    };
+
+    const loop = (now: number) => {
+      const dt = Math.min(2, (now - lastTime) / 16.666);
+      lastTime = now;
+
+      const s = stateRef.current;
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+
+      if (ctx) {
+        const speed = s.phase === 'playing' ? Math.min(5.6, 3.1 + s.score * 0.03) : 1.0;
+        s.bgX = (s.bgX - speed * 0.35 * dt) % W;
+        s.groundX = (s.groundX - speed * dt) % 64;
+        s.flapImpulse = Math.max(0, s.flapImpulse - 0.075 * dt);
+        s.happyTimer = Math.max(0, s.happyTimer - 0.025 * dt);
+        s.squashX += (1 - s.squashX) * 0.16 * dt;
+        s.squashY += (1 - s.squashY) * 0.16 * dt;
+        s.shake = Math.max(0, s.shake - 0.9 * dt);
+
+        ctx.save();
+        if (s.shake > 0.2) {
+          ctx.translate(
+            (Math.random() - 0.5) * s.shake,
+            (Math.random() - 0.5) * s.shake
+          );
+        }
+
+        // Layer 1: Scenic pastel backdrop
+        if (bgRef.current) {
+          ctx.drawImage(bgRef.current, s.bgX, 0, W, H);
+          ctx.drawImage(bgRef.current, s.bgX + W, 0, W, H);
+        } else {
+          const grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0, '#fbcfe8');
+          grad.addColorStop(0.5, '#e9d5ff');
+          grad.addColorStop(1, '#bae6fd');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // Layer 2: Drifting fluffy parallax clouds
+        for (const c of s.clouds) {
+          c.x -= (c.speed + (s.phase === 'playing' ? speed * 0.18 : 0.15)) * dt;
+          if (c.x < -110) c.x = W + 90;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(c.scale, c.scale);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.arc(22, -6, 26, 0, Math.PI * 2);
+          ctx.arc(46, 0, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (s.phase === 'ready') {
+          s.frame += dt;
+          s.y = H * 0.45 + Math.sin(s.frame * 0.08) * 10;
+        } else if (s.phase === 'playing') {
+          s.frame += dt;
+          s.vy += GRAVITY * dt;
+          s.y += s.vy * dt;
+
+          const lastPipe = s.pipes[s.pipes.length - 1];
+          const spacing = Math.max(225, 290 - s.score * 1.1);
+          if (!lastPipe || W - lastPipe.x >= spacing) {
+            const gapH = Math.max(128, 160 - s.score * 0.45);
+            const gapY = 92 + Math.random() * (H - 196 - gapH) + gapH / 2;
+            s.pipes.push({
+              x: W + 40,
+              gapY,
+              gapH,
+              passed: false,
+              starY: gapY + (Math.random() - 0.5) * (gapH * 0.34),
+              starCollected: false
+            });
+          }
+
+          for (let i = s.pipes.length - 1; i >= 0; i--) {
+            const p = s.pipes[i];
+            p.x -= speed * dt;
+
+            const topBottom = p.gapY - p.gapH / 2;
+            const botTop = p.gapY + p.gapH / 2;
+
+            // Star pickup
+            if (!p.starCollected) {
+              const dx = PLAYER_X - (p.x + PIPE_W / 2);
+              const dy = s.y - p.starY;
+              if (dx * dx + dy * dy < (PLAYER_R + 20) ** 2) {
+                p.starCollected = true;
+                s.score += 3;
+                s.happyTimer = 1;
+                setScore(s.score);
+                playLike();
+                spawnParticles(p.x + PIPE_W / 2, p.starY, '#fde047', 14, 'dot');
+                spawnPopup(p.x + PIPE_W / 2, p.starY - 12, '+3 ⭐', '#f59e0b');
+              }
+            }
+
+            // Pass pipe
+            if (!p.passed && p.x + PIPE_W < PLAYER_X) {
+              p.passed = true;
+              s.score += 1;
+              setScore(s.score);
+              spawnPopup(PLAYER_X + 18, s.y - 30, '+1', '#ec4899');
+            }
+
+            const hitR = PLAYER_R - 5;
+            if (PLAYER_X + hitR > p.x && PLAYER_X - hitR < p.x + PIPE_W) {
+              if (s.y - hitR < topBottom || s.y + hitR > botTop) {
+                triggerOver();
+              }
+            }
+
+            if (p.x + PIPE_W < -30) {
+              s.pipes.splice(i, 1);
+            }
+          }
+
+          if (s.y + PLAYER_R > H - 24 || s.y - PLAYER_R < 6) {
+            triggerOver();
+          }
+        } else {
+          s.frame += dt;
+        }
+
+        // Layer 3: Glossy 3D pastel candy pipes & glowing stars
+        for (const p of s.pipes) {
+          const topH = p.gapY - p.gapH / 2;
+          const botY = p.gapY + p.gapH / 2;
+          const botH = H - botY;
+
+          const pipeGrad = ctx.createLinearGradient(p.x, 0, p.x + PIPE_W, 0);
+          pipeGrad.addColorStop(0, '#db2777');
+          pipeGrad.addColorStop(0.28, '#f9a8d4');
+          pipeGrad.addColorStop(0.55, '#f472b6');
+          pipeGrad.addColorStop(1, '#be185d');
+
+          ctx.fillStyle = pipeGrad;
+          ctx.strokeStyle = '#831843';
+          ctx.lineWidth = 3;
+
+          // Top pipe + glossy highlight
+          ctx.beginPath();
+          ctx.roundRect(p.x, -6, PIPE_W, topH + 6, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.28)';
+          ctx.fillRect(p.x + 10, 0, 8, Math.max(0, topH - 22));
+          ctx.fillStyle = pipeGrad;
+          ctx.beginPath();
+          ctx.roundRect(p.x - 6, topH - 24, PIPE_W + 12, 24, 9);
+          ctx.fill();
+          ctx.stroke();
+
+          // Bottom pipe + glossy highlight
+          ctx.beginPath();
+          ctx.roundRect(p.x, botY, PIPE_W, botH + 6, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.28)';
+          ctx.fillRect(p.x + 10, botY + 24, 8, Math.max(0, botH - 24));
+          ctx.fillStyle = pipeGrad;
+          ctx.beginPath();
+          ctx.roundRect(p.x - 6, botY, PIPE_W + 12, 24, 9);
+          ctx.fill();
+          ctx.stroke();
+
+          // Glowing Collectible Star
+          if (!p.starCollected) {
+            const sx = p.x + PIPE_W / 2;
+            const sy = p.starY + Math.sin(now * 0.006 + p.x) * 5;
+            ctx.save();
+            ctx.translate(sx, sy);
+            // Halo glow
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 21 + Math.sin(now * 0.01) * 3, 0, Math.PI * 2);
+            ctx.fill();
+            // Star shape
+            ctx.rotate(Math.sin(now * 0.004 + p.x) * 0.25);
+            ctx.fillStyle = '#fde047';
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let k = 0; k < 5; k++) {
+              const a1 = (k * 2 * Math.PI) / 5 - Math.PI / 2;
+              const a2 = a1 + Math.PI / 5;
+              const r1 = 15;
+              const r2 = 7;
+              if (k === 0) ctx.moveTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+              else ctx.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1);
+              ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Layer 4: Scrolling pastel cloud-candy floor trim
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 241, 246, 0.92)';
+        for (let gx = s.groundX - 64; gx < W + 64; gx += 64) {
+          ctx.beginPath();
+          ctx.arc(gx + 32, H - 6, 36, Math.PI, 0);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Layer 5: Feather & sparkle particles
+        for (let i = s.particles.length - 1; i >= 0; i--) {
+          const pt = s.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= 0.032 * dt;
+          if (pt.life <= 0) {
+            s.particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life);
+          ctx.translate(pt.x, pt.y);
+          ctx.fillStyle = pt.color;
+          if (pt.kind === 'feather') {
+            ctx.rotate((pt.rot ?? 0) + (1 - pt.life) * 2);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, pt.size, pt.size * 0.48, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, pt.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Layer 6: Animated Mascot with real flapping wings!
+        const wingAngle =
+          s.phase === 'over'
+            ? 0.65
+            : s.flapImpulse > 0
+              ? Math.sin(s.flapImpulse * Math.PI * 3.5) * 0.95 - 0.15
+              : Math.sin(s.frame * 0.24) * 0.52;
+        const tilt =
+          s.phase === 'playing'
+            ? Math.max(-0.4, Math.min(0.72, s.vy * 0.062))
+            : s.phase === 'over'
+              ? 0.45
+              : Math.sin(s.frame * 0.08) * 0.08;
+        const mood: MascotMood =
+          s.phase === 'over'
+            ? 'dizzy'
+            : s.happyTimer > 0
+              ? 'happy'
+              : s.flapImpulse > 0.35
+                ? 'jump'
+                : 'normal';
+
+        drawAnimatedMascot(ctx, {
+          mascot,
+          x: PLAYER_X,
+          y: s.y,
+          scale: 0.96,
+          tilt,
+          wingAngle,
+          runPhase: s.frame * 0.15,
+          isAirborne: true,
+          mood,
+          squashX: s.squashX,
+          squashY: s.squashY,
+          timeMs: now
+        });
+
+        // Layer 7: Floating score popups (+1, +3 ⭐)
+        for (let i = s.popups.length - 1; i >= 0; i--) {
+          const pop = s.popups[i];
+          pop.y -= 1.3 * dt;
+          pop.life -= 0.025 * dt;
+          if (pop.life <= 0) {
+            s.popups.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pop.life);
+          ctx.font = '900 20px Prompt, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        }
+
+        // Layer 8: Score HUD
+        ctx.save();
+        ctx.font = '800 36px Prompt, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(131, 24, 67, 0.78)';
+        ctx.strokeText(String(s.score), W / 2, 54);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(s.score), W / 2, 54);
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      raf = requestAnimationFrame(loop);
+    };
+
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [bestScore, mascot, onGameOver]);
+
+  return (
+    <div className="space-y-3">
+      <div className="relative overflow-hidden rounded-3xl border-2 border-pink-300/80 bg-pink-100 shadow-neon-pink select-none">
+        <canvas
+          ref={canvasRef}
+          width={W}
+          height={H}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            flap();
+          }}
+          className="block w-full h-auto cursor-pointer touch-none"
+        />
+
+        {phase === 'ready' && (
+          <div
+            onClick={flap}
+            className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center bg-pink-950/20 backdrop-blur-[1px] p-4 text-center"
+          >
+            <div className="rounded-3xl border border-pink-200 bg-white/92 px-6 py-5 shadow-xl space-y-2.5 max-w-xs">
+              <p className="text-lg font-extrabold text-pink-700">
+                {mascot === 'duck' ? '🐥 Flappy น้องเป็ด' : '🐻 Flappy น้องหมี'}
+              </p>
+              <p className="text-xs text-meekor-ink/75">
+                แตะหน้าจอหรือกด <strong>Spacebar</strong> เพื่อกระพือปีกบินลอดท่อ + เก็บดาว ⭐ (+3 แต้ม!)
+              </p>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-500 px-5 py-2 text-xs font-extrabold text-white shadow">
+                <Play className="h-3.5 w-3.5 fill-white" /> แตะเพื่อเริ่มบิน!
+              </span>
+            </div>
+          </div>
+        )}
+
+        {phase === 'over' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-pink-950/40 backdrop-blur-[2px] p-4 text-center">
+            <div className="rounded-3xl border border-pink-200 bg-white/95 px-7 py-5 shadow-2xl space-y-3 max-w-xs w-full">
+              {isNewBest && (
+                <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-500" /> สถิติใหม่! New Best!
+                </div>
+              )}
+              <h3 className="text-xl font-black text-pink-700">จบเกมแล้ว! 💥</h3>
+              <div className="flex items-center justify-center gap-6 py-1">
+                <div>
+                  <p className="text-[11px] font-bold text-meekor-ink/60">คะแนนรอบนี้</p>
+                  <p className="text-3xl font-black text-pink-600">{score}</p>
+                </div>
+                <div className="h-9 w-px bg-pink-200" />
+                <div>
+                  <p className="text-[11px] font-bold text-meekor-ink/60">สถิติสูงสุด</p>
+                  <p className="flex items-center justify-center gap-1 text-2xl font-black text-amber-600">
+                    <Trophy className="h-5 w-5 text-amber-500" />
+                    {Math.max(score, bestScore)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={resetAndStart}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 to-purple-500 py-2.5 text-sm font-extrabold text-white shadow-md hover:brightness-105"
+              >
+                <RotateCcw className="h-4 w-4" /> เล่นใหม่อีกครั้ง (Space)
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-meekor-ink/70 px-1">
+        <span>🎮 วิธีเล่น: แตะจอ / คลิกเมาส์ / กด Spacebar หรือ ↑</span>
+        <span>⭐ เก็บดาว +3 แต้ม • ลอดท่อ +1 แต้ม</span>
+      </div>
+    </div>
+  );
+}

@@ -224,6 +224,34 @@ export interface VoiceTapeItem {
   createdAt: string;
 }
 
+export type MiniGameId = 'flappy' | 'runner';
+
+export type MascotCharacterId = 'bear' | 'duck';
+
+export interface MiniGameScoreEntry {
+  guestId: string;
+  displayName: string;
+  bestScore: number;
+  playsCount: number;
+  mascot: MascotCharacterId;
+  updatedAt: string;
+}
+
+export interface MiniGameHallEntry {
+  guestId: string;
+  displayName: string;
+  totalScore: number;
+  flappyBest: number;
+  runnerBest: number;
+  mascot: MascotCharacterId;
+}
+
+export interface MiniGamesLeaderboardResponse {
+  leaderboards: Record<MiniGameId, MiniGameScoreEntry[]>;
+  hallOfFame: MiniGameHallEntry[];
+  myBest: Record<MiniGameId, number>;
+}
+
 export interface GalleryPhoto {
   id: string;
   title: string;
@@ -378,6 +406,7 @@ export interface SiteSettings {
   cardEnabled: boolean;
   doodleEnabled: boolean;
   voiceEnabled: boolean;
+  gamesEnabled: boolean;
   galleryEnabled: boolean;
   clipsEnabled: boolean;
   personaEnabled: boolean;
@@ -410,6 +439,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   cardEnabled: true,
   doodleEnabled: true,
   voiceEnabled: true,
+  gamesEnabled: true,
   galleryEnabled: true,
   clipsEnabled: true,
   personaEnabled: true,

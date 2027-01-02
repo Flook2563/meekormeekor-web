@@ -14,7 +14,7 @@ function resolveImg(url: string) {
 }
 
 export default function MemeGalleryPage() {
-  const { guest, socket, trackRadarEvent } = useApp();
+  const { guest, settings, socket, trackRadarEvent } = useApp();
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [likingIds, setLikingIds] = useState<Record<string, boolean>>({});
@@ -93,7 +93,7 @@ export default function MemeGalleryPage() {
     setSubmitError('');
     setSubmitNotice('');
     try {
-      await apiFetch<GalleryPhoto>('/api/gallery', {
+      const created = await apiFetch<GalleryPhoto>('/api/gallery', {
         method: 'POST',
         guestToken: guest.sessionToken,
         body: JSON.stringify({
@@ -106,7 +106,11 @@ export default function MemeGalleryPage() {
       setTitle('');
       setCaption('');
       setPreviewDataUrl('');
-      setSubmitNotice('ส่งรูปเข้าคิวแล้ว! รอ Mod/Admin อนุมัติก่อนขึ้นหน้าเว็บนะ ✨');
+      setSubmitNotice(
+        created.status === 'APPROVED'
+          ? 'ส่งรูปขึ้นแกลเลอรีเรียบร้อยแล้ว! ✨'
+          : 'ส่งรูปเข้าคิวแล้ว! รอ Mod/Admin อนุมัติก่อนขึ้นหน้าเว็บนะ ✨'
+      );
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'ส่งรูปไม่สำเร็จ');
     } finally {
@@ -172,8 +176,16 @@ export default function MemeGalleryPage() {
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-meekor-ink/70">
                   <span>ส่งในชื่อ: <strong className="text-pink-600">{guest.displayName}</strong></span>
-                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
-                    รอ Mod อนุมัติก่อนขึ้นหน้าเว็บ
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                      settings.galleryAutoApprove
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-amber-200 bg-amber-50 text-amber-700'
+                    }`}
+                  >
+                    {settings.galleryAutoApprove
+                      ? '⚡ ส่งแล้วขึ้นหน้าเว็บทันที'
+                      : '🛡️ รอ Mod อนุมัติก่อนขึ้นหน้าเว็บ'}
                   </span>
                 </div>
               </div>
@@ -252,7 +264,11 @@ export default function MemeGalleryPage() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 px-5 py-2.5 text-xs font-bold text-white shadow-neon-pink disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    {submitting ? 'กำลังส่ง...' : 'ส่งรูปเข้าคิวอนุมัติ'}
+                    {submitting
+                      ? 'กำลังส่ง...'
+                      : settings.galleryAutoApprove
+                        ? 'ส่งรูปขึ้นแกลเลอรีเลย'
+                        : 'ส่งรูปเข้าคิวอนุมัติ'}
                   </button>
                 </div>
               </form>

@@ -1615,19 +1615,27 @@ app.post('/api/gallery', async (req, reply) => {
   const filename = `gallery-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
   fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
 
+  const status = settings.galleryAutoApprove ? 'APPROVED' : 'PENDING';
   const created = store.addGalleryPhoto({
     title: parsed.data.title.trim(),
     caption: parsed.data.caption.trim(),
     imageUrl: `/api/uploads/${filename}`,
     uploadedBy: guest.displayName,
-    status: 'PENDING'
+    status
   });
   store.addActivityLog({
     type: 'PHOTO_SUBMIT',
     actorName: guest.displayName,
-    summary: `ส่งรูปภาพ "${created.title}" เข้าคิวอนุมัติ`
+    summary:
+      status === 'APPROVED'
+        ? `ส่งรูปภาพ "${created.title}" ขึ้นแกลเลอรี (Auto)`
+        : `ส่งรูปภาพ "${created.title}" เข้าคิวอนุมัติ`
   });
-  io.to('admin:room').emit('gallery:pending', created);
+  if (status === 'APPROVED') {
+    io.emit('gallery:updated', store.listGalleryPhotos(false));
+  } else {
+    io.to('admin:room').emit('gallery:pending', created);
+  }
   return created;
 });
 
@@ -1848,6 +1856,7 @@ app.post('/api/clips', async (req, reply) => {
   }
 
   const { videoId, thumbnailUrl } = await resolveTikTokMeta(cleanUrl);
+  const status = settings.clipsAutoApprove ? 'APPROVED' : 'PENDING';
   const created = store.addClip({
     title: parsed.data.title.trim(),
     caption: parsed.data.caption.trim(),
@@ -1855,14 +1864,21 @@ app.post('/api/clips', async (req, reply) => {
     videoId,
     thumbnailUrl,
     uploadedBy: guest.displayName,
-    status: 'PENDING'
+    status
   });
   store.addActivityLog({
     type: 'CLIP_SUBMIT',
     actorName: guest.displayName,
-    summary: `เสนอคลิป TikTok "${created.title}" เข้าคิวอนุมัติ`
+    summary:
+      status === 'APPROVED'
+        ? `เสนอคลิป TikTok "${created.title}" ขึ้นหน้าโหวต (Auto)`
+        : `เสนอคลิป TikTok "${created.title}" เข้าคิวอนุมัติ`
   });
-  io.to('admin:room').emit('clips:pending', created);
+  if (status === 'APPROVED') {
+    io.emit('clips:updated', store.listClips(false));
+  } else {
+    io.to('admin:room').emit('clips:pending', created);
+  }
   return created;
 });
 

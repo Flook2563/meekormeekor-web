@@ -417,6 +417,8 @@ export interface SiteSettings {
   wallAutoApprove: boolean;
   qaAutoApprove: boolean;
   voiceAutoApprove: boolean;
+  galleryAutoApprove?: boolean;
+  clipsAutoApprove?: boolean;
   eventTitle: string;
   eventDescription: string;
   streamerThankYouNote: string;
@@ -450,6 +452,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   wallAutoApprove: false,
   qaAutoApprove: true,
   voiceAutoApprove: true,
+  galleryAutoApprove: false,
+  clipsAutoApprove: false,
   eventTitle: 'MeekorMeekor Year-End Recap 2026',
   eventDescription:
     'ส่งท้ายปีเก่าไปด้วยกันกับ MeekorMeekor และชาวแชททุกคน! แค่ตั้งชื่อเล่นก็ร่วมเล่น Live Quiz, ฝากความในใจ, โหวตโมเมนต์แห่งปี และรับการ์ดที่ระลึกได้ทันที',

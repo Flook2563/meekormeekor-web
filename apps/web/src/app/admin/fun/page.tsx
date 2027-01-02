@@ -16,13 +16,16 @@ import {
   Play,
   X,
   ExternalLink,
-  Search
+  Search,
+  Zap,
+  ShieldCheck
 } from 'lucide-react';
 import type {
   ClipItem,
   DoodleItem,
   GalleryPhoto,
-  ModerationStatus
+  ModerationStatus,
+  SiteSettings
 } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
 import { useApp } from '@/context/AppContext';
@@ -130,8 +133,25 @@ function PaginationBar({
 }
 
 export default function AdminFunPage() {
-  const { guest, adminToken, adminRole, socket } = useApp();
+  const { guest, adminToken, adminRole, settings, refreshSettings, socket } = useApp();
   const isSuperAdmin = adminRole === 'superadmin';
+  const isMod = adminRole === 'mod';
+  const [togglingMode, setTogglingMode] = useState(false);
+
+  async function toggleApprovalMode(key: 'clipsAutoApprove' | 'galleryAutoApprove') {
+    if (!adminToken || isMod) return;
+    setTogglingMode(true);
+    try {
+      await apiFetch<SiteSettings>('/api/admin/settings', {
+        method: 'PATCH',
+        adminToken,
+        body: JSON.stringify({ [key]: !settings[key] })
+      });
+      await refreshSettings();
+    } finally {
+      setTogglingMode(false);
+    }
+  }
 
   // Tabs & Pagination / Search state
   const [activeTab, setActiveTab] = useState<'clips' | 'gallery' | 'doodles'>('clips');
@@ -324,20 +344,68 @@ export default function AdminFunPage() {
     <div className="min-h-screen pb-16">
       <Navbar />
       <main className="mx-auto max-w-5xl px-4 pt-6 space-y-8">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/admin"
-            className="rounded-xl border border-pink-200 bg-white p-2 text-pink-600 hover:bg-pink-50"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold text-pink-700">
-              🎉 Fun & Interactive CMS
-            </h1>
-            <p className="text-xs text-meekor-ink/60">
-              อนุมัติคลิป/รูปที่ชาวแชทส่งมา, อัปโหลดตรงจาก Admin และจัดการกระดานวาดรูป
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin"
+              className="rounded-xl border border-pink-200 bg-white p-2 text-pink-600 hover:bg-pink-50"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div>
+              <h1 className="text-2xl font-bold text-pink-700">
+                🎬 จัดการคลิป, แกลเลอรีภาพ & วาดรูป
+              </h1>
+              <p className="text-xs text-meekor-ink/60">
+                อนุมัติคลิป/รูปที่ชาวแชทส่งมา สลับโหมด Auto/Manual และจัดการกระดานวาดรูป
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={togglingMode || isMod}
+              onClick={() => toggleApprovalMode('clipsAutoApprove')}
+              title={isMod ? 'เฉพาะ Admin / Super Admin เปลี่ยนโหมดได้' : 'คลิกเพื่อสลับโหมดอนุมัติคลิป'}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-sm transition disabled:opacity-75 ${
+                settings.clipsAutoApprove
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+              }`}
+            >
+              {settings.clipsAutoApprove ? (
+                <>
+                  <Zap className="h-3.5 w-3.5" /> คลิป: ส่งแล้วขึ้นเลย (Auto)
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="h-3.5 w-3.5" /> คลิป: ต้องกดอนุมัติ (Manual)
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={togglingMode || isMod}
+              onClick={() => toggleApprovalMode('galleryAutoApprove')}
+              title={isMod ? 'เฉพาะ Admin / Super Admin เปลี่ยนโหมดได้' : 'คลิกเพื่อสลับโหมดอนุมัติรูปภาพ'}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-sm transition disabled:opacity-75 ${
+                settings.galleryAutoApprove
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+              }`}
+            >
+              {settings.galleryAutoApprove ? (
+                <>
+                  <Zap className="h-3.5 w-3.5" /> ภาพ: ส่งแล้วขึ้นเลย (Auto)
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="h-3.5 w-3.5" /> ภาพ: ต้องกดอนุมัติ (Manual)
+                </>
+              )}
+            </button>
           </div>
         </div>
 

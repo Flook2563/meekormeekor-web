@@ -17,7 +17,11 @@ import {
   Check,
   History,
   BookOpen,
-  Radio
+  Radio,
+  Mic,
+  Clapperboard,
+  Heart,
+  ChevronRight
 } from 'lucide-react';
 import type { SiteSettings } from '@meekor/shared';
 import { Navbar } from '@/components/Navbar';
@@ -271,98 +275,201 @@ export default function AdminOverviewPage() {
               </div>
             </div>
 
-            {/* Admin Navigation Cards */}
-            <div
-              className={`grid gap-4 sm:grid-cols-2 ${
-                isSuperAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
-              }`}
-            >
-              <Link
-                href="/admin/quiz"
-                className="glass-card neon-border rounded-2xl p-5 transition hover:-translate-y-0.5"
-              >
-                <Gamepad2 className="h-7 w-7 text-meekor-pink" />
-                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Quiz Manager & Live</h2>
-                <p className="mt-1 text-xs text-meekor-ink/70">
-                  สร้างชุดคำถาม เปิดห้อง Lobby สลับ PIN และควบคุมเกมสด
-                </p>
-              </Link>
-
-              <Link
-                href="/admin/moderation"
-                className="relative glass-card rounded-2xl border border-meekor-purple/40 p-5 transition hover:-translate-y-0.5 hover:border-meekor-purple"
-              >
-                {pendingCounts.wallPending > 0 && (
-                  <span
-                    title={`มีข้อความ Wall รออนุมัติ ${pendingCounts.wallPending} รายการ`}
-                    className="absolute -right-2 -top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-rose-500 px-2 text-xs font-black text-white shadow-md ring-2 ring-white animate-pulse"
+            {/* Admin Navigation Sections (Cleanly Categorized!) */}
+            <div className="space-y-6">
+              {/* Group 1: Live Activities & Moderation */}
+              <section className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-pink-700/80">
+                    🎮 คุมกิจกรรมสด & ศูนย์คัดกรอง
+                  </h2>
+                  <span className="text-[11px] text-meekor-ink/50">ใช้งานหลักระหว่างไลฟ์</span>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Link
+                    href="/admin/quiz"
+                    className="group glass-card neon-border flex flex-col justify-between rounded-2xl p-5 transition hover:-translate-y-0.5 hover:shadow-neon-pink"
                   >
-                    {pendingCounts.wallPending > 99 ? '99+' : pendingCounts.wallPending}
-                  </span>
-                )}
-                <MessageSquareWarning className="h-7 w-7 text-meekor-purple" />
-                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Moderation & Q&A</h2>
-                <p className="mt-1 text-xs text-meekor-ink/70">
-                  อนุมัติ/ปักหมุด/ซ่อนข้อความ Wall, สร้างโหวต และแบนคนป่วน
-                </p>
-              </Link>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-500 to-rose-400 text-white shadow-sm">
+                          <Gamepad2 className="h-5 w-5" />
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-pink-300 transition group-hover:translate-x-0.5 group-hover:text-pink-500" />
+                      </div>
+                      <h3 className="mt-3.5 text-base font-extrabold text-meekor-ink">
+                        Quiz Manager & Live
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-meekor-ink/65">
+                        สร้างคำถาม (4 ตัวเลือก / Yes-No / ปลายเปิด) เปิด Lobby และคุมเกมสด
+                      </p>
+                    </div>
+                  </Link>
 
-              {isSuperAdmin && (
-                <Link
-                  href="/admin/relationship"
-                  className="glass-card rounded-2xl border border-amber-400/40 p-5 transition hover:-translate-y-0.5 hover:border-amber-400"
-                >
-                  <Sparkles className="h-7 w-7 text-amber-400" />
-                  <h2 className="mt-3 text-lg font-bold text-meekor-ink">Relationship & Timeline</h2>
-                  <p className="mt-1 text-xs text-meekor-ink/70">
-                    ตั้งค่าวันเป็นคนคุย วันเป็นแฟนกัน อัปโหลดรูป และเพลง YouTube
-                  </p>
-                </Link>
-              )}
-
-              <Link
-                href="/admin/fun"
-                className="relative glass-card rounded-2xl border border-pink-300 p-5 transition hover:-translate-y-0.5 hover:border-pink-400"
-              >
-                {pendingCounts.funPending > 0 && (
-                  <span
-                    title={`มีคลิป/รูปรออนุมัติ ${pendingCounts.funPending} รายการ`}
-                    className="absolute -right-2 -top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-rose-500 px-2 text-xs font-black text-white shadow-md ring-2 ring-white animate-pulse"
+                  <Link
+                    href="/admin/moderation?tab=wall"
+                    className="group relative glass-card flex flex-col justify-between rounded-2xl border border-purple-200/80 p-5 transition hover:-translate-y-0.5 hover:border-purple-400 hover:shadow-md"
                   >
-                    {pendingCounts.funPending > 99 ? '99+' : pendingCounts.funPending}
-                  </span>
-                )}
-                <Sparkles className="h-7 w-7 text-pink-500" />
-                <h2 className="mt-3 text-lg font-bold text-meekor-ink">Fun CMS (คลิป/ภาพ/วาดรูป)</h2>
-                <p className="mt-1 text-xs text-meekor-ink/70">
-                  อนุมัติคลิปและรูปที่ชาวแชทส่งมา และจัดการกระดานวาดรูป
-                </p>
-              </Link>
+                    {pendingCounts.wallPending > 0 && (
+                      <span
+                        title={`มีข้อความ Wall รออนุมัติ ${pendingCounts.wallPending} รายการ`}
+                        className="absolute -right-2 -top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-rose-500 px-2 text-xs font-black text-white shadow-md ring-2 ring-white animate-pulse"
+                      >
+                        {pendingCounts.wallPending > 99 ? '99+' : pendingCounts.wallPending}
+                      </span>
+                    )}
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-500 text-white shadow-sm">
+                          <MessageSquareWarning className="h-5 w-5" />
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-purple-300 transition group-hover:translate-x-0.5 group-hover:text-purple-500" />
+                      </div>
+                      <h3 className="mt-3.5 text-base font-extrabold text-meekor-ink">
+                        Message Wall & Q&A
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-meekor-ink/65">
+                        อนุมัติ/ปักหมุด/ซ่อนข้อความ Wall, สลับโหมด Auto/Manual, สร้างโหวต Q&A
+                      </p>
+                    </div>
+                  </Link>
 
+                  <Link
+                    href="/admin/moderation?tab=voice"
+                    className="group glass-card flex flex-col justify-between rounded-2xl border border-fuchsia-200/80 p-5 transition hover:-translate-y-0.5 hover:border-fuchsia-400 hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500 to-pink-500 text-white shadow-sm">
+                          <Mic className="h-5 w-5" />
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-fuchsia-300 transition group-hover:translate-x-0.5 group-hover:text-fuchsia-500" />
+                      </div>
+                      <h3 className="mt-3.5 text-base font-extrabold text-meekor-ink">
+                        ตู้เทปคาสเซ็ตต์เสียง
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-meekor-ink/65">
+                        คัดกรองม้วนเทปเสียง ปักหมุด ซ่อน/ลบ และสลับโหมดอนุมัติ Auto/Manual
+                      </p>
+                    </div>
+                  </Link>
+                </div>
+              </section>
+
+              {/* Group 2: Media & Content */}
+              <section className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-pink-700/80">
+                    🎨 จัดการสื่อ คลิป & ความทรงจำ
+                  </h2>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Link
+                    href="/admin/fun"
+                    className="group relative glass-card flex flex-col justify-between rounded-2xl border border-pink-200/90 p-5 transition hover:-translate-y-0.5 hover:border-pink-400 hover:shadow-md"
+                  >
+                    {pendingCounts.funPending > 0 && (
+                      <span
+                        title={`มีคลิป/รูปรออนุมัติ ${pendingCounts.funPending} รายการ`}
+                        className="absolute -right-2 -top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-rose-500 px-2 text-xs font-black text-white shadow-md ring-2 ring-white animate-pulse"
+                      >
+                        {pendingCounts.funPending > 99 ? '99+' : pendingCounts.funPending}
+                      </span>
+                    )}
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 to-amber-400 text-white shadow-sm">
+                          <Clapperboard className="h-5 w-5" />
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-pink-300 transition group-hover:translate-x-0.5 group-hover:text-pink-500" />
+                      </div>
+                      <h3 className="mt-3.5 text-base font-extrabold text-meekor-ink">
+                        คลิป TikTok / ภาพ / วาดรูป
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-meekor-ink/65">
+                        อนุมัติคลิปและรูปภาพ สลับโหมดขึ้นทันที (Auto) หรือรออนุมัติ (Manual) + กระดานวาดรูป
+                      </p>
+                    </div>
+                  </Link>
+
+                  {isSuperAdmin && (
+                    <Link
+                      href="/admin/relationship"
+                      className="group glass-card flex flex-col justify-between rounded-2xl border border-amber-200/90 p-5 transition hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 text-white shadow-sm">
+                            <Heart className="h-5 w-5" />
+                          </span>
+                          <ChevronRight className="h-4 w-4 text-amber-300 transition group-hover:translate-x-0.5 group-hover:text-amber-500" />
+                        </div>
+                        <h3 className="mt-3.5 text-base font-extrabold text-meekor-ink">
+                          Relationship & Timeline
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-meekor-ink/65">
+                          ตั้งค่าวันเป็นคนคุย วันเป็นแฟนกัน อัปโหลดรูป และเพลง YouTube
+                        </p>
+                      </div>
+                    </Link>
+                  )}
+                </div>
+              </section>
+
+              {/* Group 3: Analytics & Audit (Admin / Super Admin) */}
               {!isMod && (
-                <Link
-                  href="/admin/history"
-                  className="glass-card rounded-2xl border border-sky-300/70 p-5 transition hover:-translate-y-0.5 hover:border-sky-400"
-                >
-                  <History className="h-7 w-7 text-sky-500" />
-                  <h2 className="mt-3 text-lg font-bold text-meekor-ink">ประวัติ & สถิติกิจกรรม</h2>
-                  <p className="mt-1 text-xs text-meekor-ink/70">
-                    ดูผล Quiz ย้อนหลังแยกทุกรอบ, รายชื่อผู้เล่น และบันทึกกิจกรรม + Export CSV
-                  </p>
-                </Link>
-              )}
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-pink-700/80">
+                      📊 รายงาน สถิติ & ระบบตรวจสอบ
+                    </h2>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <Link
+                      href="/admin/history"
+                      className="group glass-card flex flex-col justify-between rounded-2xl border border-sky-200/90 p-5 transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-md"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-blue-500 text-white shadow-sm">
+                            <History className="h-5 w-5" />
+                          </span>
+                          <ChevronRight className="h-4 w-4 text-sky-300 transition group-hover:translate-x-0.5 group-hover:text-sky-500" />
+                        </div>
+                        <h3 className="mt-3.5 text-base font-extrabold text-meekor-ink">
+                          ประวัติ & สถิติกิจกรรม
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-meekor-ink/65">
+                          ดูผล Quiz ย้อนหลังแยกทุกรอบ รายชื่อผู้เล่น และบันทึกกิจกรรม + Export CSV
+                        </p>
+                      </div>
+                    </Link>
 
-              {isSuperAdmin && (
-                <Link
-                  href="/admin/radar"
-                  className="glass-card rounded-2xl border border-rose-300/80 bg-gradient-to-br from-white via-rose-50/40 to-purple-50/40 p-5 transition hover:-translate-y-0.5 hover:border-rose-400"
-                >
-                  <Radio className="h-7 w-7 text-rose-500" />
-                  <h2 className="mt-3 text-lg font-bold text-meekor-ink">Live Radar & Audit Log</h2>
-                  <p className="mt-1 text-xs text-meekor-ink/70">
-                    ดูสดๆ ใครเปิดหน้าไหนอยู่ + ประวัติการอ่านคำอวยพร / Stage / คลิป (Super Admin)
-                  </p>
-                </Link>
+                    {isSuperAdmin && (
+                      <Link
+                        href="/admin/radar"
+                        className="group glass-card flex flex-col justify-between rounded-2xl border border-rose-200/90 bg-gradient-to-br from-white via-rose-50/40 to-purple-50/40 p-5 transition hover:-translate-y-0.5 hover:border-rose-400 hover:shadow-md"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500 to-purple-600 text-white shadow-sm">
+                              <Radio className="h-5 w-5" />
+                            </span>
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                              Super Admin
+                            </span>
+                          </div>
+                          <h3 className="mt-3.5 text-base font-extrabold text-meekor-ink">
+                            Live Radar & Audit Log
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-meekor-ink/65">
+                            ดูสดๆ ใครเปิดหน้าไหนอยู่ + ประวัติการอ่านคำอวยพร / Stage / คลิป
+                          </p>
+                        </div>
+                      </Link>
+                    )}
+                  </div>
+                </section>
               )}
             </div>
 

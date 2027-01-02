@@ -59,6 +59,15 @@ export default function AdminModerationPage() {
   }
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab === 'wall' || tab === 'qa' || tab === 'voice') {
+        setActiveTab(tab);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     loadAll().catch(() => {});
   }, [adminToken]);
 
@@ -305,9 +314,19 @@ export default function AdminModerationPage() {
             </Link>
             <div>
               <h1 className="text-2xl font-bold text-meekor-ink neon-text-pink">
-                🛡️ Moderation Queue & Q&A Manager
+                {activeTab === 'voice'
+                  ? '📼 จัดการตู้เทปคาสเซ็ตต์เสียง'
+                  : activeTab === 'qa'
+                    ? '❓ จัดการ Q&A & โพลโหวต'
+                    : '🛡️ ศูนย์คัดกรอง Wall, Q&A & ตู้เทปเสียง'}
               </h1>
-              <p className="text-xs text-meekor-ink/60">คัดกรองข้อความ Message Wall และสร้างคำถาม/โหวต</p>
+              <p className="text-xs text-meekor-ink/60">
+                {activeTab === 'voice'
+                  ? 'อนุมัติ/ปักหมุด/ซ่อนม้วนเทปเสียง และสลับโหมดส่งแล้วขึ้นเลย (Auto / Manual)'
+                  : activeTab === 'qa'
+                    ? 'สร้างคำถามปลายเปิด โพลโหวต และเปิด/ปิดคำถามบนหน้ากิจกรรม'
+                    : 'คัดกรองข้อความ Message Wall, สร้างโหวต Q&A และดูแลตู้เทปเสียงในที่เดียว'}
+              </p>
             </div>
           </div>
 

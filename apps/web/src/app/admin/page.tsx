@@ -38,6 +38,7 @@ export default function AdminOverviewPage() {
     refreshSettings
   } = useApp();
   const isSuperAdmin = adminRole === 'superadmin';
+  const isMod = adminRole === 'mod';
   const [passcode, setPasscode] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -226,24 +227,30 @@ export default function AdminOverviewPage() {
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                       isSuperAdmin
                         ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                        : 'bg-pink-100 text-pink-700 border border-pink-200'
+                        : isMod
+                          ? 'bg-sky-100 text-sky-800 border border-sky-300'
+                          : 'bg-pink-100 text-pink-700 border border-pink-200'
                     }`}
                   >
-                    {isSuperAdmin ? '👑 Super Admin' : '🛡️ Admin'}
+                    {isSuperAdmin ? '👑 Super Admin' : isMod ? '👮 Moderator (ผู้ดูแล)' : '🛡️ Admin'}
                   </span>
                   <p className="text-xs text-meekor-ink/65">
-                    ควบคุมทุกฟีเจอร์แบบ Real-time สำหรับสตรีมเมอร์และ Mod
+                    {isMod
+                      ? 'ช่วยดูแล Live Quiz, คิวตรวจสอบ Wall/เทปเสียง/Q&A และคลิป/รูป/ภาพวาด'
+                      : 'ควบคุมทุกฟีเจอร์แบบ Real-time สำหรับสตรีมเมอร์และ Mod'}
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <a
-                  href={`${BRAND.partnerUrl}/admin`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 shadow-sm transition hover:bg-amber-100"
-                >
-                  <span>{BRAND.partnerEmoji}</span>
-                  <span>สลับไป Admin {BRAND.partnerName}</span>
-                </a>
+                {!isMod && (
+                  <a
+                    href={`${BRAND.partnerUrl}/admin`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 shadow-sm transition hover:bg-amber-100"
+                  >
+                    <span>{BRAND.partnerEmoji}</span>
+                    <span>สลับไป Admin {BRAND.partnerName}</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => setAdminGuideOpen(true)}
@@ -332,16 +339,18 @@ export default function AdminOverviewPage() {
                 </p>
               </Link>
 
-              <Link
-                href="/admin/history"
-                className="glass-card rounded-2xl border border-sky-300/70 p-5 transition hover:-translate-y-0.5 hover:border-sky-400"
-              >
-                <History className="h-7 w-7 text-sky-500" />
-                <h2 className="mt-3 text-lg font-bold text-meekor-ink">ประวัติ & สถิติกิจกรรม</h2>
-                <p className="mt-1 text-xs text-meekor-ink/70">
-                  ดูผล Quiz ย้อนหลังแยกทุกรอบ, รายชื่อผู้เล่น และบันทึกกิจกรรม + Export CSV
-                </p>
-              </Link>
+              {!isMod && (
+                <Link
+                  href="/admin/history"
+                  className="glass-card rounded-2xl border border-sky-300/70 p-5 transition hover:-translate-y-0.5 hover:border-sky-400"
+                >
+                  <History className="h-7 w-7 text-sky-500" />
+                  <h2 className="mt-3 text-lg font-bold text-meekor-ink">ประวัติ & สถิติกิจกรรม</h2>
+                  <p className="mt-1 text-xs text-meekor-ink/70">
+                    ดูผล Quiz ย้อนหลังแยกทุกรอบ, รายชื่อผู้เล่น และบันทึกกิจกรรม + Export CSV
+                  </p>
+                </Link>
+              )}
 
               {isSuperAdmin && (
                 <Link
@@ -407,7 +416,9 @@ export default function AdminOverviewPage() {
               </div>
             </section>
 
-            {/* Feature Switches */}
+            {/* Feature Switches & Event Copy (Admin & Super Admin only) */}
+            {!isMod && (
+            <>
             <section className="glass-card rounded-3xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-meekor-ink">สวิตช์เปิด/ปิดฟีเจอร์ (Real-time)</h2>
@@ -572,6 +583,8 @@ export default function AdminOverviewPage() {
                 </button>
               </div>
             </section>
+            </>
+            )}
 
             {/* Super Admin Only: Pre-Live Cleanup Zone (Hidden + Type RESET to unlock) */}
             {isSuperAdmin && (

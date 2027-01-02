@@ -33,7 +33,7 @@ interface AppContextValue {
   guest: GuestProfile | null;
   guestHydrated: boolean;
   adminToken: string | null;
-  adminRole: 'admin' | 'superadmin' | null;
+  adminRole: 'mod' | 'admin' | 'superadmin' | null;
   settings: SiteSettings;
   onlineUsers: number;
   socket: Socket | null;
@@ -63,7 +63,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [guest, setGuest] = useState<GuestProfile | null>(null);
   const [guestHydrated, setGuestHydrated] = useState(false);
   const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [adminRole, setAdminRole] = useState<'admin' | 'superadmin' | null>(null);
+  const [adminRole, setAdminRole] = useState<'mod' | 'admin' | 'superadmin' | null>(null);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [onlineUsers, setOnlineUsers] = useState<number>(1);
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -107,10 +107,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (savedAdmin) {
         setAdminToken(savedAdmin);
         const savedRole = localStorage.getItem(ADMIN_ROLE_STORAGE_KEY);
-        if (savedRole === 'admin' || savedRole === 'superadmin') {
+        if (savedRole === 'mod' || savedRole === 'admin' || savedRole === 'superadmin') {
           setAdminRole(savedRole);
         }
-        apiFetch<{ authenticated: boolean; role: 'admin' | 'superadmin' }>('/api/admin/me', {
+        apiFetch<{ authenticated: boolean; role: 'mod' | 'admin' | 'superadmin' }>('/api/admin/me', {
           adminToken: savedAdmin
         })
           .then((res) => {
@@ -337,7 +337,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loginAdmin = useCallback(async (passcode: string) => {
-    const res = await apiFetch<{ ok: boolean; token: string; role: 'admin' | 'superadmin' }>(
+    const res = await apiFetch<{ ok: boolean; token: string; role: 'mod' | 'admin' | 'superadmin' }>(
       '/api/admin/login',
       {
         method: 'POST',

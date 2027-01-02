@@ -30,6 +30,7 @@ const VOICE_PER_PAGE = 20;
 export default function AdminModerationPage() {
   const { adminToken, adminRole, settings, socket, refreshSettings } = useApp();
   const isSuperAdmin = adminRole === 'superadmin';
+  const isMod = adminRole === 'mod';
   const [activeTab, setActiveTab] = useState<'wall' | 'qa' | 'voice'>('wall');
   const [messages, setMessages] = useState<WallMessage[]>([]);
   const [voiceTapes, setVoiceTapes] = useState<VoiceTapeItem[]>([]);
@@ -310,27 +311,29 @@ export default function AdminModerationPage() {
             </div>
           </div>
 
-          {/* Direct Auto-Approve vs Manual-Approve Toggle (Message Wall only) */}
-          <button
-            type="button"
-            disabled={toggling}
-            onClick={toggleWallApprovalMode}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-              settings.wallAutoApprove
-                ? 'border-meekor-kick/60 bg-meekor-kick/15 text-meekor-kick'
-                : 'border-amber-400/50 bg-amber-500/15 text-amber-700'
-            }`}
-          >
-            {settings.wallAutoApprove ? (
-              <>
-                <Zap className="h-3.5 w-3.5" /> Wall: ส่งแล้วขึ้นเลย (Auto)
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="h-3.5 w-3.5" /> Wall: ต้องกดอนุมัติก่อน
-              </>
-            )}
-          </button>
+          {/* Direct Auto-Approve vs Manual-Approve Toggle (Admin & Super Admin only) */}
+          {!isMod && (
+            <button
+              type="button"
+              disabled={toggling}
+              onClick={toggleWallApprovalMode}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                settings.wallAutoApprove
+                  ? 'border-meekor-kick/60 bg-meekor-kick/15 text-meekor-kick'
+                  : 'border-amber-400/50 bg-amber-500/15 text-amber-700'
+              }`}
+            >
+              {settings.wallAutoApprove ? (
+                <>
+                  <Zap className="h-3.5 w-3.5" /> Wall: ส่งแล้วขึ้นเลย (Auto)
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="h-3.5 w-3.5" /> Wall: ต้องกดอนุมัติก่อน
+                </>
+              )}
+            </button>
+          )}
         </div>
 
         {/* Top Tab Switcher: Wall vs Q&A */}
@@ -673,26 +676,28 @@ export default function AdminModerationPage() {
                     กดฟังตรวจสอบ อนุมัติ ปักหมุด หรือลบม้วนเทปก่อนขึ้น OBS Stage
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={toggling}
-                  onClick={toggleVoiceApprovalMode}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-                    (settings.voiceAutoApprove ?? true)
-                      ? 'border-meekor-kick/60 bg-meekor-kick/15 text-meekor-kick'
-                      : 'border-amber-400/50 bg-amber-500/15 text-amber-700'
-                  }`}
-                >
-                  {(settings.voiceAutoApprove ?? true) ? (
-                    <>
-                      <Zap className="h-3.5 w-3.5" /> เทปเสียง: ส่งแล้วขึ้นเลย (Auto)
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="h-3.5 w-3.5" /> เทปเสียง: ต้องกดอนุมัติก่อน
-                    </>
-                  )}
-                </button>
+                {!isMod && (
+                  <button
+                    type="button"
+                    disabled={toggling}
+                    onClick={toggleVoiceApprovalMode}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                      (settings.voiceAutoApprove ?? true)
+                        ? 'border-meekor-kick/60 bg-meekor-kick/15 text-meekor-kick'
+                        : 'border-amber-400/50 bg-amber-500/15 text-amber-700'
+                    }`}
+                  >
+                    {(settings.voiceAutoApprove ?? true) ? (
+                      <>
+                        <Zap className="h-3.5 w-3.5" /> เทปเสียง: ส่งแล้วขึ้นเลย (Auto)
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="h-3.5 w-3.5" /> เทปเสียง: ต้องกดอนุมัติก่อน
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-pink-400" />

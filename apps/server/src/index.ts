@@ -13,6 +13,7 @@ import type {
 import { config } from './config.js';
 import {
   getAdminRole,
+  requireMod,
   requireAdmin,
   requireSuperAdmin,
   signAdminToken,
@@ -484,9 +485,11 @@ app.post('/api/admin/login', async (req, reply) => {
     role = 'superadmin';
   } else if (body?.passcode && config.adminPasscodes.includes(body.passcode)) {
     role = 'admin';
+  } else if (body?.passcode && config.modPasscodes.includes(body.passcode)) {
+    role = 'mod';
   }
   if (!role) {
-    return reply.code(401).send({ error: 'รหัสผ่าน Admin ไม่ถูกต้อง' });
+    return reply.code(401).send({ error: 'รหัสผ่านไม่ถูกต้อง' });
   }
   const token = signAdminToken(role);
   reply.setCookie('meekor_admin', token, {
@@ -494,20 +497,28 @@ app.post('/api/admin/login', async (req, reply) => {
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24,
-    ...(config.cookieDomain ? { domain: config.cookieDomain } : {})
+    ...(role !== 'mod' && config.cookieDomain ? { domain: config.cookieDomain } : {})
   });
   const gToken = (req.headers['x-guest-token'] as string | undefined) ?? '';
   const gProfile = gToken ? store.getGuestByToken(gToken) : undefined;
+  const roleLabel = role === 'superadmin' ? 'Super' : role === 'mod' ? 'Mod' : 'Admin';
   pushRadarLog({
     category: 'ADMIN',
-    role,
+    role: role === 'superadmin' ? 'superadmin' : 'admin',
     actorName: gProfile?.displayName
-      ? `${gProfile.displayName} (${role === 'superadmin' ? 'Super' : 'Admin'})`
+      ? `${gProfile.displayName} (${roleLabel})`
       : role === 'superadmin'
         ? 'Super Admin'
-        : 'Admin',
+        : role === 'mod'
+          ? 'Moderator'
+          : 'Admin',
     page: '/admin',
-    action: role === 'superadmin' ? 'ล็อกอินสิทธิ์ Super Admin' : 'ล็อกอินสิทธิ์ Admin'
+    action:
+      role === 'superadmin'
+        ? 'ล็อกอินสิทธิ์ Super Admin'
+        : role === 'mod'
+          ? 'ล็อกอินสิทธิ์ผู้ดูแล (Mod)'
+          : 'ล็อกอินสิทธิ์ Admin'
   });
   return { ok: true, token, role };
 });
@@ -527,7 +538,7 @@ app.delete('/api/superadmin/radar/logs', { preHandler: requireSuperAdmin }, asyn
   return { ok: true };
 });
 
-app.get('/api/admin/me', { preHandler: requireAdmin }, async (req) => {
+app.get('/api/admin/me', { preHandler: requireMod }, async (req) => {
   const role = (req as typeof req & { adminRole?: AdminRole }).adminRole ?? 'admin';
   return {
     authenticated: true,
@@ -555,7 +566,7 @@ app.patch('/api/admin/settings', { preHandler: requireAdmin }, async (req, reply
 });
 
 // ---- Image Upload (Relationship / Custom Assets) ----
-app.post('/api/admin/upload/image', { preHandler: requireAdmin }, async (req, reply) => {
+app.post('/api/admin/upload/image', { preHandler: requireMod }, async (req, reply) => {
   const body = req.body as { dataUrl?: string };
   if (!body?.dataUrl || typeof body.dataUrl !== 'string') {
     return reply.code(400).send({ error: 'ไม่พบข้อมูลรูปภาพ' });
@@ -626,7 +637,7 @@ app.get('/api/uploads/:filename', async (req, reply) => {
   return fs.createReadStream(fullPath);
 });
 
-app.post('/api/admin/guests/:guestId/ban', { preHandler: requireAdmin }, async (req, reply) => {
+app.post('/api/admin/guests/:guestId/ban', { preHandler: requireMod }, async (req, reply) => {
   const { guestId } = req.params as { guestId: string };
   const { isBanned } = req.body as { isBanned: boolean };
   const guest = store.banGuest(guestId, Boolean(isBanned));
@@ -643,7 +654,7 @@ app.delete('/api/admin/guests/:guestId', { preHandler: requireAdmin }, async (re
 // ---- Quiz CRUD & Live Controls ----
 app.get('/api/quiz/live', async () => quizEngine.getPublicState());
 
-app.get('/api/admin/quizzes', { preHandler: requireAdmin }, async () => store.listQuizzes());
+app.get('/api/admin/quizzes', { preHandler: requireMod }, async () => store.listQuizzes());
 
 const quizCreateSchema = z.object({
   title: z.string().min(1).max(120),
@@ -673,7 +684,7 @@ const quizCreateSchema = z.object({
     .min(1)
 });
 
-app.post('/api/admin/quizzes', { preHandler: requireAdmin }, async (req, reply) => {
+app.post('/api/admin/quizzes', { preHandler: requireMod }, async (req, reply) => {
   const parsed = quizCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     return reply.code(400).send({ error: 'ข้อมูลชุดคำถามไม่ครบถ้วน', details: parsed.error.flatten() });
@@ -681,7 +692,7 @@ app.post('/api/admin/quizzes', { preHandler: requireAdmin }, async (req, reply) 
   return store.createQuiz(parsed.data);
 });
 
-app.put('/api/admin/quizzes/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.put('/api/admin/quizzes/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   const parsed = quizCreateSchema.partial().safeParse(req.body);
   if (!parsed.success) {
@@ -692,13 +703,13 @@ app.put('/api/admin/quizzes/:id', { preHandler: requireAdmin }, async (req, repl
   return updated;
 });
 
-app.delete('/api/admin/quizzes/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.delete('/api/admin/quizzes/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteQuiz(id)) return reply.code(404).send({ error: 'Quiz not found' });
   return { ok: true };
 });
 
-app.post('/api/admin/quiz/control', { preHandler: requireAdmin }, async (req, reply) => {
+app.post('/api/admin/quiz/control', { preHandler: requireMod }, async (req, reply) => {
   const body = req.body as {
     action:
       | 'OPEN_LOBBY'
@@ -770,7 +781,7 @@ app.get('/api/wall', async (req) => {
   return store.listWallMessages(false, guest?.id);
 });
 
-app.get('/api/admin/wall', { preHandler: requireAdmin }, async () => store.listWallMessages(true));
+app.get('/api/admin/wall', { preHandler: requireMod }, async () => store.listWallMessages(true));
 
 const wallSchema = z.object({
   content: z.string().min(1).max(320),
@@ -822,7 +833,7 @@ app.post('/api/wall', async (req, reply) => {
   return msg;
 });
 
-app.patch('/api/admin/wall/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.patch('/api/admin/wall/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   const body = req.body as { status?: 'PENDING' | 'APPROVED' | 'HIDDEN'; isPinned?: boolean };
   const updated = store.updateWallMessage(id, body);
@@ -831,7 +842,7 @@ app.patch('/api/admin/wall/:id', { preHandler: requireAdmin }, async (req, reply
   return updated;
 });
 
-app.delete('/api/admin/wall/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.delete('/api/admin/wall/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteWallMessage(id)) return reply.code(404).send({ error: 'Message not found' });
   io.emit('wall:updated', store.listWallMessages(false));
@@ -863,12 +874,12 @@ app.get('/api/qa/responses', async (req) => {
   return store.listQAResponses(promptId, false);
 });
 
-app.get('/api/admin/qa/prompts', { preHandler: requireAdmin }, async () => store.listQAPrompts(true));
-app.get('/api/admin/qa/responses', { preHandler: requireAdmin }, async () =>
+app.get('/api/admin/qa/prompts', { preHandler: requireMod }, async () => store.listQAPrompts(true));
+app.get('/api/admin/qa/responses', { preHandler: requireMod }, async () =>
   store.listQAResponses(undefined, true)
 );
 
-app.post('/api/admin/qa/prompts', { preHandler: requireAdmin }, async (req, reply) => {
+app.post('/api/admin/qa/prompts', { preHandler: requireMod }, async (req, reply) => {
   const schema = z.object({
     questionText: z.string().min(1).max(240),
     promptType: z.enum(['OPEN_TEXT', 'POLL']),
@@ -881,7 +892,7 @@ app.post('/api/admin/qa/prompts', { preHandler: requireAdmin }, async (req, repl
   return created;
 });
 
-app.patch('/api/admin/qa/prompts/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.patch('/api/admin/qa/prompts/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   const body = req.body as { isActive?: boolean; questionText?: string };
   const updated = store.updateQAPrompt(id, body);
@@ -890,7 +901,7 @@ app.patch('/api/admin/qa/prompts/:id', { preHandler: requireAdmin }, async (req,
   return updated;
 });
 
-app.delete('/api/admin/qa/prompts/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.delete('/api/admin/qa/prompts/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteQAPrompt(id)) return reply.code(404).send({ error: 'Prompt not found' });
   io.emit('qa:updated', store.listQAPrompts(false));
@@ -933,7 +944,7 @@ app.post('/api/qa/respond', async (req, reply) => {
   return result.response;
 });
 
-app.patch('/api/admin/qa/responses/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.patch('/api/admin/qa/responses/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   const { status } = req.body as { status: 'PENDING' | 'APPROVED' | 'HIDDEN' };
   const updated = store.updateQAResponseStatus(id, status);
@@ -1156,7 +1167,7 @@ app.delete('/api/admin/recap/:id', { preHandler: requireSuperAdmin }, async (req
 });
 
 // ---- Giveaway Lucky Wheel Pool ----
-app.get('/api/admin/giveaway/quiz-runs', { preHandler: requireAdmin }, async () =>
+app.get('/api/admin/giveaway/quiz-runs', { preHandler: requireMod }, async () =>
   store.listQuizHistory().map((r) => ({
     runId: r.runId,
     quizTitle: r.quizTitle,
@@ -1165,7 +1176,7 @@ app.get('/api/admin/giveaway/quiz-runs', { preHandler: requireAdmin }, async () 
   }))
 );
 
-app.get('/api/admin/giveaway/pool', { preHandler: requireAdmin }, async (req) => {
+app.get('/api/admin/giveaway/pool', { preHandler: requireMod }, async (req) => {
   const { source, runId } = req.query as { source?: string; runId?: string };
   if (source === 'online') {
     return store
@@ -1223,7 +1234,7 @@ app.post('/api/doodles', async (req, reply) => {
   return item;
 });
 
-app.delete('/api/admin/doodles/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.delete('/api/admin/doodles/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteDoodle(id)) return reply.code(404).send({ error: 'Doodle not found' });
   io.emit('doodle:updated', store.listDoodles());
@@ -1388,11 +1399,11 @@ app.post('/api/voice/:id/like', async (req, reply) => {
   return updated;
 });
 
-app.get('/api/admin/voice', { preHandler: requireAdmin }, async () => {
+app.get('/api/admin/voice', { preHandler: requireMod }, async () => {
   return store.listVoiceTapes(true);
 });
 
-app.patch('/api/admin/voice/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.patch('/api/admin/voice/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   const body = req.body as { status?: 'PENDING' | 'APPROVED' | 'HIDDEN'; isPinned?: boolean };
   const updated = store.updateVoiceTape(id, {
@@ -1404,7 +1415,7 @@ app.patch('/api/admin/voice/:id', { preHandler: requireAdmin }, async (req, repl
   return updated;
 });
 
-app.delete('/api/admin/voice/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.delete('/api/admin/voice/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   const removed = store.deleteVoiceTape(id);
   if (!removed) return reply.code(404).send({ error: 'Voice tape not found' });
@@ -1510,11 +1521,11 @@ app.post('/api/gallery/:id/like', async (req, reply) => {
   return result.item;
 });
 
-app.get('/api/admin/gallery', { preHandler: requireAdmin }, async () =>
+app.get('/api/admin/gallery', { preHandler: requireMod }, async () =>
   store.listGalleryPhotos(true)
 );
 
-app.post('/api/admin/gallery', { preHandler: requireAdmin }, async (req, reply) => {
+app.post('/api/admin/gallery', { preHandler: requireMod }, async (req, reply) => {
   const schema = z.object({
     title: z.string().min(1).max(120),
     caption: z.string().max(240).default(''),
@@ -1532,7 +1543,7 @@ app.post('/api/admin/gallery', { preHandler: requireAdmin }, async (req, reply) 
   return created;
 });
 
-app.patch('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.patch('/api/admin/gallery/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   const schema = z.object({ status: z.enum(['PENDING', 'APPROVED', 'HIDDEN']) });
   const parsed = schema.safeParse(req.body);
@@ -1543,7 +1554,7 @@ app.patch('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, re
   return updated;
 });
 
-app.delete('/api/admin/gallery/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.delete('/api/admin/gallery/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteGalleryPhoto(id)) return reply.code(404).send({ error: 'Photo not found' });
   io.emit('gallery:updated', store.listGalleryPhotos(false));
@@ -1747,9 +1758,9 @@ app.post('/api/clips/:id/like', async (req, reply) => {
   return result.item;
 });
 
-app.get('/api/admin/clips', { preHandler: requireAdmin }, async () => store.listClips(true));
+app.get('/api/admin/clips', { preHandler: requireMod }, async () => store.listClips(true));
 
-app.post('/api/admin/clips', { preHandler: requireAdmin }, async (req, reply) => {
+app.post('/api/admin/clips', { preHandler: requireMod }, async (req, reply) => {
   const schema = z.object({
     title: z.string().min(1).max(120),
     caption: z.string().max(240).default(''),
@@ -1772,7 +1783,7 @@ app.post('/api/admin/clips', { preHandler: requireAdmin }, async (req, reply) =>
   return created;
 });
 
-app.patch('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.patch('/api/admin/clips/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   const schema = z.object({ status: z.enum(['PENDING', 'APPROVED', 'HIDDEN']) });
   const parsed = schema.safeParse(req.body);
@@ -1783,7 +1794,7 @@ app.patch('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, repl
   return updated;
 });
 
-app.delete('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, reply) => {
+app.delete('/api/admin/clips/:id', { preHandler: requireMod }, async (req, reply) => {
   const { id } = req.params as { id: string };
   if (!store.deleteClip(id)) return reply.code(404).send({ error: 'Clip not found' });
   io.emit('clips:updated', store.listClips(false));
@@ -1791,7 +1802,7 @@ app.delete('/api/admin/clips/:id', { preHandler: requireAdmin }, async (req, rep
 });
 
 // ---- Admin Pending Notification Counts ----
-app.get('/api/admin/pending-counts', { preHandler: requireAdmin }, async () => {
+app.get('/api/admin/pending-counts', { preHandler: requireMod }, async () => {
   const wallPending = store.listWallMessages(true).filter((m) => m.status === 'PENDING').length;
   const voicePending = store.listVoiceTapes(true).filter((v) => v.status === 'PENDING').length;
   const clipsPending = store.listClips(true).filter((c) => c.status === 'PENDING').length;

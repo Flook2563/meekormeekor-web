@@ -36,7 +36,7 @@ interface DraftQuestion {
   questionType: QuizQuestionType;
   questionText: string;
   imageUrl?: string | null;
-  options: [string, string, string, string];
+  options: string[];
   correctIndex: number;
   timeLimitSec: number;
   basePoints: number;
@@ -250,12 +250,15 @@ export default function AdminQuizPage() {
         questionType: q.questionType ?? 'MULTIPLE_CHOICE',
         questionText: q.questionText,
         imageUrl: q.imageUrl ?? null,
-        options: [
-          q.options[0] ?? '',
-          q.options[1] ?? '',
-          q.options[2] ?? '',
-          q.options[3] ?? ''
-        ],
+        options:
+          q.questionType === 'YES_NO'
+            ? [q.options[0] ?? 'ใช่ (Yes)', q.options[1] ?? 'ไม่ใช่ (No)']
+            : [
+                q.options[0] ?? '',
+                q.options[1] ?? '',
+                q.options[2] ?? '',
+                q.options[3] ?? ''
+              ],
         correctIndex: q.correctIndex,
         timeLimitSec: q.timeLimitSec,
         basePoints: q.basePoints
@@ -302,17 +305,27 @@ export default function AdminQuizPage() {
     if (!adminToken) return;
     setStatusMsg('');
     try {
+      const normalizedQuestions = questions.map((q) => ({
+        ...q,
+        options:
+          q.questionType === 'YES_NO'
+            ? [
+                (q.options[0] ?? '').trim() || 'ใช่ (Yes)',
+                (q.options[1] ?? '').trim() || 'ไม่ใช่ (No)'
+              ]
+            : q.options
+      }));
       if (editingQuizId) {
         await apiFetch(`/api/admin/quizzes/${editingQuizId}`, {
           method: 'PUT',
           adminToken,
-          body: JSON.stringify({ title, description, questions })
+          body: JSON.stringify({ title, description, questions: normalizedQuestions })
         });
       } else {
         await apiFetch('/api/admin/quizzes', {
           method: 'POST',
           adminToken,
-          body: JSON.stringify({ title, description, questions })
+          body: JSON.stringify({ title, description, questions: normalizedQuestions })
         });
       }
       setEditingQuizId(null);
@@ -828,7 +841,18 @@ export default function AdminQuizPage() {
                             type="button"
                             onClick={() => {
                               const copy = [...questions];
-                              copy[qIdx] = { ...copy[qIdx], questionType: 'MULTIPLE_CHOICE' };
+                              const prevOpts = copy[qIdx].options;
+                              copy[qIdx] = {
+                                ...copy[qIdx],
+                                questionType: 'MULTIPLE_CHOICE',
+                                options: [
+                                  prevOpts[0] ?? '',
+                                  prevOpts[1] ?? '',
+                                  prevOpts[2] ?? '',
+                                  prevOpts[3] ?? ''
+                                ],
+                                correctIndex: copy[qIdx].correctIndex < 0 ? 0 : copy[qIdx].correctIndex
+                              };
                               setQuestions(copy);
                             }}
                             className={`rounded-lg px-2.5 py-1 transition ${
@@ -838,6 +862,29 @@ export default function AdminQuizPage() {
                             }`}
                           >
                             🔘 4 ตัวเลือก (A–D)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const copy = [...questions];
+                              copy[qIdx] = {
+                                ...copy[qIdx],
+                                questionType: 'YES_NO',
+                                options:
+                                  copy[qIdx].options.length === 2
+                                    ? copy[qIdx].options
+                                    : ['ใช่ (Yes)', 'ไม่ใช่ (No)'],
+                                correctIndex: -1
+                              };
+                              setQuestions(copy);
+                            }}
+                            className={`rounded-lg px-2.5 py-1 transition ${
+                              q.questionType === 'YES_NO'
+                                ? 'bg-emerald-500 text-white'
+                                : 'text-meekor-ink/70 hover:text-emerald-700'
+                            }`}
+                          >
+                            ⚖️ Yes / No (เลือกฝั่ง)
                           </button>
                           <button
                             type="button"
@@ -970,6 +1017,74 @@ export default function AdminQuizPage() {
                     ) : q.questionType === 'OPEN_JUDGE' ? (
                       <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
                         🧑‍⚖️ <strong>ปลายเปิดแบบรวมกลุ่มให้สตรีมเมอร์ตรวจ:</strong> คนดูพิมพ์คำตอบอะไรก็ได้ พอหมดเวลาระบบจะมัดรวมคำตอบที่เหมือนกัน (เช่น <code>แฟน</code> / <code>แฟนนน</code> / <code>แฟนนนน</code> รวมกลุ่มเดียวกัน) แล้วให้ Admin กดติ๊ก <strong>✅ ให้ถูก</strong> ทีเดียวทั้งกลุ่ม!
+                      </div>
+                    ) : q.questionType === 'YES_NO' ? (
+                      <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-xs font-black text-white">
+                              ✓
+                            </span>
+                            <input
+                              type="text"
+                              value={q.options[0] ?? 'ใช่ (Yes)'}
+                              onChange={(e) => {
+                                const copy = [...questions];
+                                const opts = [e.target.value, copy[qIdx].options[1] ?? 'ไม่ใช่ (No)'];
+                                copy[qIdx] = { ...copy[qIdx], options: opts };
+                                setQuestions(copy);
+                              }}
+                              placeholder="ฝั่งซ้าย เช่น ใช่ (Yes)"
+                              className="flex-1 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-meekor-ink"
+                              required
+                            />
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-xs font-black text-white">
+                              ✕
+                            </span>
+                            <input
+                              type="text"
+                              value={q.options[1] ?? 'ไม่ใช่ (No)'}
+                              onChange={(e) => {
+                                const copy = [...questions];
+                                const opts = [copy[qIdx].options[0] ?? 'ใช่ (Yes)', e.target.value];
+                                copy[qIdx] = { ...copy[qIdx], options: opts };
+                                setQuestions(copy);
+                              }}
+                              placeholder="ฝั่งขวา เช่น ไม่ใช่ (No)"
+                              className="flex-1 rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-meekor-ink"
+                              required
+                            />
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                          <span className="text-emerald-800 mr-1">โหมดคะแนน:</span>
+                          {(
+                            [
+                              [-1, '⚖️ โหวตเลือกฝั่ง (ไม่มีถูกผิด แจกโบนัสทุกคน)'],
+                              [0, '✅ ฝั่งซ้ายถูก'],
+                              [1, '❌ ฝั่งขวาถูก']
+                            ] as const
+                          ).map(([val, label]) => (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => {
+                                const copy = [...questions];
+                                copy[qIdx] = { ...copy[qIdx], correctIndex: val };
+                                setQuestions(copy);
+                              }}
+                              className={`rounded-lg px-2.5 py-1 transition ${
+                                q.correctIndex === val
+                                  ? 'bg-emerald-600 text-white shadow-sm'
+                                  : 'border border-emerald-200 bg-white text-meekor-ink/75 hover:bg-emerald-50'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     ) : (
                       <div className="grid gap-2 sm:grid-cols-2">

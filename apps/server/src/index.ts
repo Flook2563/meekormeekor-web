@@ -665,12 +665,12 @@ const quizCreateSchema = z.object({
       z
         .object({
           questionType: z
-            .enum(['MULTIPLE_CHOICE', 'OPEN_TEXT', 'OPEN_JUDGE'])
+            .enum(['MULTIPLE_CHOICE', 'YES_NO', 'OPEN_TEXT', 'OPEN_JUDGE'])
             .default('MULTIPLE_CHOICE'),
           questionText: z.string().min(1).max(300),
           imageUrl: z.string().optional().nullable(),
           options: z.array(z.string().max(120)).max(4).default([]),
-          correctIndex: z.number().int().min(0).max(3).default(0),
+          correctIndex: z.number().int().min(-1).max(3).default(0),
           timeLimitSec: z.number().int().min(5).max(120).default(15),
           basePoints: z.number().int().min(100).max(2000).default(500)
         })

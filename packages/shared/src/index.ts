@@ -20,7 +20,7 @@ export interface GuestProfile {
   createdAt: string;
 }
 
-export type QuizQuestionType = 'MULTIPLE_CHOICE' | 'OPEN_TEXT' | 'OPEN_JUDGE';
+export type QuizQuestionType = 'MULTIPLE_CHOICE' | 'YES_NO' | 'OPEN_TEXT' | 'OPEN_JUDGE';
 
 export interface QuizQuestion {
   id: string;

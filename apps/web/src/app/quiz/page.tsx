@@ -357,6 +357,35 @@ function QuizPlayerContent() {
                   ส่งคำตอบเลย! ✨
                 </button>
               </form>
+            ) : quizState.currentQuestion.questionType === 'YES_NO' ? (
+              <div className="grid grid-cols-2 gap-4">
+                {quizState.currentQuestion.options.slice(0, 2).map((opt, idx) => {
+                  const isYes = idx === 0;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleAnswer(idx)}
+                      className={`group flex min-h-[140px] flex-col items-center justify-center gap-3 rounded-3xl border-2 p-5 text-center transition active:scale-95 ${
+                        isYes
+                          ? 'border-emerald-400 bg-gradient-to-br from-emerald-50 to-teal-100/80 text-emerald-900 shadow-sm hover:border-emerald-500 hover:shadow-md'
+                          : 'border-rose-400 bg-gradient-to-br from-rose-50 to-pink-100/80 text-rose-900 shadow-sm hover:border-rose-500 hover:shadow-md'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-14 w-14 items-center justify-center rounded-2xl text-3xl font-black text-white shadow-md transition group-hover:scale-110 ${
+                          isYes ? 'bg-emerald-500' : 'bg-rose-500'
+                        }`}
+                      >
+                        {isYes ? '✓' : '✕'}
+                      </span>
+                      <span className="text-base font-extrabold leading-snug sm:text-xl">
+                        {opt}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {quizState.currentQuestion.options.map((opt, idx) => {
@@ -390,7 +419,56 @@ function QuizPlayerContent() {
         {/* REVEAL Screen */}
         {quizState?.phase === 'REVEAL' && playerStatus?.joined && (
           <div className="glass-card neon-border rounded-3xl p-8 text-center">
-            {quizState.currentQuestion?.questionType === 'OPEN_TEXT' ? (
+            {quizState.currentQuestion?.questionType === 'YES_NO' && quizState.correctIndex === -1 ? (
+              <>
+                {playerStatus.lastCorrect ? (
+                  <>
+                    <Sparkles className="mx-auto h-14 w-14 text-emerald-500" />
+                    <h2 className="mt-3 text-2xl font-bold text-emerald-700">
+                      เลือกฝั่งเรียบร้อย! รับโบนัสไปเลย ⚖️🎉
+                    </h2>
+                    <p className="mt-2 text-3xl font-extrabold text-meekor-ink neon-text-pink">
+                      +{playerStatus.lastScoreDelta.toLocaleString()} คะแนน
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="mx-auto h-14 w-14 text-rose-400" />
+                    <h2 className="mt-3 text-2xl font-bold text-rose-600">หมดเวลาซะก่อน!</h2>
+                    <p className="mt-1 text-xs text-meekor-ink/70">(ข้อเลือกฝั่งไม่ตัด Streak นะ!)</p>
+                  </>
+                )}
+                {(() => {
+                  const c0 = quizState.optionCounts[0] ?? 0;
+                  const c1 = quizState.optionCounts[1] ?? 0;
+                  const tot = Math.max(1, c0 + c1);
+                  const p0 = Math.round((c0 / tot) * 100);
+                  const p1 = 100 - p0;
+                  return (
+                    <div className="mt-5 space-y-2 text-left">
+                      <div className="flex justify-between text-xs font-extrabold">
+                        <span className="text-emerald-700">
+                          ✓ {quizState.currentQuestion?.options[0]} ({p0}%)
+                        </span>
+                        <span className="text-rose-700">
+                          ✕ {quizState.currentQuestion?.options[1]} ({p1}%)
+                        </span>
+                      </div>
+                      <div className="flex h-5 overflow-hidden rounded-full bg-pink-100">
+                        <div
+                          style={{ width: `${p0}%` }}
+                          className="bg-emerald-500 transition-all duration-500"
+                        />
+                        <div
+                          style={{ width: `${p1}%` }}
+                          className="bg-rose-500 transition-all duration-500"
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+              </>
+            ) : quizState.currentQuestion?.questionType === 'OPEN_TEXT' ? (
               <>
                 {playerStatus.lastCorrect ? (
                   <>

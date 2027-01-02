@@ -333,6 +333,109 @@ export default function QuizStageOBSPage() {
                   )}
                 </div>
               )
+            ) : state.currentQuestion.questionType === 'YES_NO' ? (
+              (() => {
+                const isReveal = state.phase === 'REVEAL';
+                const isPollMode = state.correctIndex === -1;
+                const c0 = state.optionCounts[0] ?? 0;
+                const c1 = state.optionCounts[1] ?? 0;
+                const total = c0 + c1;
+                const p0 = total > 0 ? Math.round((c0 / total) * 100) : 50;
+                const p1 = total > 0 ? 100 - p0 : 50;
+
+                return (
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-2 gap-6">
+                      {state.currentQuestion.options.slice(0, 2).map((opt, idx) => {
+                        const isYes = idx === 0;
+                        const count = idx === 0 ? c0 : c1;
+                        const pct = idx === 0 ? p0 : p1;
+                        const isCorrect = !isPollMode && state.correctIndex === idx;
+                        const isMajority =
+                          isPollMode &&
+                          total > 0 &&
+                          ((idx === 0 && c0 > c1) || (idx === 1 && c1 > c0));
+
+                        return (
+                          <div
+                            key={idx}
+                            className={`relative overflow-hidden rounded-3xl border-4 p-7 text-center transition duration-500 ${
+                              isYes
+                                ? 'border-emerald-400 bg-gradient-to-br from-emerald-50/95 to-teal-100/90'
+                                : 'border-rose-400 bg-gradient-to-br from-rose-50/95 to-pink-100/90'
+                            } ${
+                              isReveal && !isPollMode && !isCorrect ? 'opacity-40' : ''
+                            } ${
+                              isReveal && (isCorrect || isMajority)
+                                ? 'ring-4 ring-amber-300/80 scale-[1.02] shadow-xl'
+                                : ''
+                            }`}
+                          >
+                            <div className="relative z-10 flex flex-col items-center gap-3">
+                              <span
+                                className={`flex h-16 w-16 items-center justify-center rounded-2xl text-4xl font-black text-white shadow-lg ${
+                                  isYes ? 'bg-emerald-500' : 'bg-rose-500'
+                                }`}
+                              >
+                                {isYes ? '✓' : '✕'}
+                              </span>
+                              <p
+                                className={`text-3xl font-black leading-tight ${
+                                  isYes ? 'text-emerald-950' : 'text-rose-950'
+                                }`}
+                              >
+                                {opt}
+                              </p>
+
+                              {isReveal && (
+                                <div className="mt-2 flex items-center gap-2">
+                                  {isCorrect && (
+                                    <CheckCircle2 className="h-8 w-8 text-emerald-600" />
+                                  )}
+                                  <span
+                                    className={`text-4xl font-black ${
+                                      isYes ? 'text-emerald-700' : 'text-rose-700'
+                                    }`}
+                                  >
+                                    {pct}%
+                                  </span>
+                                  <span className="rounded-full bg-white/80 px-3 py-1 text-base font-bold text-meekor-ink">
+                                    {count.toLocaleString()} คน
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {isReveal && (
+                      <div className="glass-card rounded-3xl p-4">
+                        <div className="flex h-8 overflow-hidden rounded-full bg-pink-100 shadow-inner">
+                          <div
+                            style={{ width: `${p0}%` }}
+                            className="flex items-center justify-start bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 text-sm font-black text-white transition-all duration-700"
+                          >
+                            {p0 >= 15 ? `${p0}%` : ''}
+                          </div>
+                          <div
+                            style={{ width: `${p1}%` }}
+                            className="flex items-center justify-end bg-gradient-to-l from-rose-400 to-rose-500 px-4 text-sm font-black text-white transition-all duration-700"
+                          >
+                            {p1 >= 15 ? `${p1}%` : ''}
+                          </div>
+                        </div>
+                        <p className="mt-2 text-center text-sm font-bold text-meekor-ink/70">
+                          {isPollMode
+                            ? `⚖️ โหมดเลือกฝั่ง (ไม่มีถูกผิด) • รวมโหวตทั้งหมด ${total.toLocaleString()} คน`
+                            : `🎯 เฉลย: ${(state.correctIndex !== null ? state.currentQuestion.options[state.correctIndex] : null) ?? '-'} • รวมตอบทั้งหมด ${total.toLocaleString()} คน`}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
             ) : (
               <div className="grid grid-cols-2 gap-4">
                 {state.currentQuestion.options.map((opt, idx) => {

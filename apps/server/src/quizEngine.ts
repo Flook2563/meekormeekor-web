@@ -153,7 +153,10 @@ export class QuizEngine {
       answeredCount: this.answeredSet.size,
       optionCounts: showAnswer ? [...this.optionCounts] : [],
       correctIndex:
-        showAnswer && currentQ && (currentQ.questionType ?? 'MULTIPLE_CHOICE') === 'MULTIPLE_CHOICE'
+        showAnswer &&
+        currentQ &&
+        ((currentQ.questionType ?? 'MULTIPLE_CHOICE') === 'MULTIPLE_CHOICE' ||
+          currentQ.questionType === 'YES_NO')
           ? currentQ.correctIndex
           : null,
       openTextAnswers:
@@ -478,6 +481,14 @@ export class QuizEngine {
           player.lastScoreDelta = 0;
         }
       }
+    } else if (qType === 'YES_NO' && currentQ.correctIndex === -1) {
+      // Side-pick poll mode: never break player streaks
+      for (const player of this.players.values()) {
+        if (!this.answeredSet.has(player.guestId)) {
+          player.lastCorrect = false;
+          player.lastScoreDelta = 0;
+        }
+      }
     } else {
       // Reset streak for players who did not answer multiple-choice questions
       for (const player of this.players.values()) {
@@ -618,7 +629,8 @@ export class QuizEngine {
     }
 
     const question = this.activeQuiz.questions[this.questionIndex];
-    if (!question || (question.questionType ?? 'MULTIPLE_CHOICE') !== 'MULTIPLE_CHOICE') {
+    const qType = question?.questionType ?? 'MULTIPLE_CHOICE';
+    if (!question || (qType !== 'MULTIPLE_CHOICE' && qType !== 'YES_NO')) {
       return { ok: false, error: 'ข้อนี้เป็นคำถามปลายเปิด กรุณาพิมพ์คำตอบ' };
     }
     if (optionIndex < 0 || optionIndex >= question.options.length) {
@@ -634,23 +646,32 @@ export class QuizEngine {
     this.optionCounts[optionIndex] = (this.optionCounts[optionIndex] ?? 0) + 1;
     player.selectedOption = optionIndex;
 
-    const isCorrect = optionIndex === question.correctIndex;
-    if (isCorrect) {
+    if (qType === 'YES_NO' && question.correctIndex === -1) {
+      // Side-pick poll mode: everyone who votes in time gets equal bonus points!
+      const bonus = question.basePoints;
+      player.score += bonus;
       player.correctCount += 1;
-      player.streak += 1;
-      if (player.streak > player.maxStreak) {
-        player.maxStreak = player.streak;
-      }
-      const speedBonus = Math.round(question.basePoints * (remainingMs / totalMs));
-      const streakBonus = player.streak >= 3 ? 100 : 0;
-      const earned = question.basePoints + speedBonus + streakBonus;
-      player.score += earned;
-      player.lastScoreDelta = earned;
+      player.lastScoreDelta = bonus;
       player.lastCorrect = true;
     } else {
-      player.streak = 0;
-      player.lastScoreDelta = 0;
-      player.lastCorrect = false;
+      const isCorrect = optionIndex === question.correctIndex;
+      if (isCorrect) {
+        player.correctCount += 1;
+        player.streak += 1;
+        if (player.streak > player.maxStreak) {
+          player.maxStreak = player.streak;
+        }
+        const speedBonus = Math.round(question.basePoints * (remainingMs / totalMs));
+        const streakBonus = player.streak >= 3 ? 100 : 0;
+        const earned = question.basePoints + speedBonus + streakBonus;
+        player.score += earned;
+        player.lastScoreDelta = earned;
+        player.lastCorrect = true;
+      } else {
+        player.streak = 0;
+        player.lastScoreDelta = 0;
+        player.lastCorrect = false;
+      }
     }
 
     this.statsDirty = true;
